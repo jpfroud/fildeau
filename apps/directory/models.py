@@ -1,13 +1,16 @@
 """Répertoire : demandeurs, immeubles, lieux, personnes et occupants successifs (FR-022, FR-023).
 
-Aucune suppression : un élément du répertoire peut être lié à des interventions. Les clés
+Un élément du répertoire lié à une intervention, un chantier, un document ou un occupant ne se
+supprime jamais ; une fiche à laquelle rien ne se rattache, si (``removal.py``, D-784). Les clés
 normalisées (D-023) sont recalculées à chaque enregistrement.
 """
 
-from django.db import models
-from django.db.models import F, Q
+import re
 
-from . import normalize
+from django.db import models
+from django.db.models import Case, F, Q, When
+
+from . import normalize, ordering
 
 
 def _with_keys(update_fields, sources, keys):
@@ -24,6 +27,18 @@ class RequesterKind(models.TextChoices):
     ADMINISTRATION = "administration", "Administration publique"
 
 
+# Les régies et les administrations se rangent à leur nom entier, avant les autres (D-783).
+OFFICES = Q(kind__in=[RequesterKind.REGIE, RequesterKind.ADMINISTRATION])
+
+
+class RequesterQuerySet(models.QuerySet):
+    def listed(self):
+        """Les régies et les administrations d'abord ; puis les propriétaires et les particuliers,
+        à leur nom de famille (R09-10, D-783)."""
+        rank = Case(When(OFFICES, then=0), default=1)
+        return self.order_by(rank, *ordering.names(whole=OFFICES))
+
+
 class Requester(models.Model):
     """Demandeur ou destinataire de la facture."""
 
@@ -36,6 +51,8 @@ class Requester(models.Model):
     email = models.EmailField("e-mail", blank=True)
     address = models.TextField("adresse", blank=True)
     notes = models.TextField("notes", blank=True)
+
+    objects = RequesterQuerySet.as_manager()
 
     class Meta:
         verbose_name = "demandeur"
@@ -54,6 +71,12 @@ class Requester(models.Model):
         self.name_key = normalize.name_key(self.name)
         kwargs["update_fields"] = _with_keys(kwargs.get("update_fields"), ["name"], ["name_key"])
         super().save(*args, **kwargs)
+
+
+class BuildingQuerySet(models.QuerySet):
+    def listed(self):
+        """Par rue, puis par numéro : 1, 9, 10, 12, 12 bis (R09-11, D-783)."""
+        return self.order_by(*ordering.addresses())
 
 
 class Building(models.Model):
@@ -77,6 +100,18 @@ class Building(models.Model):
         on_delete=models.PROTECT,
         related_name="managed_buildings",
     )
+    # Le concierge appartient à l'immeuble (demande A10, D-616) : écrit une fois, chaque
+    # intervention de l'immeuble le montre ; il garde la fiche de cette personne (FR-053).
+    concierge = models.ForeignKey(
+        "Person",
+        verbose_name="concierge",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="concierge_of",
+    )
+
+    objects = BuildingQuerySet.as_manager()
 
     class Meta:
         verbose_name = "immeuble"
@@ -125,6 +160,26 @@ COMMON_PLACES = (
     "Extérieurs",
 )
 
+# L'adresse seule, sans étage ni logement : une maison, un bon qui ne dit que la rue, une ligne
+# reprise d'Excel (D-475, D-737). En base, une partie commune de ce nom, une seule par immeuble ;
+# à l'écran, jamais : ``Location.place`` n'écrit rien et l'adresse suffit.
+UNSPECIFIED = "Lieu non précisé"
+
+
+class LocationQuerySet(models.QuerySet):
+    """L'adresse seule (``UNSPECIFIED``), et tous les autres lieux, ceux qu'une liste montre."""
+
+    @staticmethod
+    def _address_only() -> Q:
+        key = normalize.designation_key(UNSPECIFIED)
+        return Q(kind=LocationKind.PARTIE_COMMUNE, designation_key=key)
+
+    def unspecified(self):
+        return self.filter(self._address_only())
+
+    def named(self):
+        return self.exclude(self._address_only())
+
 
 class Location(models.Model):
     """Logement (étage, désignation) ou partie commune (emplacement) d'un immeuble."""
@@ -146,6 +201,8 @@ class Location(models.Model):
         blank=True,
         editable=False,
     )
+
+    objects = LocationQuerySet.as_manager()
 
     class Meta:
         verbose_name = "lieu"
@@ -172,7 +229,8 @@ class Location(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.building} — {self.place}"
+        place = self.place
+        return f"{self.building} — {place}" if place else str(self.building)
 
     def save(self, *args, **kwargs):
         self.floor_key = normalize.floor_key(self.floor)
@@ -189,11 +247,47 @@ class Location(models.Model):
         return self.kind == LocationKind.LOGEMENT
 
     @property
+    def is_unspecified(self) -> bool:
+        """L'adresse seule : ni étage, ni logement, ni emplacement."""
+        written = normalize.designation_key(self.designation)
+        return not self.is_logement and written == normalize.designation_key(UNSPECIFIED)
+
+    @property
+    def floor_label(self) -> str:
+        """L'étage tel qu'on le dit (décision 31) : « étage 2 » pour « 2 », « 2e » ou « 2ème
+        étage » ; un étage écrit en lettres reste tel quel (« rez », « sous-sol »)."""
+        floor = self.floor.strip()
+        key = normalize.floor_key(floor)
+        return f"étage {key}" if re.fullmatch(r"-?\d+", key) else floor
+
+    @property
     def place(self) -> str:
-        """Le lieu dans l'immeuble : « Logement App. 21, étage 2e », « Partie commune : Cave »."""
-        floor = f"étage {self.floor}" if self.floor else ""
-        details = ", ".join(part for part in (self.designation, floor) if part)
-        return f"Logement {details}" if self.is_logement else f"Partie commune : {details}"
+        """Le lieu dans l'immeuble, écrit pareil sur toutes les pages (décision 31) : « App. 21,
+        étage 2 », « Logement Studio B, étage 2 », « App. 3, rez », « Partie commune : Cave ».
+        « Logement » ne précède que ce qui ne commence pas par « App ». Vide pour une adresse
+        seule (D-737) : qui l'écrit ne met alors ni virgule ni point médian."""
+        if self.is_unspecified:
+            return ""
+        designation = self.designation.strip()
+        details = ", ".join(part for part in (designation, self.floor_label) if part)
+        if not self.is_logement:
+            return f"Partie commune : {details}"
+        if designation.lower().startswith("app"):
+            return details
+        return f"Logement {details}"
+
+    @property
+    def street_and_place(self) -> str:
+        """La rue, puis le lieu, sur une ligne à choisir (constat R09-14) : « Chemin du Modèle 8,
+        étage 3 », « Chemin du Modèle 8, Logement 31, étage 3 »."""
+        place = self.place if self.designation.strip() else self.floor_label
+        return ", ".join(part for part in (self.building.street_line, place) if part)
+
+
+class PersonQuerySet(models.QuerySet):
+    def listed(self):
+        """Par nom de famille, puis par prénom (R09-10, D-783)."""
+        return self.order_by(*ordering.names())
 
 
 class Person(models.Model):
@@ -206,6 +300,8 @@ class Person(models.Model):
     phone = models.CharField("téléphone", max_length=50, blank=True)
     email = models.EmailField("e-mail", blank=True)
     notes = models.TextField("notes", blank=True)
+
+    objects = PersonQuerySet.as_manager()
 
     class Meta:
         verbose_name = "personne"
@@ -220,8 +316,37 @@ class Person(models.Model):
         super().save(*args, **kwargs)
 
 
+class OccupancyQuerySet(models.QuerySet):
+    """Qui habite là, un jour donné : les dates seules le disent (constat R09-2, D-777).
+
+        22.12.2026                 01.03.2027
+        ── M. Nouveau ─────────────┤                 sorti le 01.03 : le 28.02 encore, le 01.03 non
+                                   ├── Mme Future ──▶  entrée le 01.03 : le 28.02 pas encore
+
+    Aucune autre lecture : une occupation sans date de sortie peut commencer dans trois mois
+    (``tests/directory/test_occupant_of_the_day.py`` le vérifie dans tout le code)."""
+
+    def on(self, day):
+        """Entré ce jour-là au plus tard, pas encore sorti."""
+        return self.during(day, day)
+
+    def during(self, first, last):
+        """Y habitait au moins un de ces jours, le premier et le dernier compris (D-794)."""
+        still_there = Q(end_date__isnull=True) | Q(end_date__gt=first)
+        return self.filter(still_there, start_date__lte=last)
+
+    def entered(self, day):
+        """Occupants du jour et anciens occupants."""
+        return self.filter(start_date__lte=day)
+
+    def upcoming(self, day):
+        """Occupants annoncés, entrés plus tard."""
+        return self.filter(start_date__gt=day)
+
+
 class Occupancy(models.Model):
-    """Occupation d'un logement ; au plus une en cours par logement (D-024)."""
+    """Occupation d'un logement ; au plus une sans date de sortie par logement (D-024). Le jour de
+    la sortie est celui où le suivant entre."""
 
     location = models.ForeignKey(
         Location, verbose_name="logement", on_delete=models.PROTECT, related_name="occupancies"
@@ -231,6 +356,8 @@ class Occupancy(models.Model):
     )
     start_date = models.DateField("entrée")
     end_date = models.DateField("sortie", null=True, blank=True)
+
+    objects = OccupancyQuerySet.as_manager()
 
     class Meta:
         verbose_name = "occupation"

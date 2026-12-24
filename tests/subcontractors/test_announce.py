@@ -8,7 +8,7 @@ sur la fiche pour tous ceux qui la voient et sur la fiche du sous-traitant au bu
 technicien et le bureau n'annoncent pas (403). Données fictives.
 """
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -157,6 +157,8 @@ def test_the_page_records_the_announce_and_the_record_shows_it(
 ):
     page = text(subcontractor_client.get(announce_url(site, his_step)))
     assert "Carrelage" in page and 'name="fin"' in page and 'name="remarque"' in page
+    record = reverse("worksites:detail", args=[site.number])
+    assert f'<a class="button secondary" href="{record}">Annuler</a>' in page  # R-70
     end = today() + timedelta(days=5)
     response = subcontractor_client.post(
         announce_url(site, his_step), {"fin": end.isoformat(), "remarque": "Joints"}
@@ -245,3 +247,54 @@ def test_an_ended_access_saves_nothing(subcontractor_client, subcontractor, site
     assert response.status_code == 302
     assert response["Location"].startswith(reverse("accounts:login"))
     assert Step.objects.get(pk=his_step.pk).announced_end is None
+
+
+@pytest.fixture
+def frozen(monkeypatch):
+    # 9 h à Zurich, un lundi : dates et heures fixes, celles des objets créés comprises.
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 14, 8, 0, tzinfo=UTC))
+
+
+def test_the_announce_ignores_moment_fields_added_by_hand(
+    frozen, subcontractor_client, site, his_step
+):
+    """Spec 024, FR-003 : l'annonce de fin ne règle jamais le moment de l'étape."""
+    end = today() + timedelta(days=5)
+    forged = {
+        "fin": end.isoformat(),
+        "remarque": "",
+        "slot": "heure",
+        "start_time": "10:00",
+        "end_time": "15:30",
+    }
+    response = subcontractor_client.post(announce_url(site, his_step), forged)
+    assert response.status_code == 302
+    his_step.refresh_from_db()
+    assert his_step.announced_end == end
+    assert (his_step.slot, his_step.start_time, his_step.end_time) == ("journee", None, None)
+
+
+# --- Jamais avant le début de l'étape (recette R39-5, D-685) ---------------------------------
+
+
+def test_an_end_before_the_step_starts_is_refused(
+    subcontractor_client, site, bureau, subcontractor
+):
+    """Une étape du 19 au 26 acceptait « fin le 15 »."""
+    start, end = today() + timedelta(days=10), today() + timedelta(days=17)
+    step = make.step(site, bureau, label="Peinture", start=start, end=end, team=[subcontractor])
+    address = announce_url(site, step)
+    assert f"À partir du {start:%d.%m.%Y}" in text(subcontractor_client.get(address))
+    early = subcontractor_client.post(address, {"fin": (start - timedelta(days=1)).isoformat()})
+    assert early.status_code == 200
+    assert (
+        f"L'étape commence le {start:%d.%m.%Y} : choisissez ce jour ou un jour plus tard."
+        in text(early)
+    )
+    step.refresh_from_db()
+    assert step.announced_end is None
+    with pytest.raises(ValidationError, match="L'étape commence le"):
+        worksite_services.announce_end(step, actor=subcontractor, end=start - timedelta(days=1))
+    assert subcontractor_client.post(address, {"fin": start.isoformat()}).status_code == 302
+    step.refresh_from_db()
+    assert step.announced_end == start

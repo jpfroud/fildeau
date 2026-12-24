@@ -1,11 +1,11 @@
-{# Encadré « Contact bexio » de la fiche d'un demandeur (spec 022, US3), juste après ses coordonnées : sans connexion utilisable, le lien déjà là reste visible, sans action (US1, scénario 4). « Défaire le lien » demande d'abord (D-392). #}
+{% load texts %}{# Encadré « Contact bexio » de la fiche d'un demandeur (spec 022, US3), juste après ses coordonnées : sans connexion utilisable, le lien déjà là reste visible, sans action (US1, scénario 4). « Défaire le lien » demande d'abord (D-392). #}
 <section class="bx-requester" aria-labelledby="bx-requester">
   <div class="card-head">
     <h2 id="bx-requester">Contact bexio</h2>
     {% if link %}<span class="status status--ok">Relié</span>{% else %}<span class="status status--off">Non relié</span>{% endif %}
   </div>
   {% if link %}
-    <p><strong>{{ link.contact_name|default:"Contact" }}</strong> <span class="hint">n° {{ link.contact_nr|default:link.contact_id }} · relié le {{ link.linked_at|date:"d.m.Y" }}</span></p>
+    <p><strong>{{ link.contact_name|default:"Contact" }}</strong> <span class="hint">n° {{ link.contact_nr|default:link.contact_id }}{% dot %}relié le {{ link.linked_at|date:"d.m.Y" }}</span></p>
     {% if usable %}
       <div class="actions">
         <a class="button secondary i-search" href="{% url 'bexio:contact_search' requester.pk %}?q={{ requester.name|urlencode }}">Changer<span class="visually-hidden"> de contact bexio</span></a>

@@ -1,6 +1,7 @@
 """Activation, changement de téléphone, codes de secours et délai en session (US4, US5)."""
 
 import html
+import re
 from datetime import timedelta
 
 import pytest
@@ -114,7 +115,8 @@ def test_right_code_activates_and_shows_ten_recovery_codes_once(clock, login_cli
     shown = response.context["codes"]
     assert len(shown) == 10
     content = response.content.decode()
-    assert all(code in content for code in shown)
+    # Une seule fois dans la page : « Copier » et « Enregistrer » partent de la liste (R58-9).
+    assert all(content.count(code) == 1 for code in shown)
     record = TwoFactor.objects.get(user=bureau)
     assert record.confirmed_at is not None and record.pending_secret == ""
     assert record.deadline is None
@@ -142,11 +144,30 @@ def test_stale_activation_tab_cannot_swap_an_active_phone(clock, login_client, e
 def test_daily_reminder_shows_once_a_day_and_never_in_partial_pages(login_client, bureau):
     client = login_client(bureau)
     _set_deadline(client, bureau, timezone.now() + timedelta(days=3))
-    partial = client.get("/", HTTP_HX_REQUEST="true")
+    page = reverse("interventions:list")
+    partial = client.get(page, HTTP_HX_REQUEST="true")
     assert "Activez la double authentification" not in partial.content.decode()
-    first = client.get("/").content.decode()
+    first = client.get(page).content.decode()
     assert "Activez la double authentification avant le" in first
-    assert "Activez la double authentification" not in client.get("/").content.decode()
+    assert "Activez la double authentification" not in client.get(page).content.decode()
+
+
+def test_the_reminder_stays_on_the_home_page_until_it_is_done(login_client, enroll, bureau):
+    """P50-3 (D-720) : à l'accueil, la phrase jaune et sa date ne partent pas après la première
+    page du jour ; une seule fois par affichage, et plus rien une fois l'application active."""
+    client = login_client(bureau)
+    deadline = timezone.now() + timedelta(days=3)
+    _set_deadline(client, bureau, deadline)
+    said = f"Activez la double authentification avant le {two_factor.local_datetime(deadline)}"
+    client.get(reverse("interventions:list"))  # le rappel du jour est déjà donné ailleurs
+    for _ in range(3):
+        page = client.get("/")
+        # Une fois sous le titre du bureau, une fois sous « Bonjour » au téléphone.
+        assert _text(page).count(said) == 2
+        assert len(page.context["messages"]) == 1
+    assert "Activez la double" not in _text(client.get("/", HTTP_HX_REQUEST="true"))
+    enroll(bureau)
+    assert "Activez la double authentification" not in _text(client.get("/"))
 
 
 def test_reminder_stops_once_the_app_is_active_from_another_session(login_client, enroll, bureau):
@@ -176,6 +197,9 @@ def test_after_the_deadline_an_open_session_only_reaches_the_activation(login_cl
     page = client.get(TWO_FACTOR_URL)
     assert page.status_code == 200
     assert "Le délai est dépassé" in page.content.decode()
+    # Aucune autre page ne s'ouvre : ni retour ni « Annuler » (comme le mot de passe provisoire).
+    assert "Annuler" not in page.content.decode()
+    assert 'class="back"' not in page.content.decode()
     assert client.get("/mot-de-passe/").status_code == 200
     assert client.post("/deconnexion/").status_code == 302
 
@@ -201,9 +225,10 @@ def test_session_opened_before_the_lot_gets_its_week_at_its_first_request(bureau
     son délai part de sa première requête, comme à une connexion, et n'est fixé qu'une fois."""
     client = Client()
     client.force_login(bureau)
-    assert "Activez la double authentification avant le" in _text(client.get("/"))
+    page = reverse("interventions:list")
+    assert "Activez la double authentification avant le" in _text(client.get(page))
     assert TwoFactor.objects.get(user=bureau).deadline > timezone.now() + timedelta(days=6)
-    assert "Activez la double authentification" not in _text(client.get("/"))  # une fois par jour
+    assert "Activez la double authentification" not in _text(client.get(page))  # une fois par jour
     other = Client()
     other.force_login(bureau)
     other.get("/")
@@ -324,6 +349,27 @@ def test_pages_for_an_active_app_send_others_to_the_activation(login_client, bur
         assert response.status_code == 302 and response.url == TWO_FACTOR_URL
 
 
+# Codes de secours gardés (R58-9, D-724) -------------------------------------------------------
+
+
+def test_the_codes_are_kept_before_leaving_the_page(clock, login_client, bureau):
+    """« J'ai noté mes codes » se touchait sans les avoir gardés : une case le demande d'abord. Le
+    fichier ne dit pas à qui sont les codes, et l'envoi ne transmet rien."""
+    client = login_client(bureau)
+    client.get(TWO_FACTOR_URL)
+    code = code_for(pending_secret(bureau))
+    page = _text(client.post(TWO_FACTOR_URL, {"action": "activate", "code": code}))
+    (form,) = re.findall(r'<form class="codes-done".*?</form>', page, re.DOTALL)
+    assert '<input type="checkbox" id="codes-kept" required>' in form
+    assert "Je les ai gardés dans un endroit\u00a0sûr" in form
+    assert form.index('id="codes-kept"') < form.index("J'ai noté mes codes")
+    assert ' method="get" action="/"' in form and " name=" not in form
+    (kept,) = re.findall(r'<ol class="recovery-codes"[^>]*>', page)
+    today = f"{timezone.localdate():%d.%m.%Y}"
+    assert f'data-title="Fildeau, codes de secours du {today}"' in kept
+    assert bureau.username not in kept and bureau.display_name not in kept
+
+
 # Nouveaux codes de secours ------------------------------------------------------------------
 
 
@@ -344,6 +390,26 @@ def test_new_recovery_codes_replace_all_the_old_ones(clock, login_client, enroll
     assert AuditEntry.objects.filter(action="account.2fa_recovery_codes").count() == 1
 
 
+def _cancel(url: str) -> str:
+    return f'<a class="button secondary" href="{url}">Annuler</a>'
+
+
+def test_each_page_can_be_left_without_changing_anything(clock, login_client, enroll, bureau):
+    """D-368 : « Annuler » à droite du bouton principal, là où mène le retour de l'en-tête."""
+    client = login_client(bureau)
+    page = client.get(TWO_FACTOR_URL).content.decode()
+    assert '<a class="back" href="/profil/">' in page and _cancel("/profil/") in page
+    enrolled = enroll(bureau)
+    back = f'<a class="back" href="{TWO_FACTOR_URL}">'
+    for url in (REPLACE_URL, CODES_URL):  # le code récent demandé d'abord
+        page = client.get(url).content.decode()
+        assert back in page and _cancel(TWO_FACTOR_URL) in page, url
+    client.post(REPLACE_URL, {"action": "confirm", "code": enrolled.code()})
+    for url in (REPLACE_URL, CODES_URL):  # puis la page elle-même
+        page = client.get(url).content.decode()
+        assert back in page and _cancel(TWO_FACTOR_URL) in page, url
+
+
 def test_profile_shows_the_state(login_client, bureau, enroll):
     client = login_client(bureau)
     content = client.get("/profil/").content.decode()
@@ -352,10 +418,35 @@ def test_profile_shows_the_state(login_client, bureau, enroll):
     assert "Activée" in client.get("/profil/").content.decode()
 
 
+def test_the_button_that_changes_the_phone_says_it_in_three_words(
+    clock, login_client, enroll, bureau
+):
+    """R-73 (D-548) : comme la ligne qui ouvre la page ; sur une seule ligne au téléphone."""
+    enrolled = enroll(bureau)
+    client = login_client(bureau)
+    client.post(REPLACE_URL, {"action": "confirm", "code": enrolled.code()})
+    page = client.get(REPLACE_URL).content.decode()
+    assert '<button type="submit" class="cta i-check">Changer de téléphone</button>' in page
+
+
+def test_no_recovery_code_left_stands_out(login_client, enroll, bureau):
+    """R-74 (D-548) : « 0 sur 10 » se lisait comme une simple information."""
+    enrolled = enroll(bureau)
+    client = login_client(bureau)
+    none_left = '<p class="notice">Plus aucun code de secours&nbsp;: créez-en de nouveaux.</p>'
+    page = client.get(TWO_FACTOR_URL).content.decode()
+    assert "Codes de secours restants&nbsp;: <strong>10</strong> sur 10." in page
+    assert none_left not in page
+    for code in enrolled.codes:
+        two_factor.check_code(bureau, two_factor.normalize_recovery_code(code), two_factor.RECOVERY)
+    page = client.get(TWO_FACTOR_URL).content.decode()
+    assert none_left in page and "Codes de secours restants" not in page
+
+
 def test_a_technician_chooses_it_and_cannot_turn_it_off_alone(login_client, technicien, enroll):
     """US5 : facultative, puis comme pour le bureau ; seule la Direction la retire (D-166)."""
     client = login_client(technicien)
-    assert "Facultative" in _text(client.get("/profil/"))
+    assert "Pas activée (facultative)" in _text(client.get("/profil/"))
     enroll(technicien)
     status = _text(client.get(TWO_FACTOR_URL))
     assert "Changer de téléphone" in status and "Nouveaux codes de secours" in status
@@ -367,15 +458,16 @@ def test_a_technician_chooses_it_and_cannot_turn_it_off_alone(login_client, tech
 def test_on_a_phone_the_account_is_added_to_the_app_first(login_client, technicien):
     """D-379 (relecture de l'iPhone, A-G10, T-A31) : on ne scanne pas l'écran de son propre
     téléphone. « Ajouter à mon application » d'abord, puis la clé et « Copier la clé » ; le code
-    QR, pour un autre appareil, dans un bloc qui se replie au téléphone."""
+    QR, pour un autre appareil, dans un bloc qui se replie au téléphone. Un « + » pour ajouter,
+    pas le combiné d'un appel (constat 43, D-615)."""
     content = login_client(technicien).get(TWO_FACTOR_URL).content.decode()
     key = two_factor.group_key(pending_secret(technicien))
-    add = content.index('<a class="button i-phone" href="otpauth://totp/')
+    add = content.index('<a class="button i-plus" href="otpauth://totp/')
     assert add < content.index(key) < content.index('<details class="tf-qr" open>')
     assert ">Ajouter à mon application</a>" in content
     assert f'<code class="secret-key" id="tf-key">{key}</code>' in content
     assert 'data-copy="tf-key" hidden>Copier la clé</button>' in content
-    assert "<summary>Avec un autre appareil : code QR</summary>" in content
+    assert ">Avec un autre appareil&nbsp;: code QR</summary>" in content
     assert content.count("<svg") == 1  # un seul code QR, donc un seul titre « qr-title »
     assert "Sur ce téléphone même" not in content
 

@@ -18,9 +18,11 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from django.core.exceptions import ImproperlyConfigured
-from django.db.models import F, Func, Q, TextField, Value
+from django.db.models import Case, F, Func, Q, TextField, Value, When
 from django.db.models.functions import Concat, Replace
 from django.db.models.lookups import Contains, Regex
+
+from .normalize import STREET_TYPES
 
 # Groupes de résultats, dans l'ordre de la page (D-283).
 ORDER = (
@@ -30,6 +32,7 @@ ORDER = (
     "immeubles",
     "demandeurs",
     "personnes",
+    "entreprises",
     "employes",
     "depot",
     "bons",
@@ -43,12 +46,16 @@ SHOWN = 10
 
 @dataclass(frozen=True)
 class Hit:
-    """Un résultat : titre, ligne secondaire, adresse de l'objet, classe d'icône."""
+    """Un résultat : titre, ligne secondaire, adresse de l'objet, classe d'icône ; ``card``, le
+    gabarit de la carte de son app, qui reçoit ``item`` (une intervention a la même carte que dans
+    ses listes, relecture de l'iPhone, R-131)."""
 
     title: str
     detail: str
     url: str
     icon: str
+    card: str = ""
+    item: object = None
 
 
 @dataclass(frozen=True)
@@ -82,6 +89,19 @@ def registered() -> tuple[str, ...]:
 
 def providers() -> list[tuple[str, Provider]]:
     return [(key, _providers[key]) for key in ORDER if key in _providers]
+
+
+_closest = None
+
+
+def register_closest(find) -> None:
+    """Qui propose des noms quand rien n'est trouvé (« Vouliez-vous dire : … ? », R09-9)."""
+    global _closest
+    _closest = find
+
+
+def closest(text: str) -> list[str]:
+    return _closest(text) if _closest else []
 
 
 # Correspondance du texte ------------------------------------------------------------------
@@ -139,7 +159,7 @@ def _replaced(expression):
 def _translated(expression) -> Func:
     # TRANSLATE retire les caractères de la source qui n'ont pas de correspondant : les accents
     # posés à part, en fin de source. Il relit toute la table pour chaque caractère du texte :
-    # c'est la partie chère, que ``matching`` ne fait qu'après son tri rapide.
+    # c'est la partie chère, que ``matching`` évite (constat R22-1, D-619).
     return Func(
         expression,
         Value(_SQL_FROM),
@@ -154,20 +174,26 @@ def folded(expression) -> Func:
     return _translated(_replaced(expression))
 
 
-# Tri rapide de ``matching`` (mesure de T042, SC-001) : chaque lettre tapée avec toutes celles
-# que ``fold`` ramène à elle (« e » : « e », « E », « é », « È »…), suivie d'accents posés à part.
+# Règle de ``matching``, lue sur le texte après ``_replaced`` seulement, sans TRANSLATE (T042,
+# puis constat R22-1 et D-619 : 4 à 17 s sur dix ans de documents) : chaque lettre tapée avec
+# toutes celles que ``fold`` ramène à elle (« e » : « e », « E », « é », « È »…), suivie
+# d'accents posés à part ; devant le mot, le début du texte ou un caractère que ``fold`` ne
+# change ni en lettre ni en chiffre, puis des accents posés à part (que TRANSLATE retire).
 _SOURCES = {
     plain: plain + "".join(raw for raw, folded_char in _SINGLE.items() if folded_char == plain)
     for plain in "abcdefghijklmnopqrstuvwxyz0123456789"
 }
 _MARKS = f"[{_COMBINING[0]}-{_COMBINING[-1]}]*"
+_LETTERS = "".join(sorted({*"abcdefghijklmnopqrstuvwxyz0123456789", *_SINGLE}))
+_BOUNDARY = f"(^|[^{_LETTERS}{_COMBINING[0]}-{_COMBINING[-1]}]){_MARKS}"
+_END = f"($|[^{_LETTERS}{_COMBINING[0]}-{_COMBINING[-1]}])"
+_ANY_MULTIPLE = "[" + "".join(_MULTIPLE) + "]"
 
 
 def _loose(word: str) -> str | None:
-    """Motif du tri rapide d'un mot tapé, lu sur le texte après ``_replaced`` seulement (sans
-    TRANSLATE) : il trouve tout ce que trouve la règle exacte, et un peu plus (le mot peut être
-    au milieu d'un mot) ; aucun motif pour un mot qui n'est pas fait de lettres et de chiffres
-    ``a-z0-9`` (la règle exacte décide seule)."""
+    """Motif d'un mot tapé, lu sur le texte après ``_replaced`` seulement (sans TRANSLATE) ;
+    aucun motif pour un mot qui n'est pas fait de lettres et de chiffres ``a-z0-9`` (la règle
+    écrite sur le texte entièrement ramené décide alors seule)."""
     if not re.fullmatch(r"[a-z0-9]+", word):
         return None
     return "".join(f"[{_SOURCES[char]}]{_MARKS}" for char in word)
@@ -176,6 +202,31 @@ def _loose(word: str) -> str | None:
 def words(text: str) -> list[str]:
     """Mots tapés : lettres et chiffres, sans accents ni majuscules."""
     return re.findall(r"[a-z0-9]+", fold(text))
+
+
+# « Av. », « ave » et « avenue » : les écritures d'un même type de voie.
+_SPELLINGS = {
+    word: tuple(dict.fromkeys((full, *(w for w, other in STREET_TYPES.items() if other == full))))
+    for short, full in STREET_TYPES.items()
+    for word in (short, full)
+}
+
+
+def street_types(typed_words: list[str]) -> list[tuple[str, ...]]:
+    """Pour chaque mot tapé, les écritures à trouver entières si c'est un type de voie suivi d'un
+    autre mot : « Rue de l'Exemple » n'est pas « Ruelle de l'Exemple », « Ch. » n'est pas
+    « Chauffage » (R22-2, D-795). Vide sinon : le dernier mot n'est peut-être pas fini."""
+    followed = len(typed_words) - 1
+    return [_SPELLINGS.get(w, ()) if i < followed else () for i, w in enumerate(typed_words)]
+
+
+def key_patterns(typed_words: list[str]) -> list[str]:
+    """Le motif de chaque mot tapé dans une clé normalisée (le nom d'une personne, l'adresse d'un
+    immeuble) : la même règle que ``matching``."""
+    return [
+        f"(^| )({'|'.join(spellings)})( |$)" if spellings else f"(^| ){re.escape(word)}"
+        for word, spellings in zip(typed_words, street_types(typed_words), strict=True)
+    ]
 
 
 def enough(text: str) -> bool:
@@ -192,19 +243,39 @@ def full_text(*names: str) -> Concat:
 
 
 def matching(expression, typed_words: list[str]) -> Q:
-    """Chaque mot tapé commence un mot du texte, dans n'importe quel ordre ; aucun mot : rien.
+    """Chaque mot tapé commence un mot du texte, dans n'importe quel ordre ; un type de voie suivi
+    d'un autre mot en est un entier (``street_types``) ; aucun mot : rien."""
+    if not typed_words:
+        return Q(pk__in=[])
+    return functools.reduce(operator.and_, each_matching(expression, typed_words))
+
+
+def each_matching(expression, typed_words: list[str]) -> list[Q]:
+    """La condition de chaque mot tapé, pour qui le cherche aussi ailleurs (D-793).
 
     Les mots ne viennent jamais tels quels de la personne : ``words`` ne garde que des lettres
     et des chiffres, et chacun est échappé."""
-    if not typed_words:
-        return Q(pk__in=[])
-    replaced = _replaced(expression)
-    text = _translated(replaced)
-    # Le tri rapide d'abord : PostgreSQL lit les conditions d'un ET dans l'ordre et s'arrête à
-    # la première fausse ; TRANSLATE ne se fait que sur les lignes qui restent (T042).
-    quick = [Q(Regex(replaced, loose)) for word in typed_words if (loose := _loose(word))]
-    exact = [Q(Regex(text, rf"(^|[^a-z0-9]){re.escape(word)}")) for word in typed_words]
-    return functools.reduce(operator.and_, [*quick, *exact])
+    if isinstance(expression, str):
+        expression = F(expression)
+    # Les remplacements des lettres multiples seulement si le texte en contient une : ils
+    # coûtent une lecture du texte par lettre de la table, et ne changent rien autrement.
+    replaced = Case(
+        When(Regex(expression, _ANY_MULTIPLE), then=_replaced(expression)),
+        default=expression,
+        output_field=TextField(),
+    )
+    conditions = []
+    for word, spellings in zip(typed_words, street_types(typed_words), strict=True):
+        if spellings:
+            whole = "|".join(map(_loose, spellings))
+            conditions.append(Q(Regex(replaced, f"{_BOUNDARY}({whole}){_END}")))
+        elif loose := _loose(word):
+            # Même réponse que ``(^|[^a-z0-9])mot`` sur ``folded`` (essai d'équivalence).
+            conditions.append(Q(Regex(replaced, _BOUNDARY + loose)))
+        else:
+            text = folded(expression)
+            conditions.append(Q(Regex(text, rf"(^|[^a-z0-9]){re.escape(word)}")))
+    return conditions
 
 
 def containing(expression, typed: str) -> Q:

@@ -33,6 +33,26 @@ def test_other_unknown_files_keep_the_usual_message():
         check_file(unknown, max_size=MEGABYTE)
 
 
+@pytest.mark.parametrize("name", ["lettre.docx", "Lettre.DOC", "note.odt", "note.pages"])
+def test_a_letter_is_refused_with_what_to_do(name):
+    """R52-3 : une lettre Word s'enregistre en PDF ; une photo attendue garde son refus."""
+    letter = SimpleUploadedFile(name, b"PK\x03\x04" + b"\x00" * 80)
+    with pytest.raises(ValidationError) as refused:
+        check_file(letter, max_size=MEGABYTE)
+    assert "enregistrez-le en PDF" in refused.value.messages[0]
+    with pytest.raises(ValidationError, match="n'est pas une image"):
+        check_file(letter, max_size=MEGABYTE, images_only=True)
+
+
+def test_a_file_too_heavy_is_refused_with_what_to_do():
+    heavy = SimpleUploadedFile("plan.pdf", b"%PDF-1.4")
+    heavy.size = 20 * MEGABYTE + 1
+    with pytest.raises(ValidationError, match="dépasse 20 Mo : réduisez-le, ou envoyez un PDF"):
+        check_file(heavy, max_size=20 * MEGABYTE)
+    with pytest.raises(ValidationError, match="dépasse 20 Mo : choisissez-en une plus légère"):
+        check_file(heavy, max_size=20 * MEGABYTE, images_only=True)
+
+
 def test_private_file_is_never_cached_nor_sniffed(tmp_path):
     """Contrat commun des fichiers servis après le contrôle des droits (revue du plan F5, R5)."""
     storage = FileSystemStorage(location=tmp_path)

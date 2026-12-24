@@ -1,14 +1,19 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Retirer {% if tab == "plans" %}le plan{% else %}le document{% endif %}{% endblock %}
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'worksites:detail' number %}?onglet={{ tab }}"><span class="visually-hidden">Retour au chantier {{ name }}, {{ number }}</span></a>
-    <h1 class="i-trash">Retirer « {{ document.title }} » ?</h1>
+    <h1 class="i-trash"><span>Retirer « {{ document.title|whole_numbers }} » ?</span></h1>
   </div>
-  {# Confirmation avant le retrait (D-376) : la ligne et le journal restent, le fichier est effacé. #}
-  <p>{% if tab == "plans" %}Le plan{% else %}Le document{% endif %} n'apparaîtra plus dans le chantier et son fichier sera effacé. Le journal garde la trace du retrait.</p>
-  <form method="post" class="request-form">
+  {# Confirmation avant le retrait (D-376). Bureau : la ligne et le journal restent, le fichier est effacé. Ouvrier, pour le sien (D-804) : l'équipe ne le voit plus, le bureau le garde. #}
+  <form method="post" class="stack card">
     {% csrf_token %}
+    {% if erases %}
+      <p>{% if tab == "plans" %}Le plan{% else %}Le document{% endif %} n'apparaîtra plus dans le chantier et son fichier sera effacé. Le journal garde la trace du retrait.</p>
+    {% else %}
+      <p>L'équipe ne le verra plus. Le bureau le garde et lit que vous l'avez retiré.</p>
+    {% endif %}
     <div class="actions">
       <button type="submit" class="danger i-trash">Retirer {% if tab == "plans" %}le plan{% else %}le document{% endif %}</button>
       <a class="button secondary" href="{% url 'worksites:detail' number %}?onglet={{ tab }}">Annuler</a>

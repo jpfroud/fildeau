@@ -32,12 +32,42 @@ EXTENSIONS = {
 }
 NAME_LENGTH = 100
 _FORBIDDEN_IN_NAMES = set('"<>:|?*')
+# Code de l'erreur d'un type inconnu : une rubrique qui accepte d'autres types (vidéos) la
+# remplace par son propre message sans chercher le texte (lot L7, revue R7, D-518).
+UNKNOWN_TYPE = "unknown_type"
+# Fichier trop lourd ; la page d'envoi d'un groupe le montre avant l'envoi (lot L7, D-516).
+# Chaque refus dit quoi faire (R52-3, D-694).
+TOO_LARGE_FILE = (
+    "Le fichier « {name} » dépasse {limit} : réduisez-le, ou envoyez un PDF en plusieurs parties."
+)
+TOO_LARGE_IMAGE = "L'image « {name} » dépasse {limit} : choisissez-en une plus légère."
+
+
+def size_attrs(max_size: int, *, images_only: bool = False) -> dict[str, str]:
+    """La limite d'un champ de fichier et sa phrase, écrites dans le champ : la page refuse un
+    fichier trop lourd dès le choix, avec les mots du serveur, qui refait le contrôle
+    (core/field.js ; constats R49-5 et R49-6, D-845)."""
+    text = TOO_LARGE_IMAGE if images_only else TOO_LARGE_FILE
+    return {
+        "data-max-file": str(max_size),
+        "data-too-large-file": text.format(name="{name}", limit=f"{max_size // MEGABYTE} Mo"),
+    }
+
+
+# Une lettre Word ou semblable, reconnue à son nom : l'erreur la plus courante (R52-3, D-694).
+TEXTS = frozenset({".doc", ".docx", ".docm", ".odt", ".rtf", ".pages"})
+TEXT_ADVICE = (
+    "« {name} » est un texte à modifier (Word ou semblable) : enregistrez-le en PDF, puis "
+    "envoyez le PDF."
+)
 # Photos HEIC/HEIF de l'iPhone : reconnues pour expliquer quoi faire, jamais décodées (D-038).
+# Les guillemets restent avec leur mot (R10-9).
 HEIF_BRANDS = frozenset({b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"})
 HEIF_ADVICE = (
-    "« {name} » est une photo HEIC (format de l'iPhone), que Fildeau ne lit pas. Envoyez-la "
-    "depuis le téléphone avec « Choisir des photos » : l'iPhone la convertit alors en JPEG. "
-    "Ou réglez l'iPhone sur « Le plus compatible » (Réglages > Appareil photo > Formats)."
+    "«\u00a0{name}\u00a0» est une photo HEIC (format de l'iPhone), que Fildeau ne lit pas. "
+    "Envoyez-la depuis le téléphone avec «\u00a0Choisir des photos\u00a0» : l'iPhone la convertit "
+    "alors en JPEG. Ou réglez l'iPhone sur «\u00a0Le plus compatible\u00a0» "
+    "(Réglages > Appareil photo > Formats)."
 )
 
 
@@ -160,15 +190,19 @@ def check_file(
     if size == 0:
         raise ValidationError(f"Le fichier « {name} » est vide.")
     if size > max_size:
-        raise ValidationError(f"Le fichier « {name} » dépasse {limit}.")
+        text = TOO_LARGE_IMAGE if images_only else TOO_LARGE_FILE
+        raise ValidationError(text.format(name=name, limit=limit))
     content_type = _sniff(uploaded, name, images_only=images_only)
     if content_type is None:
         if _is_heif(uploaded):
             raise ValidationError(HEIF_ADVICE.format(name=name))
         if images_only:
             raise ValidationError(f"« {name} » n'est pas une image PNG, JPEG ou WebP.")
+        if PurePosixPath(name.lower()).suffix in TEXTS:
+            raise ValidationError(TEXT_ADVICE.format(name=name))
         raise ValidationError(
-            f"Le fichier « {name} » n'est ni un PDF ni une image JPEG, PNG ou WebP."
+            f"Le fichier « {name} » n'est ni un PDF ni une image JPEG, PNG ou WebP.",
+            code=UNKNOWN_TYPE,
         )
     if PurePosixPath(name.lower()).suffix not in EXTENSIONS[content_type]:
         if not fix_extension:
@@ -196,9 +230,11 @@ def content_type_for(stored_name: str) -> str:
     return next(found, "application/octet-stream")
 
 
-def generated_name(folder: str, checked: CheckedFile) -> str:
-    """Chemin sous MEDIA_ROOT : dossier, année, nom aléatoire et extension du type reconnu."""
-    return f"{folder}/{timezone.localdate():%Y}/{uuid.uuid4().hex}{checked.extension}"
+def generated_name(folder: str, checked: CheckedFile, *, extension: str = "") -> str:
+    """Chemin sous MEDIA_ROOT : dossier, année, nom aléatoire et extension du type reconnu
+    (``extension`` : celle d'un type que la V1 ne connaît pas, une vidéo des groupes)."""
+    suffix = extension or checked.extension
+    return f"{folder}/{timezone.localdate():%Y}/{uuid.uuid4().hex}{suffix}"
 
 
 def save_upload(name: str, uploaded) -> str:
@@ -214,15 +250,20 @@ def save_upload(name: str, uploaded) -> str:
         raise
 
 
-def private_file(stored, *, content_type: str, filename: str) -> FileResponse:
+def private_file(
+    stored, *, content_type: str, filename: str, download: bool = False
+) -> FileResponse:
     """Fichier servi après le contrôle des droits (pièces jointes, photos et documents des
     chantiers ; revue du plan F5, R5) : type reconnu à l'envoi, jamais deviné par le
-    navigateur (``nosniff``), jamais gardé en cache (``no-store``) ; 404 s'il manque."""
+    navigateur (``nosniff``), jamais gardé en cache (``no-store``) ; 404 s'il manque.
+    ``download`` : enregistré sous son nom au lieu d'être affiché (« Télécharger »)."""
     try:
         handle = stored.open("rb")
     except FileNotFoundError:
         raise Http404 from None
-    response = FileResponse(handle, content_type=content_type, filename=filename)
+    response = FileResponse(
+        handle, content_type=content_type, filename=filename, as_attachment=download
+    )
     response["Cache-Control"] = "no-store"
     response["X-Content-Type-Options"] = "nosniff"
     return response

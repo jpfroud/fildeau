@@ -19,9 +19,11 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
-from PIL import Image, ImageFile
+from PIL import Image, ImageChops, ImageDraw, ImageFile
 
+from apps.core import decoding
 from apps.core.submissions import ALREADY
+from apps.directory.models import Person
 from apps.interventions import attachments, closures, fieldwork, photos, planning
 from apps.interventions.models import (
     Assignment,
@@ -42,19 +44,29 @@ IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Ver
 SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"
 HEIC = b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 64
 # Requêtes à la base par écran : bornées, pour les 2 s sur 4G (SC-008, D-042).
-MAX_QUERIES = 16
+# 17 : son congé du jour (recette R28-12, D-831).
+MAX_QUERIES = 17
 # Lot F5 (plan 011, T028) : deux de plus pour les étapes de chantier (étapes de la période avec
 # leurs équipes ; étapes actives de leurs chantiers, pour « Étape n sur N »), quel que soit leur
 # nombre ; à la semaine et à l'accueil du technicien, trois de plus (horaires, jours fériés et
 # fermetures) seulement s'il a une étape ces jours-là.
 MAX_QUERIES_WITH_SITES = MAX_QUERIES + 2 + 3
-# Lot F6 (spec 015, FR-007, revue technique 4.1) : à l'accueil du technicien, huit de plus pour
-# le compteur « Heures du jour » : la journée comptée, lue en neuf requêtes au lieu d'une.
-HOME_HOURS_QUERIES = 8
+# Lot F6 (spec 015, FR-007, revue technique 4.1) : à l'accueil du technicien, dix de plus pour
+# le compteur « Heures du jour » : la journée comptée, lue en onze requêtes au lieu d'une (dont
+# deux pour le premier jour des heures, recette P50-1, D-788).
+HOME_HOURS_QUERIES = 10
+# Spécification 025 (R12) : les rendez-vous simples de la personne, une requête pour la période
+# (« Ma semaine », planning du technicien) ; deux à l'accueil (ceux du jour, puis « À venir »),
+# quel que soit leur nombre.
+MEETING_QUERIES = 1
+HOME_MEETING_QUERIES = 2
 # Lot F8 (spec 016, T031) : une de plus à la fiche, les documents rangés de l'intervention, de
 # son lieu et de son immeuble, en une lecture quel que soit leur nombre
 # (tests/documents/test_boxes.py::test_the_worker_tiles_are_read_in_one_query).
 DOCUMENTS_ON_DETAIL = 1
+# Recette, D-768 : une de plus là où des collègues sont nommés (fiche, passage, planning) :
+# l'équipe, lue une fois par page, pour des initiales et des noms courts jamais pareils.
+TEAM_QUERIES = 1
 
 
 @pytest.fixture(autouse=True)
@@ -108,7 +120,7 @@ def _post(client, name, intervention, data=None, *, htmx=False, args=(), **extra
 
 
 def _page(response):
-    return response.content.decode()
+    return pages.as_read(response.content.decode())
 
 
 def _end(client, intervention, data, **extra):
@@ -168,9 +180,13 @@ def test_status_is_shown_without_billing(field, planned):
     factories.force_status(planned, Status.FACTUREE)
     page = _page(field.get(reverse("field:planning")))
     assert "Terminée" in page
-    # La pastille garde aussi la teinte de « Terminée » (D-087).
-    assert '<span class="status status--ok">Terminée</span>' in page
-    pages.assert_absent(page, ("Factur", "status--off"))
+    # La pastille garde aussi la teinte et la coche de « Terminée » (D-087, recette R10-14).
+    assert '<span class="status status--ok status--check">Terminée</span>' in page
+    pages.assert_absent(page, ("Factur", "status--off", "status--due"))
+    factories.force_status(planned, Status.TERMINEE)
+    assert '<span class="status status--ok status--check">Terminée</span>' in _page(
+        field.get(reverse("field:planning"))
+    )
 
 
 def test_home_of_a_field_worker_is_my_planning(field, planned):
@@ -202,7 +218,7 @@ def test_home_shows_my_numbers_of_the_day(field, bureau, technicien, planned, to
     pattern = r'<span class="count">([^<]+)</span> <span class="label">([^<]+)</span>'
     tiles = {label: count for count, label in re.findall(pattern, page)}
     assert tiles == {
-        "Interventions": "1",
+        "Inter&shy;vention": "1",
         "Chantier": "0",
         "Heures du jour": "1 h 30",
         "Pas terminées": "1",
@@ -258,7 +274,7 @@ def test_home_offers_no_start_once_the_day_is_done(field, planned):
     factories.force_status(planned, Status.TERMINEE)
     page = _page(field.get("/"))
     assert "Démarrer l'intervention" not in page
-    assert '<span class="status status--ok">Terminée</span>' in page
+    assert '<span class="status status--ok status--check">Terminée</span>' in page
 
 
 def test_cards_show_the_short_subject_kind_and_street(field, bureau, technicien, today):
@@ -292,6 +308,39 @@ def test_detail_offers_the_actions_while_open(field, planned):
         assert f'href="{_url(name, planned)}"' in page, name
     assert 'href="tel:0002222222"' in page
     assert "https://www.google.com/maps/dir/?api=1&amp;destination=" in page
+
+
+def test_the_contact_number_is_plain_and_the_button_calls(field, planned):
+    """Recette R10-17 (maquette s1-08) : le numéro se lit en blanc sous le nom ; un seul lien
+    appelle, « Appeler ». Un numéro sans chiffre n'a pas de bouton."""
+    contact = planned.onsite_contact
+    page = _page(field.get(_url("detail", planned)))
+    assert f"<p>{contact.name}<br>{contact.phone}</p>" in page
+    assert page.count('href="tel:') == 1 and 'class="tel"' not in page
+    Person.objects.filter(pk=contact.pk).update(phone="voir la loge")
+    page = _page(field.get(_url("detail", planned)))
+    assert f"<p>{contact.name}<br>voir la loge</p>" in page
+    assert ">Appeler" not in page
+
+
+def test_an_absent_contact_and_no_file_take_one_line_each(field, planned, bureau):
+    """Relecture du Safari d'iPhone (R-99) : sans contact ni fichier, une ligne chacun, pour que
+    la première rangée de tuiles tienne à l'écran ; la maquette s1-08 quand ils y sont."""
+    document = factories.document(bureau, intervention=planned, team_visible=True)
+    page = _page(field.get(_url("detail", planned)))
+    assert "info-card--line" not in page and "media-card--line" not in page
+    assert "media-tile--add" in page and "Documents / Photos (1)" in page
+    document.delete()
+    Intervention.objects.filter(pk=planned.pk).update(onsite_contact=None, onsite_contact_role="")
+    page = _page(field.get(_url("detail", planned)))
+    assert (
+        '<h2 id="contact" class="info-label">Contact sur place : '
+        '<span class="info-value">aucun</span></h2>'
+    ) in page
+    assert '<section class="media-card media-card--line"' in page
+    assert "media-tile--add" not in page and 'class="media-tiles"' not in page
+    photos = _url("photos", planned)
+    assert f'<a class="media-add i-plus-circle" href="{photos}">Ajouter une photo</a>' in page
 
 
 def test_detail_columns_keep_the_order_of_the_mockup(field, planned):
@@ -387,6 +436,8 @@ def test_tiles_say_when_nothing_is_entered(field, planned):
 
 
 def test_start_then_finish_prefills_the_hours(field, technicien, planned):
+    ask_later = "Fini, ou à poursuivre : vous le direz ensuite."  # recette R60-5
+    assert ask_later not in _page(field.get(_url("detail", planned)))
     response = _post(field, "start", planned)
     assert response.status_code == 302
     assert response.url == _url("detail", planned)
@@ -395,6 +446,7 @@ def test_start_then_finish_prefills_the_hours(field, technicien, planned):
     page = _messages(field, response)
     assert f"démarrée à {timezone.localtime(started):%H:%M}" in page
     assert f'href="{_url("hours", planned)}?terminer=1"' in page
+    assert ask_later in page
     form = _page(field.get(_url("hours", planned), {"terminer": "1"}))
     assert f'value="{timezone.localtime(started):%H:%M}"' in form
     assert 'name="from_timer"' in form
@@ -441,10 +493,17 @@ def test_hours_form_explains_mistakes(field, technicien, planned, today, data, e
 
 
 @pytest.mark.parametrize(
-    ("typed", "minutes"), [("1:30", 90), ("1,5", 90), ("2", 120), ("0:45", 45)]
+    ("typed", "minutes"),
+    [
+        ({"duration_h": "1", "duration_min": "30"}, 90),
+        ({"duration_h": "1,5", "duration_min": ""}, 90),
+        ({"duration_h": "2", "duration_min": ""}, 120),
+        ({"duration_h": "", "duration_min": "45"}, 45),
+        ({"duration": "1:30"}, 90),  # page ouverte avant la mise à jour : un seul champ (D-071)
+    ],
 )
 def test_duration_can_be_typed_in_several_ways(field, technicien, planned, today, typed, minutes):
-    payload = {"day": today.isoformat(), "workers": [technicien.pk], "duration": typed}
+    payload = {"day": today.isoformat(), "workers": [technicien.pk], **typed}
     assert _post(field, "hours", planned, payload).status_code == 302
     assert TimeEntry.objects.get().minutes == minutes
 
@@ -467,6 +526,35 @@ def test_hours_for_a_colleague_then_removed(field, technicien, technicien_b, pla
     colleague.refresh_from_db()
     assert colleague.is_removed
     assert "Heures retirées." in _messages(field, response)
+
+
+def _ticked(page: str) -> set[int]:
+    return {int(pk) for pk in re.findall(r'name="workers" value="(\d+)"[^>]*checked', page)}
+
+
+def test_the_colleagues_of_the_last_entry_stay_ticked(field, technicien, technicien_b, planned):
+    """Recette R14-3 (D-763) : le matin à deux, puis l'après-midi (deux saisies à cause de la
+    pause de midi) : le collègue du matin est encore coché, et le message dit pour qui."""
+    day = timezone.localdate().isoformat()
+    both = [technicien.pk, technicien_b.pk]
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien.pk}
+    morning = {"day": day, "start_time": "07:40", "end_time": "12:00", "workers": both}
+    response = _post(field, "hours", planned, morning)
+    colleague = technicien_b.display_name
+    assert f"Heures enregistrées : 4 h 20 pour vous et {colleague}." in _messages(field, response)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == set(both)
+    afternoon = {"day": day, "start_time": "13:00", "end_time": "16:00", "workers": both[:1]}
+    response = _post(field, "hours", planned, afternoon)
+    assert "Heures enregistrées : 3 h pour vous seulement." in _messages(field, response)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien.pk}
+    evening = {"day": day, "start_time": "16:00", "end_time": "16:30", "workers": both[1:]}
+    response = _post(field, "hours", planned, evening)
+    assert f"Heures enregistrées : 30 min pour {colleague}." in _messages(field, response)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien_b.pk}
+    # Les saisies d'hier ne comptent pas : le lendemain, « (vous) » seul, comme d'habitude.
+    yesterday = timezone.now() - timedelta(days=1)
+    TimeEntry.objects.filter(intervention=planned).update(created_at=yesterday)
+    assert _ticked(_page(field.get(_url("hours", planned)))) == {technicien.pk}
 
 
 # Matériel -----------------------------------------------------------------------------------
@@ -561,12 +649,19 @@ def _forbid_decoding(monkeypatch):
     monkeypatch.setattr(ImageFile.ImageFile, "load", load)
 
 
-def test_no_photo_is_decoded_for_a_closed_intervention(field, planned, monkeypatch):
-    factories.force_status(planned, Status.TERMINEE)
+@pytest.mark.parametrize(
+    ("status", "said"),
+    [
+        (Status.A_POURSUIVRE, "vous ne pouvez plus la modifier"),
+        (Status.FACTUREE, "Cette intervention est close : dites-le au bureau."),  # D-809
+    ],
+)
+def test_no_photo_is_decoded_for_a_closed_intervention(field, planned, monkeypatch, status, said):
+    factories.force_status(planned, status)
     _forbid_decoding(monkeypatch)
     response = _post(field, "photos", planned, {"camera": _jpeg()})
     assert response.status_code == 302
-    assert "vous ne pouvez plus la modifier" in _messages(field, response)
+    assert said in _messages(field, response)
     assert not Attachment.objects.exists()
 
 
@@ -625,8 +720,8 @@ def test_a_busy_server_is_explained_once_for_the_whole_sending(
     vient pas, l'envoi est refusé avec un message sous le champ, après une seule attente pour
     toutes ses photos, et rien n'est enregistré."""
     lock = tmp_path / "decodage.lock"
-    monkeypatch.setattr(photos, "DECODING_LOCK", lock)
-    monkeypatch.setattr(photos, "DECODING_WAIT", 0.1)
+    monkeypatch.setattr(decoding, "DECODING_LOCK", lock)
+    monkeypatch.setattr(decoding, "DECODING_WAIT", 0.1)
     reduce, tried = photos.reduce, []
 
     def counted(uploaded):
@@ -666,7 +761,10 @@ def test_own_photo_is_removed(field, technicien, planned, django_capture_on_comm
     photo = Attachment.objects.get()
     page = _page(field.get(_url("photos", planned)))
     assert f'action="{_url("photo_remove", planned, photo.pk)}"' in page
-    assert reverse("attachments:serve", args=[photo.pk]) in page
+    assert reverse("attachments:photo_open", args=[photo.pk]) in page
+    # Une grille de vignettes (R10-11, D-819) : ni nom de fichier, ni taille.
+    assert photo.original_name not in page and "Kio" not in page
+    assert "Photo 1 sur 1, ajoutée par" in page
     with django_capture_on_commit_callbacks(execute=True):
         response = field.post(_url("photo_remove", planned, photo.pk))
     assert response.status_code == 302
@@ -680,7 +778,9 @@ def test_a_photo_hidden_by_the_office_is_gone_from_the_field(field, bureau, plan
     _post(field, "photos", planned, {"camera": _jpeg("cachee.jpg")})
     photo = Attachment.objects.get()
     attachments.set_visibility(photo, False, actor=bureau)
-    assert "cachee.jpg" not in _page(field.get(_url("photos", planned)))
+    shown = reverse("attachments:photo_open", args=[photo.pk])
+    page = _page(field.get(_url("photos", planned)))
+    assert shown not in page and "Aucune photo." in page
     end = _page(field.get(_url("visit", planned)))
     assert "Photos (0)" in end and "cachee.jpg" not in end
     response = field.post(_url("photo_remove", planned, photo.pk))
@@ -699,6 +799,19 @@ def test_report_is_saved(field, technicien, planned):
     assert response.status_code == 302
     planned.refresh_from_db()
     assert planned.report == "Fuite réparée."
+
+
+def test_a_report_already_kept_by_a_phrase_says_it_is_saved(field, planned):
+    """Une phrase type enregistre déjà le texte : l'envoi suivant, sans changement, dit
+    « Compte rendu enregistré. », jamais « Aucune modification. » (constat R10-3)."""
+    page = _page(field.get(_url("report", planned)))
+    base = re.search(r'name="base" value="([0-9a-f]{64})"', page).group(1)
+    _post(field, "report", planned, {"text": "Fuite réparée.", "base": base})
+    base = fieldwork.fingerprint("Fuite réparée.")
+    response = _post(field, "report", planned, {"text": "Fuite réparée.", "base": base})
+    shown = _messages(field, response)
+    assert "Compte rendu enregistré." in shown
+    assert "Aucune modification." not in shown
 
 
 def test_simultaneous_report_keeps_my_text(field, technicien_b, planned):
@@ -732,17 +845,21 @@ def test_end_page_warns_then_finishes(field, planned):
     assert response.status_code == 302
     assert _status(planned) == Status.TERMINEE
     detail = _messages(field, response)
-    assert "Rapport envoyé au bureau." in detail
+    assert f"Rapport envoyé au bureau. {escape("L'intervention est terminée.")}" in detail
     assert _url("hours", planned) not in detail
     assert _url("start", planned) not in detail
-    assert "vous ne pouvez plus la modifier" in detail
+    # Une seule bonne nouvelle, sans avertissement dessous (recette R10-14) ; la carte
+    # « Un oubli ? » dit ce qui s'ajoute encore (recette R60-1, D-809).
+    assert "notice" not in detail and "ce qui doit changer" not in detail
+    assert "Un oubli ?" in detail
 
 
-def test_end_page_names_a_colleague_who_started_without_hours(
+def test_end_page_fills_the_hours_of_a_colleague_who_started(
     field, technicien, technicien_b, planned, today
 ):
-    """« Terminée » efface les démarrages de tous : celui d'un collègue qui n'a pas saisi ses
-    heures est signalé, sans rien empêcher (D-035 ; revue de la PR 11)."""
+    """« Terminée » efface les démarrages de tous (D-035 ; revue de la PR 11). Depuis la recette
+    R10-5, le travail encore en marche donne ses heures au rapport, pour qui n'en a pas encore :
+    le collègue qui a démarré est nommé à la place du rappel ; rien n'est empêché."""
     fieldwork.start(planned, actor=technicien_b, token=uuid.uuid4())
     fieldwork.record_hours(
         planned,
@@ -755,8 +872,10 @@ def test_end_page_names_a_colleague_who_started_without_hours(
     started = Assignment.objects.get(intervention=planned, worker=technicien_b).started_at
     page = _page(field.get(_url("visit", planned)))
     assert (
-        f"Lou Lavabo a démarré à {timezone.localtime(started):%H:%M} sans saisir ses heures" in page
-    )
+        f"Démarré à {timezone.localtime(started):%H:%M} : ces heures partent avec le rapport, "
+        "pour Lou Lavabo"
+    ) in page
+    assert "sans saisir ses heures" not in page
     assert "Vous avez démarré" not in page
     assert _end(field, planned, {"outcome": "terminee"}).status_code == 302
 
@@ -806,14 +925,18 @@ def test_to_continue_with_a_reason(field, planned):
     response = _end(field, planned, data)
     assert _status(planned) == Status.A_POURSUIVRE
     detail = _messages(field, response)
-    assert "Accès impossible (accès refusé) : Porte fermée" in detail
+    # En tête de la fiche, avec la date du passage (recette R12-1, D-759).
+    found = r"À poursuivre depuis le \d\d\.\d\d : accès impossible \(accès refusé\), Porte fermée\."
+    assert re.search(found, detail)
 
 
-WRITES = ["start", "hours", "material", "photos", "report", "visit"]
+WRITES = ["start", "hours", "report", "visit"]
 
 
 @pytest.mark.parametrize("name", WRITES)
 def test_nothing_is_editable_after_the_end(field, technicien, planned, today, name):
+    """Le matériel et les photos oubliés font exception (recette R60-1, D-809) : leurs essais sont
+    dans ``test_forgotten.py``."""
     _post(field, "material", planned, {"quantity": "1", "unit": "pce", "label": "Joint"})
     _end(field, planned, {"outcome": "terminee"})
     before = (TimeEntry.objects.count(), MaterialLine.objects.count())
@@ -839,7 +962,7 @@ def test_nothing_is_editable_after_the_end(field, technicien, planned, today, na
     }
     response = _post(field, name, planned, data)
     assert response.status_code == 302
-    assert "vous ne pouvez plus la modifier" in _messages(field, response)
+    assert "dites au bureau ce qui doit changer." in _messages(field, response)
     assert (TimeEntry.objects.count(), MaterialLine.objects.count()) == before
     assert not Attachment.objects.exists()
     assert _status(planned) == Status.TERMINEE
@@ -861,7 +984,7 @@ RESENT = [
 ]
 # La première saisie, comme une page la montre : « vérifiez » n'est vrai que là.
 SHOWN = {
-    "hours": r"Tom Terrain · [^<]*\b1 h\b",
+    "hours": r"Tom Terrain · [^<]*\b1\sh\b",
     "material": r"2 pce · Joint|Joint × 2",
     "report": r"Joint changé\.<",
     "photos": r'alt="Photo photo\.jpg"',
@@ -1008,7 +1131,7 @@ def test_pages_point_to_the_manifest_and_the_touch_icon(client, field):
         assert '<meta name="apple-mobile-web-app-title" content="Fildeau">' in page
 
 
-def test_manifest_and_icons_are_complete():
+def test_manifest_and_icons_are_complete(client):
     import json
 
     from django.contrib.staticfiles import finders
@@ -1019,10 +1142,34 @@ def test_manifest_and_icons_are_complete():
     assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
     sizes = {"icons/icon-192.png": (192, 192), "icons/icon-512.png": (512, 512)}
     assert {icon["src"] for icon in manifest["icons"]} == set(sizes)
+    # Un lancement sans changement de couleur (D-728) : le fond de la page au téléphone, celui des
+    # icônes, l'écran de lancement et la barre du navigateur.
+    colour = manifest["background_color"]
+    assert manifest["theme_color"] == colour
+    assert f'<meta name="theme-color" content="{colour}">' in _page(
+        client.get(reverse("accounts:login"))
+    )
+    phone = Path(finders.find("core/site.css")).read_text(encoding="utf-8")
+    phone = phone.split("@media (max-width: 63.99rem) {\n  :root {", 1)[1].split("}", 1)[0]
+    assert f"--bg: {colour};" in phone
     for name, size in {**sizes, "icons/apple-touch-icon.png": (180, 180)}.items():
         with Image.open(finders.find(f"core/{name}")) as icon:
             assert icon.format == "PNG" and icon.size == size
             assert icon.mode == "RGB"  # opaque : iOS remplirait la transparence de noir
+            assert "#{:02x}{:02x}{:02x}".format(*icon.getpixel((0, 0))) == colour
+
+
+def test_the_round_icon_of_android_keeps_the_whole_drop():
+    """Icône « maskable » : un téléphone Android peut n'en garder que le cercle du milieu (80 % du
+    côté). La goutte y tient ; dehors, il ne reste que son halo, presque noir (D-728)."""
+    from django.contrib.staticfiles import finders
+
+    with Image.open(finders.find("core/icons/icon-512.png")) as icon:
+        outside = Image.new("L", icon.size, 255)
+        ImageDraw.Draw(outside).ellipse((51, 51, 460, 460), fill=0)
+        light = icon.convert("L")
+        assert ImageChops.multiply(light, outside).getextrema()[1] < 32
+        assert light.getpixel((256, 250)) > 90  # la goutte, au milieu
 
 
 @pytest.mark.parametrize("name", ["hours", "material", "photos", "report"])
@@ -1057,6 +1204,7 @@ def test_each_screen_reads_few_queries(
         planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label="Joint"
     )
     budget = MAX_QUERIES + (DOCUMENTS_ON_DETAIL if name == "detail" else 0)
+    budget += TEAM_QUERIES if name in {"detail", "visit"} else 0
     with django_assert_max_num_queries(budget):
         assert field.get(_url(name, planned)).status_code == 200
 
@@ -1066,7 +1214,7 @@ def test_planning_reads_few_queries(
 ):
     for offset in range(-2, 6):
         factories.planned(bureau, [technicien], today + timedelta(days=offset))
-    with django_assert_max_num_queries(MAX_QUERIES):
+    with django_assert_max_num_queries(MAX_QUERIES + MEETING_QUERIES + TEAM_QUERIES):
         assert field.get(reverse("field:planning")).status_code == 200
 
 
@@ -1100,4 +1248,5 @@ def test_screens_with_worksites_read_a_fixed_number_of_queries(
         for n in range(1, 5):
             busy(n)
         assert _queries(field, url) == one
-    assert one <= MAX_QUERIES_WITH_SITES + (HOME_HOURS_QUERIES if name == "home" else 0)
+    extra = HOME_HOURS_QUERIES + HOME_MEETING_QUERIES if name == "home" else MEETING_QUERIES
+    assert one <= MAX_QUERIES_WITH_SITES + extra

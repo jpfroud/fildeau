@@ -1,19 +1,19 @@
-{% load stock_ui %}
-{# Encadré « Matériel pris au dépôt » de la fiche d'un chantier (FR-028) : quantité, unité, article, personne, jour ; aucun prix (FR-027). #}
+{% load stock_ui texts %}
+{# Encadré « Matériel pris au dépôt » de la fiche d'un chantier (FR-028) : quantité, unité, article, personne, jour ; aucun prix (FR-027). L'information d'abord, puis « J'ai pris au dépôt » (relecture du 22.12.2026). #}
 <section class="stock-box" aria-labelledby="stock-box-title">
   <div class="stock-box-head">
-    <h2 id="stock-box-title" class="i-box">Matériel pris au dépôt ({{ total }})</h2>
-    {% if take_url %}<a class="button secondary i-plus" href="{{ take_url }}">J'ai pris au dépôt</a>{% endif %}
+    <h2 id="stock-box-title" class="i-box">Matériel pris au dépôt ({{ total|count_text }})</h2>
   </div>
   {% if takes %}
     <ul class="stock-box-list">
       {% for movement in takes %}
-        <li><span class="stock-box-what">{{ movement.quantity|negated|qty }} {{ movement.unit }} {{ movement.article.name }}</span><span class="stock-box-meta">{{ movement.actor|short_name }} · {{ movement.created_at|date:"d.m.Y" }}</span></li>
+        <li><span class="stock-box-what">{{ movement.quantity|negated|amount:movement.unit }} {{ movement.article.name }}</span><span class="stock-box-meta">{{ movement.actor|short_name }}{% dot %}{{ movement.created_at|date:"d.m.Y" }}</span></li>
       {% endfor %}
     </ul>
-    {% if total > shown %}<p class="hint">Les {{ shown }} dernières prises sur {{ total }}.</p>{% endif %}
+    {% if total > shown %}<p class="hint">Les {{ shown }} dernières prises sur {{ total|count_text }}.</p>{% endif %}
     {% if movements_url %}<p><a class="stock-box-more" href="{{ movements_url }}">Voir les prises</a></p>{% endif %}
   {% else %}
     <p class="hint">Aucune prise pour ce chantier.</p>
   {% endif %}
+  {% if take_url %}<div class="actions stock-box-actions"><a class="button secondary i-plus" href="{{ take_url }}">J'ai pris au dépôt</a></div>{% endif %}
 </section>

@@ -7,16 +7,19 @@ pour la fiche, « worksite_step » pour une étape. À appeler dans une requête
 """
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.models import AuditEntry
+from apps.interventions.appointments import AppointmentSlot
 
-from . import signals, states
-from .models import Step, Worksite, WorksiteCounter
+from . import late, notify, signals, states
+from .models import ExtraWork, Step, Worksite, WorksiteCounter
 
 INVOICED = (
     "Ce chantier est facturé : ses étapes ne changent plus. Effacez d'abord la référence de "
@@ -25,6 +28,9 @@ INVOICED = (
 # Au terrain, le même refus sans parler de facture (D-221) : « Terminé » seulement.
 FROZEN_FOR_FIELD = "Ce chantier est terminé : ses étapes ne changent plus."
 INVOICED_CODE = "invoiced"
+# De la fiche, ce sur quoi la facture a été faite (R38-2, D-674).
+SHEET_FROZEN = "Chantier facturé : effacez d'abord la référence de facture."
+FROZEN_FIELDS = ("quote_reference", "quote_amount", "hours_budget")
 CANCELLED = "Ce chantier est annulé : réactivez-le d'abord."
 STEP_DONE = "Une étape terminée ne se retire pas : rouvrez-la d'abord."
 STEP_USED = (
@@ -41,6 +47,7 @@ NOT_DONE = "Cette étape n'est pas terminée."
 # Fin annoncée par un sous-traitant (lot F11, FR-025, D-309).
 ANNOUNCE_DAYS = 366
 ANNOUNCE_PAST = "La fin annoncée ne peut pas être passée : choisissez aujourd'hui ou plus tard."
+ANNOUNCE_EARLY = "L'étape commence le {:%d.%m.%Y} : choisissez ce jour ou un jour plus tard."
 ANNOUNCE_FAR = "La fin annoncée tient dans l'année : 366 jours au plus à partir d'aujourd'hui."
 ANNOUNCE_DONE = "Cette étape est terminée : sa fin ne s'annonce plus."
 
@@ -61,6 +68,17 @@ STEP_FIELDS = {"label": "Libellé", "start_date": "Début", "end_date": "Fin"}
 TEAM = "team"
 WITHOUT_PHOTO = "sans_photo"
 TEAM_LABEL = "Équipe"
+# Moment de l'étape (spec 024, FR-007) : une entrée au journal pour les trois champs ensemble,
+# ancien et nouveau moment en toutes lettres.
+MOMENT_FIELDS = ("slot", "start_time", "end_time")
+MOMENT = "moment"
+MOMENT_LABEL = "Moment"
+ALL_DAY_WORDS = "toute la journée"
+
+
+def _moment_text(moment) -> str:
+    """« toute la journée », « le matin », « l'après-midi », « de 10:00 à 15:30 »."""
+    return moment.in_a_sentence or ALL_DAY_WORDS
 
 
 def allocate_number(day: date | None = None) -> str:
@@ -159,14 +177,18 @@ def create_worksite(*, actor, name, requester, building, team=(), **details) -> 
 def update_worksite(worksite: Worksite, *, actor, team=None, **values) -> list[str]:
     """Fiche modifiée ; une entrée au journal par élément changé. Rend les éléments changés.
 
-    Refusé sur un chantier annulé (D-224) ; permis sur un chantier facturé (sa fiche, pas
-    ses étapes)."""
+    Refusé sur un chantier annulé (D-224) ; sur un chantier facturé, le devis et le budget
+    d'heures ne changent plus (D-674), le reste de la fiche oui."""
     current = _locked(worksite)
     if current.is_cancelled:
         raise ValidationError(CANCELLED)
     unknown = set(values) - set(WORKSITE_FIELDS)
     if unknown:
         raise ValueError(sorted(unknown))
+    if current.is_invoiced:
+        frozen = [name for name in FROZEN_FIELDS if name in values]
+        if changed := [name for name in frozen if values[name] != getattr(current, name)]:
+            raise ValidationError(dict.fromkeys(changed, SHEET_FROZEN))
     cover = values.get("cover")
     # Relue sous le verrou, que le retrait d'une photo prend aussi : retirée pendant que la fiche
     # était ouverte, elle n'est pas choisie.
@@ -214,6 +236,8 @@ def cancel(worksite: Worksite, *, actor) -> bool:
     current.save(update_fields=["cancelled_at", "cancelled_by", "updated_at"])
     record("worksite.cancel", actor=actor, object_type="worksite", object_id=current.pk)
     _team_changed(current, actor)
+    with notify.record(actor):
+        notify.worksite_cancelled(current)
     return True
 
 
@@ -226,11 +250,15 @@ def restore(worksite: Worksite, *, actor) -> bool:
     current.save(update_fields=["cancelled_at", "cancelled_by", "updated_at"])
     record("worksite.restore", actor=actor, object_type="worksite", object_id=current.pk)
     _team_changed(current, actor)
+    with notify.record(actor):
+        notify.worksite_restored(current)
     return True
 
 
 def set_invoice(worksite: Worksite, reference: str, *, actor, today: date | None = None) -> bool:
-    """Référence de facture saisie, corrigée ou effacée sur un chantier terminé (FR-061)."""
+    """Référence de facture saisie, corrigée ou effacée sur un chantier terminé (FR-061). Corrigée,
+    c'est la même facture : sa date et ce qu'elle comprend ne changent pas. Effacée, puis la même
+    remise : elle retrouve sa date (D-673)."""
     reference = " ".join(str(reference or "").split())
     current = _locked(worksite)
     if current.is_cancelled:
@@ -241,11 +269,11 @@ def set_invoice(worksite: Worksite, reference: str, *, actor, today: date | None
     old = current.invoice_reference
     if old == reference:
         return False
-    current.invoice_reference = reference
-    if reference:
-        current.invoiced_at, current.invoiced_by = timezone.now(), actor
-    else:
+    if not reference:
         current.invoiced_at = current.invoiced_by = None
+    elif not old:
+        _open_invoice(current, reference, actor)
+    current.invoice_reference = reference
     current.full_clean(exclude=["number", "team"])
     current.save(update_fields=["invoice_reference", "invoiced_at", "invoiced_by", "updated_at"])
     record(
@@ -260,13 +288,73 @@ def set_invoice(worksite: Worksite, reference: str, *, actor, today: date | None
     return True
 
 
+def same_invoice(worksite: Worksite, reference: str) -> list[str]:
+    """Numéros des autres chantiers facturés avec cette référence, majuscules ignorées : une
+    facture peut en couvrir deux, une faute de frappe aussi (R38-6, D-677)."""
+    others = Worksite.objects.filter(invoice_reference__iexact=reference).exclude(pk=worksite.pk)
+    return list(others.order_by("number").values_list("number", flat=True))
+
+
+def _invoice_journal(worksite: Worksite) -> list[AuditEntry]:
+    """Références de facture notées sur ce chantier, de la première à la dernière."""
+    return list(
+        AuditEntry.objects.filter(
+            object_type="worksite", object_id=str(worksite.pk), field="invoice_reference"
+        )
+        .select_related("actor")
+        .order_by("at", "pk")
+    )
+
+
+def _first_noted(journal: list[AuditEntry], reference: str):
+    """Moment et auteur de la facture qui porte cette référence, ou ``None`` si elle n'a jamais
+    été notée ici. Une référence corrigée est encore la même facture."""
+    known, opened = {}, None
+    for entry in journal:
+        name = entry.new_value.casefold()
+        if not (entry.old_value and opened):
+            opened = known.get(name, (entry.at, entry.actor))
+        if name:
+            known[name] = opened
+        else:
+            opened = None
+    return known.get(reference.casefold())
+
+
+def _open_invoice(current: Worksite, reference: str, actor, *, since=None) -> None:
+    """Facture notée sur un chantier qui n'en a pas (D-673). Nouvelle : du jour, elle comprend les
+    travaux classés « À facturer », sauf ceux notés ou classés après ``since`` (brouillon bexio
+    préparé avant). La même remise après avoir été effacée : elle retrouve sa date et son auteur
+    (première saisie au journal) et ce qu'elle comprenait, sans ce qui est venu depuis."""
+    works = ExtraWork.objects.filter(worksite=current, removed_at__isnull=True)
+    journal = _invoice_journal(current)
+    noted = _first_noted(journal, reference)
+    if noted is None:
+        current.invoiced_at, current.invoiced_by = timezone.now(), actor
+        works.update(after_invoice=False)
+    else:
+        current.invoiced_at, current.invoiced_by = noted[0], noted[1] or actor
+        since = journal[-1].at
+    if since is not None:
+        later = Q(created_at__gt=since) | Q(classified_at__gt=since)
+        works.filter(later).update(after_invoice=True)
+
+
 @transaction.atomic
-def invoice_by_system(worksite: Worksite, reference: str, *, prepared_by, today=None) -> bool:
+def invoice_by_system(
+    worksite: Worksite,
+    reference: str,
+    *,
+    prepared_by,
+    prepared_at: datetime | None = None,
+    today=None,
+) -> bool:
     """Chantier « facturé » d'après bexio (spec 022, FR-030 ; revue RV2) : relecture seule.
 
     Mêmes règles que ``set_invoice`` : chantier terminé et non annulé, sinon refusé ; une
     référence déjà saisie à la main n'est jamais remplacée (rend faux) ; ``invoiced_by`` est la
-    personne qui a préparé le brouillon ; journal « Système » (sans auteur).
+    personne qui a préparé le brouillon ; journal « Système » (sans auteur). Un travail noté ou
+    classé après ``prepared_at`` n'était pas dans le brouillon : il reste à facturer (D-673).
     """
     reference = " ".join(str(reference or "").split())
     current = _locked(worksite)
@@ -277,8 +365,8 @@ def invoice_by_system(worksite: Worksite, reference: str, *, prepared_by, today=
         raise ValidationError(NOT_FINISHED)
     if current.invoice_reference:
         return False
+    _open_invoice(current, reference, prepared_by, since=prepared_at)
     current.invoice_reference = reference
-    current.invoiced_at, current.invoiced_by = timezone.now(), prepared_by
     current.full_clean(exclude=["number", "team"])
     current.save(update_fields=["invoice_reference", "invoiced_at", "invoiced_by", "updated_at"])
     record(
@@ -300,7 +388,7 @@ def _team_changed(worksite: Worksite, actor) -> None:
     signals.team_changed.send(sender=Worksite, worksite=worksite, actor=actor)
 
 
-def _check_steps_open(worksite: Worksite) -> None:
+def check_steps_open(worksite: Worksite) -> None:
     """Gestes sur les étapes : refusés sur un chantier annulé ou facturé (D-224)."""
     if worksite.is_cancelled:
         raise ValidationError(CANCELLED)
@@ -315,60 +403,99 @@ def _locked_step(step: Step) -> tuple[Worksite, Step]:
     return worksite, current
 
 
-def add_step(worksite: Worksite, *, actor, label, start_date, end_date, team) -> Step:
-    """Étape datée avec son équipe (FR-005) ; refusée sur un chantier facturé ou annulé."""
+def add_step(
+    worksite: Worksite,
+    *,
+    actor,
+    label,
+    start_date,
+    end_date,
+    team,
+    slot=AppointmentSlot.JOURNEE.value,
+    start_time=None,
+    end_time=None,
+) -> Step:
+    """Étape datée avec son équipe (FR-005) et son moment (spec 024 ; « Toute la journée » sans
+    précision) ; refusée sur un chantier facturé ou annulé."""
     current = _locked(worksite)
-    _check_steps_open(current)
-    step = Step(worksite=current, label=label, start_date=start_date, end_date=end_date)
+    check_steps_open(current)
+    step = Step(
+        worksite=current,
+        label=label,
+        start_date=start_date,
+        end_date=end_date,
+        slot=slot,
+        start_time=start_time,
+        end_time=end_time,
+    )
     step.full_clean(exclude=["team"])
     step.save()
     step.team.set(team)
+    when = states.step_dates(start_date, end_date)
+    if not step.moment.all_day:
+        when = f"{when}, {step.moment.in_a_sentence}"
     record(
         "worksite.step_add",
         actor=actor,
         object_type="worksite_step",
         object_id=step.pk,
-        new_value=f"{label} ({states.step_dates(start_date, end_date)})",
+        new_value=f"{label} ({when})",
     )
     _team_changed(current, actor)
+    with notify.record(actor):
+        notify.added(step)
     return step
 
 
 def update_step(step: Step, *, actor, team=None, **values) -> list[str]:
-    """Libellé, dates et équipe d'une étape non retirée ; au journal, élément par élément."""
+    """Libellé, dates, moment et équipe d'une étape non retirée ; au journal, élément par
+    élément (le moment en une entrée)."""
     worksite, current = _locked_step(step)
-    _check_steps_open(worksite)
+    check_steps_open(worksite)
     if current.removed_at is not None:
         raise ValidationError(STEP_GONE)
-    unknown = set(values) - set(STEP_FIELDS)
+    unknown = set(values) - set(STEP_FIELDS) - set(MOMENT_FIELDS)
     if unknown:
         raise ValueError(sorted(unknown))
-    before = {name: getattr(current, name) for name in values}
-    for name, value in values.items():
-        setattr(current, name, value)
-    current.full_clean(exclude=["team"])
-    current.save()
-    changed = _journal(
-        current,
-        before,
-        actor=actor,
-        labels=STEP_FIELDS,
-        action="worksite.step_update",
-        object_type="worksite_step",
-    )
-    if team is not None and _set_team(
-        current, team, actor=actor, action="worksite.step_update", object_type="worksite_step"
-    ):
-        changed.append(TEAM_LABEL)
-        _team_changed(worksite, actor)
-    return changed
+    with notify.record(actor), notify.watch(current):
+        before = {name: getattr(current, name) for name in values if name in STEP_FIELDS}
+        moment_before = current.moment
+        for name, value in values.items():
+            setattr(current, name, value)
+        current.full_clean(exclude=["team"])
+        current.save()
+        changed = _journal(
+            current,
+            before,
+            actor=actor,
+            labels=STEP_FIELDS,
+            action="worksite.step_update",
+            object_type="worksite_step",
+        )
+        if current.moment != moment_before:
+            record(
+                "worksite.step_update",
+                actor=actor,
+                object_type="worksite_step",
+                object_id=current.pk,
+                field=MOMENT,
+                old_value=_moment_text(moment_before),
+                new_value=_moment_text(current.moment),
+            )
+            changed.append(MOMENT_LABEL)
+        if team is not None and _set_team(
+            current, team, actor=actor, action="worksite.step_update", object_type="worksite_step"
+        ):
+            changed.append(TEAM_LABEL)
+            _team_changed(worksite, actor)
+        return changed
 
 
 def remove_step(step: Step, *, actor) -> bool:
     """Retrait doux (FR-005) : seulement une étape non terminée, sans photo, observation ni
     travail supplémentaire (lot F7) non retirés."""
     worksite, current = _locked_step(step)
-    _check_steps_open(worksite)
+    check_steps_open(worksite)
     if current.removed_at is not None:
         return False
     if current.done_at is not None:
@@ -379,8 +506,9 @@ def remove_step(step: Step, *, actor) -> bool:
         or current.extra_works.filter(removed_at__isnull=True).exists()
     ):
         raise ValidationError(STEP_USED)
-    current.removed_at, current.removed_by = timezone.now(), actor
-    current.save(update_fields=["removed_at", "removed_by"])
+    with notify.record(actor), notify.watch(current):
+        current.removed_at, current.removed_by = timezone.now(), actor
+        current.save(update_fields=["removed_at", "removed_by"])
     record(
         "worksite.step_remove",
         actor=actor,
@@ -413,7 +541,7 @@ def finish_step(step: Step, *, actor, without_photo: bool = False) -> Finish:
     n'est changé et le rappel est demandé. Le droit (équipe, responsable, bureau) est vérifié
     par la vue."""
     worksite, current = _locked_step(step)
-    _check_steps_open(worksite)
+    check_steps_open(worksite)
     if current.removed_at is not None:
         raise ValidationError(STEP_GONE)
     if current.done_at is not None:
@@ -439,7 +567,7 @@ def reopen_step(step: Step, *, actor) -> bool:
     """Réouverture (FR-013) : l'étape redevient « En cours » ou « À venir » selon ses dates ;
     la fin et la réouverture restent au journal (qui, quand)."""
     worksite, current = _locked_step(step)
-    _check_steps_open(worksite)
+    check_steps_open(worksite)
     if current.removed_at is not None:
         raise ValidationError(STEP_GONE)
     if current.done_at is None:
@@ -456,10 +584,13 @@ def reopen_step(step: Step, *, actor) -> bool:
     return True
 
 
-def check_announced_end(end: date, today: date) -> None:
-    """Fin annoncée de aujourd'hui à 366 jours (la règle du formulaire, relue par le service)."""
+def check_announced_end(step: Step, end: date, today: date) -> None:
+    """Fin annoncée de aujourd'hui à 366 jours, jamais avant le début de l'étape (R39-5, D-685) :
+    la règle du formulaire, relue par le service."""
     if end < today:
         raise ValidationError(ANNOUNCE_PAST)
+    if end < step.start_date:
+        raise ValidationError(ANNOUNCE_EARLY.format(step.start_date))
     if end > today + timedelta(days=ANNOUNCE_DAYS):
         raise ValidationError(ANNOUNCE_FAR)
 
@@ -471,12 +602,12 @@ def announce_end(step: Step, *, actor, end: date, note: str = "") -> bool:
     caractères, trop pour « field »). Le droit (sous-traitant de l'équipe) est vérifié par la
     vue. Rend False si la même personne annonce la même date avec la même remarque."""
     worksite, current = _locked_step(step)
-    _check_steps_open(worksite)
+    check_steps_open(worksite)
     if current.removed_at is not None:
         raise ValidationError(STEP_GONE)
     if current.done_at is not None:
         raise ValidationError(ANNOUNCE_DONE)
-    check_announced_end(end, timezone.localdate())
+    check_announced_end(current, end, timezone.localdate())
     if (current.announced_end, current.announced_note, current.announced_by_id) == (
         end,
         note,
@@ -498,4 +629,7 @@ def announce_end(step: Step, *, actor, end: date, note: str = "") -> bool:
         new_value=f"{end.isoformat()} {note}".strip(),
     )
     signals.end_announced.send(sender=Step, step=current, actor=actor)
+    # Au-delà de la fin prévue, la Direction est prévenue comme pour un retard (V7, D-534) ; pas
+    # une deuxième fois pour la même date avec une autre remarque.
+    late.announced(current, actor=actor, previous=old)
     return True

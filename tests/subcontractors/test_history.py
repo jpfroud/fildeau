@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from apps.chat import services as chat
 from apps.chat import unread
-from apps.chat.models import Message, MessageFile
+from apps.chat.models import Membership, Message, MessageFile, ThumbsUp
 from apps.interventions.colors import short_name
 from tests import factories
 from tests.files import image_bytes
@@ -112,6 +112,8 @@ def test_a_file_from_before_is_refused_a_new_one_served(subcontractor_client, te
     old_photo = MessageFile.objects.get(original_name="ancienne-photo.jpg")
     assert subcontractor_client.get(reverse("chat:file", args=[old_pdf.pk])).status_code == 403
     assert subcontractor_client.get(reverse("chat:thumb", args=[old_photo.pk])).status_code == 403
+    large = reverse("chat:photo_open", args=[old_photo.pk])
+    assert subcontractor_client.get(large).status_code == 403
     new = factories.chat_message(arrived, technicien, text="")
     new_pdf = factories.chat_file(new, name="nouveau-plan.pdf")
     new_photo = factories.chat_file(
@@ -169,3 +171,34 @@ def test_his_reads_do_not_grow_with_what_came_before(
         chat.linked_add(group, actor=bureau, users=[subcontractor])
         groups.append(group)
     assert reads(groups[0]) == reads(groups[1])
+
+
+def test_a_thumb_follows_his_history(subcontractor_client, arrived):
+    """Revue GStack du lot L7 : le pouce suit son historique comme les fichiers ; un message
+    d'avant son arrivée lui est refusé (403, sans rien écrire), un message d'après accepté."""
+    old = Message.objects.get(group=arrived, text=OLD_TEXT)
+    new = Message.objects.get(group=arrived, text=NEW_TEXT)
+    json = {"HTTP_ACCEPT": "application/json"}
+
+    def tap(message):
+        url = reverse("chat:thumbs_up", args=[arrived.pk, message.pk])
+        return subcontractor_client.post(url, {"pouce": "1"}, **json)
+
+    assert tap(old).status_code == 403
+    assert not ThumbsUp.objects.filter(message=old).exists()
+    assert tap(new).status_code == 200
+    assert ThumbsUp.objects.filter(message=new).count() == 1
+
+
+def test_the_refresh_gives_no_thumb_from_before(subcontractor_client, bureau, technicien, arrived):
+    """Les pouces du rafraîchissement commencent aussi à son arrivée, même quand la plage
+    demandée remonte plus haut."""
+    old = Message.objects.get(group=arrived, text=OLD_TEXT)
+    new = Message.objects.get(group=arrived, text=NEW_TEXT)
+    office = Membership.objects.get(group=arrived, user=bureau)
+    chat.set_thumbs_up(office, old.pk, on=True)
+    chat.set_thumbs_up(office, new.pk, on=True)
+    first = Message.objects.filter(group=arrived).earliest("id").id
+    thumbs = poll_of(subcontractor_client, arrived, apres=new.pk, depuis=first)["thumbs"]
+    assert str(old.pk) not in thumbs
+    assert thumbs[str(new.pk)]["count"] == 1

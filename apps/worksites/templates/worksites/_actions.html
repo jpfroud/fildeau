@@ -1,0 +1,9 @@
+{# Rangée des ajouts de la fiche (s1-10), juste sous les étapes ou le contenu de l'onglet, comme chez le sous-traitant (R-98, D-537) ; dès 1024 px, le bureau l'a en tête de la colonne de droite (D-610). À côté de « Ajouter à l'immeuble », la tuile du bureau dit « Ajouter au chantier » (D-538, D-610). Rien sur un chantier annulé. #}
+{% if not sheet.closed %}
+<nav class="ws-actions" aria-label="Ajouter au chantier">
+  <a class="ws-action ws-action--photo i-camera" href="{% url 'worksites:photo_add' number %}">Ajouter des photos</a>
+  {% if office %}<a class="ws-action ws-action--doc i-file" href="{% url 'worksites:document_add' number %}{% if tab == 'plans' %}?nature=plan{% endif %}">{% if tab == 'plans' or tab == 'documents' %}<span>Ajouter <span class="visually-hidden">un document </span>au chantier</span>{% else %}Ajouter un document{% endif %}</a>{% elif sheet.can_send_document %}<a class="ws-action ws-action--doc i-file" href="{% url 'worksites:document_send' number %}">Ajouter un document</a>{% endif %}
+  <a class="ws-action ws-action--note i-pen" href="{% url 'worksites:observation_add' number %}">Observation /&nbsp;Remarque</a>
+  {% if not user.is_subcontractor %}<a class="ws-action ws-action--extra i-plus-square" href="{% url 'worksites:extra_add' number %}">Travaux supplémentaires</a>{% endif %}
+</nav>
+{% endif %}

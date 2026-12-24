@@ -1,0 +1,11 @@
+{# Rendez-vous : jours, moment et heures (spéc. 023, FR-002), commun à « Planifier » et à « Nouvelle intervention ». Champs côte à côte alignés ligne à ligne (défaut I-2) : un libellé qui passe sur deux lignes ne décale plus les champs. Premier et dernier jour sur une ligne, même au téléphone (D-468). #}
+<div class="field-row aligned pair">
+  <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
+  <div class="field{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>
+</div>
+<div class="field{% if form.slot.errors %} has-error{% endif %}">{{ form.slot.as_field_group }}</div>
+{# Début et fin : seulement avec « Heures précises » (feuille commune, D-368), et toujours quand l'une a une erreur. #}
+<div class="field-row aligned slot-times">
+  <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
+  <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
+</div>

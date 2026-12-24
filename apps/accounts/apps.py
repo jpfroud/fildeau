@@ -8,4 +8,11 @@ class AccountsConfig(AppConfig):
     verbose_name = "Comptes"
 
     def ready(self):
-        from . import signals  # noqa: F401  (branche les récepteurs du journal)
+        from apps.core import follow_up
+
+        from . import (
+            open_work,
+            signals,  # noqa: F401  (branche les récepteurs du journal)
+        )
+
+        follow_up.register(open_work.follow_up)

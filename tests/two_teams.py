@@ -32,11 +32,12 @@ from apps.bexio.models import Draft, DraftState
 from apps.chat import services as chat
 from apps.directory.models import Occupancy
 from apps.documents import services as documents
-from apps.interventions import attachments, fieldwork
+from apps.interventions import attachments, fieldwork, meetings
 from apps.interventions import photos as field_photos
 from apps.interventions.models import TimeEntry
 from apps.notifications import urgent
 from apps.notifications.models import Device
+from apps.staff import documents as staff_documents
 from apps.staff import leave, photos
 from apps.stock import services as stock
 from apps.subcontractors.models import WorksiteGroup
@@ -52,8 +53,8 @@ from tests.worksites import make
 # Ce que dit chaque texte. PRIX : montant, devis, facture, document « Contient des prix ».
 # CLIENT : demandeur, destinataire de la facture, référence du bon. BUREAU : ce que le bureau
 # garde pour lui (remarques, documents cachés). BEXIO : contact et factures relus dans bexio.
-# SUPPLEMENT : travail supplémentaire d'un chantier. PERSONNEL : congés, heures, appareil et
-# coordonnées du technicien.
+# SUPPLEMENT : travail supplémentaire d'un chantier. PERSONNEL : congés, heures, appareil,
+# documents et coordonnées du technicien.
 KINDS = (
     "PRIX",
     "CLIENT",
@@ -109,6 +110,7 @@ def build(make_user, bexio) -> dict[str, Team]:
         _accounts(team, make_user, office)
         _own_file(team, chief)
         _group(team, office)
+        _meetings(team, office)
         interventions, client = _interventions(team, office)
         sites = _worksites(team, office, client)
         intervention, site = interventions[0], sites[0]
@@ -187,6 +189,7 @@ def _own_file(team, chief) -> None:
     overtime.add(worker, actor=worker, day=today, minutes=35, note=text)
     corrections.create(worker, day=today, message=text)
     photos.set_photo(worker, photos.reduce(_image("portrait")), actor=chief)
+    staff_documents.add(worker, kind="contrat", uploaded=_pdf(text), actor=chief)
     Device.objects.create(
         user=worker,
         endpoint=f"https://push.example.test/{team.letter}",
@@ -313,6 +316,8 @@ def _worksites(team, office, client):
             make.photo(site, person, step_=step, name=f"{text}.png")
             files.add_observation(site, actor=person, text=text, step=step)
         extras.add(site, actor=team.worker, text=team.says("SUPPLEMENT"), step=steps[0])
+        # Le sien, qu'il peut retirer le jour même (D-804) : avant ceux du bureau.
+        files.add_team_document(site, _pdf(text), actor=team.worker, step=steps[0], label=text)
         finance.add_deposit(site, actor=office, amount=DEPOSIT, day=make.today(), reference=price)
         for name, prices, visible in (
             (text, False, True),
@@ -350,6 +355,35 @@ def _group(team, office) -> None:
     group = chat.create_group(actor=office, name=text, members=[team.worker])
     for author in (team.worker, office):
         chat.post(group, author=author, text=text, uploads=[_image(text)], token=uuid.uuid4())
+
+
+def _meetings(team, office) -> None:
+    """Un rendez-vous de son technicien, puis une offre à rendre que seul le bureau lit (spéc. 025,
+    D-525) : la fiche d'un rendez-vous s'ouvre à ses personnes seulement (TM-100)."""
+    today = timezone.localdate()
+    common = {"end_date": None, "place": "", "note": ""}
+    meetings.create_meeting(
+        actor=office,
+        people=[team.worker],
+        title=team.says("PERSONNEL"),
+        kind="visite",
+        start_date=today,
+        slot="heure",
+        start_time=time(16, 0),  # après l'urgence de 14:00 : le technicien reste libre ce matin
+        end_time=time(17, 0),
+        **common,
+    )
+    meetings.create_meeting(
+        actor=office,
+        people=[],
+        title=team.says("BUREAU"),
+        kind="offre",
+        start_date=today + timedelta(days=3),
+        slot="",
+        start_time=None,
+        end_time=None,
+        **common,
+    )
 
 
 def _bexio_account(bexio, chief):

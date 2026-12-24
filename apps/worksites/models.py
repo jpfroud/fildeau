@@ -12,13 +12,16 @@ revue du plan R4). Aucun total d'argent n'est stocké : tout se calcule (``finan
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Count, F, Max, Min, Q
+from django.db.models.functions import Coalesce, Greatest, Least, TruncDate
 from django.utils import timezone
 
+from apps.core.office_files import CONTENT_TYPES, IMAGES, SPREADSHEETS, VIDEOS, size_valid
 from apps.core.templatetags.texts import chf_text
-from apps.core.uploads import EXTENSIONS
 from apps.directory.models import Building, Requester
+from apps.interventions.appointments import AppointmentSlot, StepMoment, slot_errors
 from apps.interventions.models import MAX_ATTACHMENT_SIZE
 
 MAX_NAME = 120
@@ -212,10 +215,23 @@ class Worksite(models.Model):
         return bool(self.invoice_reference)
 
 
+def step_last_day(prefix: str = ""):
+    """``Step.last_day`` en base : la même règle, pour un filtre ou une valeur lue. ``prefix``
+    mène à l'étape depuis une autre table (``"step__"`` : les membres de son équipe)."""
+    start, end = F(f"{prefix}start_date"), F(f"{prefix}end_date")
+    return Greatest(start, Least(end, Coalesce(TruncDate(f"{prefix}done_at"), end)))
+
+
 class StepQuerySet(models.QuerySet):
     def active(self):
         """Étapes non retirées (le rang, l'avancement et le planning ne comptent qu'elles)."""
         return self.filter(removed_at__isnull=True)
+
+    def occupying(self, first, last):
+        """Étapes dont un jour qui compte (``Step.last_day``) tombe entre ``first`` et ``last``."""
+        return self.alias(counted_until=step_last_day()).filter(
+            start_date__lte=last, counted_until__gte=first
+        )
 
     def in_order(self):
         """Ordre des étapes d'un chantier : par dates (FR-005), puis par création."""
@@ -277,6 +293,17 @@ class Step(models.Model):
         related_name="removed_worksite_steps+",
     )
     created_at = models.DateTimeField("créée le", default=timezone.now)
+    # Moment de l'étape (spec 024, D-497, R1) : le même chaque jour, aux mots des rendez-vous ;
+    # « Toute la journée » pour les étapes d'avant et pour la version en service (D-071).
+    slot = models.CharField(
+        "moment",
+        max_length=10,
+        choices=AppointmentSlot.choices,
+        default=AppointmentSlot.JOURNEE.value,
+        db_default=AppointmentSlot.JOURNEE.value,
+    )
+    start_time = models.TimeField("heure de début", null=True, blank=True)
+    end_time = models.TimeField("heure de fin", null=True, blank=True)
 
     objects = StepQuerySet.as_manager()
 
@@ -322,10 +349,47 @@ class Step(models.Model):
                 ),
                 name="worksites_step_announce_complete",
             ),
+            models.CheckConstraint(
+                condition=Q(slot__in=AppointmentSlot.values),
+                name="worksites_step_slot_known",
+            ),
+            # Heures précises : début et fin, la fin après le début ; aucun autre moment n'en a.
+            # Chaque partie est testée sans NULL, comme le rendez-vous d'une intervention.
+            models.CheckConstraint(
+                condition=(
+                    Q(slot=AppointmentSlot.HEURE)
+                    & Q(start_time__isnull=False, end_time__isnull=False)
+                    & Q(end_time__gt=F("start_time"))
+                )
+                | (
+                    ~Q(slot=AppointmentSlot.HEURE)
+                    & Q(start_time__isnull=True, end_time__isnull=True)
+                ),
+                name="worksites_step_slot_times",
+            ),
         ]
 
     def __str__(self) -> str:
         return self.label
+
+    def clean(self):
+        """Moment et heures : les règles et les messages du créneau d'un rendez-vous (R2)."""
+        errors = slot_errors(self.slot, self.start_time, self.end_time, noun="moment")
+        if errors:
+            raise ValidationError(errors)
+
+    @property
+    def moment(self) -> StepMoment:
+        return StepMoment.of(self)
+
+    @property
+    def last_day(self):
+        """Dernier jour qui compte : le plus tôt de la fin prévue et du jour, à l'heure suisse, où
+        l'étape a été terminée, jamais avant son début (D-672). Rouverte, elle reprend sa fin.
+        En base : ``step_last_day``, la même règle."""
+        if self.done_at is None:
+            return self.end_date
+        return max(self.start_date, min(self.end_date, timezone.localdate(self.done_at)))
 
     @property
     def is_done(self) -> bool:
@@ -382,9 +446,19 @@ class Observation(models.Model):
 class ExtraWorkState(models.TextChoices):
     """États d'un travail supplémentaire (spec 020) : jamais montrés au terrain (FR-003)."""
 
-    TO_CLASSIFY = "to_classify", "À classer"
+    # « À décider » partout (relecture iOS R-42, D-539) : à facturer ou non ?
+    TO_CLASSIFY = "to_classify", "À décider"
     BILLABLE = "billable", "À facturer"
     NOT_BILLABLE = "not_billable", "Non facturable"
+
+
+class ExtraWorkQuerySet(models.QuerySet):
+    def left_to_invoice(self):
+        """« À facturer » et dans aucune facture (D-673) : chantier pas encore facturé, ou travail
+        que sa facture ne comprend pas."""
+        return self.filter(removed_at__isnull=True, state=ExtraWorkState.BILLABLE).filter(
+            Q(worksite__invoice_reference="") | Q(after_invoice=True)
+        )
 
 
 class ExtraWork(models.Model):
@@ -431,7 +505,8 @@ class ExtraWork(models.Model):
         on_delete=models.PROTECT,
         related_name="classified_worksite_extra_works+",
     )
-    # Noté sur un chantier déjà facturé (D-331) : signalé au bureau, même une fois classé.
+    # La facture du chantier ne le comprend pas (D-331, D-673) : noté après elle, ou décidé « À
+    # facturer » après elle. « À facturer » sans cette marque : compris dans la facture.
     after_invoice = models.BooleanField("noté après la facture", default=False, db_default=False)
     removed_at = models.DateTimeField("retiré le", null=True, blank=True)
     removed_by = models.ForeignKey(
@@ -442,6 +517,8 @@ class ExtraWork(models.Model):
         on_delete=models.PROTECT,
         related_name="removed_worksite_extra_works+",
     )
+
+    objects = ExtraWorkQuerySet.as_manager()
 
     class Meta:
         verbose_name = "travail supplémentaire"
@@ -677,7 +754,8 @@ class Document(models.Model):
 
     Visible par l'équipe seulement si le bureau le choisit (toujours pour un envoi de l'équipe,
     que le bureau peut cacher), et jamais s'il contient des prix (formulaire et contrainte de
-    la base).
+    la base). Mêmes fichiers que dans la rubrique « Documents » (``office_files``, D-694) : une
+    vidéo ou un tableur n'est jamais un plan, un tableur reste au bureau.
     """
 
     worksite = models.ForeignKey(
@@ -697,7 +775,8 @@ class Document(models.Model):
     label = models.CharField("libellé", max_length=MAX_LABEL, blank=True)
     file = models.FileField("fichier", max_length=200)
     original_name = models.CharField("nom d'origine", max_length=120)
-    content_type = models.CharField("type", max_length=30)
+    # 100 caractères : le type d'un classeur .xlsx en a 65 (D-694 ; 30 avant).
+    content_type = models.CharField("type", max_length=100)
     size = models.PositiveIntegerField("taille (octets)")
     has_prices = models.BooleanField("contient des prix", default=False)
     team_visible = models.BooleanField("visible par l'équipe", default=False)
@@ -727,12 +806,19 @@ class Document(models.Model):
                 condition=Q(kind__in=DocumentKind.values), name="worksites_document_kind_valid"
             ),
             models.CheckConstraint(
-                condition=Q(content_type__in=sorted(EXTENSIONS)),
+                condition=Q(content_type__in=sorted(CONTENT_TYPES)),
                 name="worksites_document_content_type_valid",
             ),
+            models.CheckConstraint(condition=size_valid(), name="worksites_document_size_valid"),
             models.CheckConstraint(
-                condition=Q(size__gt=0) & Q(size__lte=MAX_ATTACHMENT_SIZE),
-                name="worksites_document_size_valid",
+                condition=~Q(
+                    kind=DocumentKind.PLAN, content_type__in=sorted(VIDEOS | SPREADSHEETS)
+                ),
+                name="worksites_document_plan_is_drawn",
+            ),
+            models.CheckConstraint(
+                condition=~Q(team_visible=True, content_type__in=sorted(SPREADSHEETS)),
+                name="worksites_document_spreadsheet_office_only",
             ),
             # Un document à prix n'est jamais montré à l'équipe (D-227, TM-027).
             models.CheckConstraint(
@@ -751,6 +837,24 @@ class Document(models.Model):
     @property
     def title(self) -> str:
         return self.label or self.original_name
+
+    @property
+    def is_video(self) -> bool:
+        return self.content_type in VIDEOS
+
+    @property
+    def is_spreadsheet(self) -> bool:
+        return self.content_type in SPREADSHEETS
+
+    @property
+    def look(self) -> str:
+        """Sorte du fichier, comme dans la rubrique « Documents » (D-615) : ``plan``, ``video``,
+        ``photo`` ou ``document``."""
+        if self.kind == DocumentKind.PLAN:
+            return "plan"
+        if self.is_video:
+            return "video"
+        return "photo" if self.content_type in IMAGES else "document"
 
     @property
     def is_removed(self) -> bool:

@@ -31,12 +31,15 @@ TABLE = Table(
     columns=(
         Column("person", "Personne", "link"),
         Column("worked", "Heures effectuées", "minutes"),
-        Column("extra", "Heures en plus", "minutes"),
+        Column("extra", "Heures supplémentaires", "minutes", short_label="Suppl."),  # décision 23
         Column("weeks", "Semaines validées"),
     ),
     sort="person",
     order="asc",
     empty="Aucune heure ce mois-là pour ces filtres.",
+    nothing="Aucune heure saisie pour l'instant.",
+    start=("timesheets:week", "Heures de la semaine"),
+    cards=False,  # un tableau de chiffres, à toute taille (relecture de l'iPad, 22.12.2026)
 )
 TOTAL = "Total"
 
@@ -64,6 +67,13 @@ class Filters(FilterForm):
     def clean_mois(self) -> str:
         """« ?mois= » vide : le mois en cours aussi."""
         return self.cleaned_data["mois"] or self.fields["mois"].initial
+
+
+def period(filters: dict) -> tuple[str, str]:
+    """Le mois choisi, dans le nom du fichier et sur l'onglet de la feuille, puisque le fichier
+    part à la paie (recette R44-11, D-654) : « 2026-12-equipe », « Heures décembre 2026 »."""
+    first = date.fromisoformat(f"{filters['mois']}-01")
+    return f"{first:%Y-%m}-equipe", f"Heures {MONTHS[first.month - 1]} {first.year}"
 
 
 def people(first: date, last: date) -> list:
@@ -106,9 +116,14 @@ def rows(user, filters: dict, today: date) -> list[dict]:
         validated, counted = _weeks(sheet, person.pk, first, last)
         lines.append(
             {
-                "person": Link(person.display_name, reverse("timesheets:person", args=[person.pk])),
+                "person": Link(
+                    person.display_name,
+                    reverse("timesheets:person", args=[person.pk]),
+                    # Rangé par le nom de famille, comme « Employés » (R45-7, D-824).
+                    f"{person.last_name} {person.first_name}".strip(),
+                ),
                 "worked": totals.total,
-                # « Heures en plus » de la carte : rien quand le mois reste sous la base.
+                # « Heures supplémentaires » de la carte : rien quand le mois reste sous la base.
                 "extra": max(totals.extra, 0),
                 "weeks": f"{validated} sur {counted}",
                 "validated": validated,
@@ -128,3 +143,10 @@ def total(lines: list[dict]) -> dict:
         "extra": sum(line["extra"] for line in lines),
         "weeks": f"{validated} sur {counted}",
     }
+
+
+def anything(user, today: date) -> bool:
+    """Des heures saisies (ou des heures en plus notées), quel que soit le mois."""
+    entered = Q(time_entries__removed_at__isnull=True, time_entries__isnull=False)
+    noted = Q(overtime_entries__removed_at__isnull=True, overtime_entries__isnull=False)
+    return get_user_model().objects.filter(entered | noted).exists()

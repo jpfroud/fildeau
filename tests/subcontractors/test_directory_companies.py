@@ -7,13 +7,16 @@ de la recherche du Répertoire, adresses mal formées, droits, libellé piégé.
 """
 
 import html
+import re
 from datetime import timedelta
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import COMPANY_NAME_TAKEN, Company
 from apps.core.models import AuditEntry
+from apps.directory.forms import CompanyForm, RequesterForm
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -170,3 +173,67 @@ def test_trapped_labels_are_shown_as_text(office, bureau):
 def test_a_company_is_never_deleted_by_these_pages(office, firm):
     office.post(edit_url(firm), form_data(nom=""))
     assert Company.objects.filter(pk=firm.pk).exists()
+
+
+def test_a_company_without_contact_details_says_so(office, bureau):
+    """Relecture iOS R-109 (D-539) : ni « Téléphone : — », ni « E-mail : — », ni « Adresse : — »,
+    mais la phrase de la fiche d'un client ou d'une régie ; le métier manquant aussi. Un seul lien
+    les ajoute : « Modifier », juste dessous (D-615)."""
+    lonely = factories.company(bureau, name="Peinture Essai", trade="")
+    page = text(office.get(record_url(lonely)))
+    link = f'<a class="button secondary i-edit" href="{edit_url(lonely)}">Modifier</a>'
+    cards = page[page.index('id="company-trade"') : page.index(link)]
+    assert "<p>Aucune coordonnée.</p>" in cards and "<p>Aucun métier noté.</p>" in cards
+    assert "—" not in cards and "<a " not in cards
+    assert page.count(f'href="{edit_url(lonely)}"') == 1
+
+
+def test_a_company_record_is_built_like_a_client_record(office, firm, bureau):
+    """D-615 : le nom en titre et la sorte dessous, sans carte qui répète le nom, puis les cartes
+    et « Modifier » : la fiche d'un client ou d'une régie et celle d'une entreprise se lisent de la
+    même façon."""
+    agency = factories.requester("Régie Construite")
+    for url, name, kind in (
+        (record_url(firm), firm.name, "Entreprise"),
+        (reverse("directory:requester", args=[agency.pk]), agency.name, "Régie"),
+    ):
+        page = text(office.get(url))
+        heading, date = page.index(f">{name}</h1>"), page.index(f'requester-kind">{kind}</p>')
+        assert (
+            heading < date < page.index('<div class="sheet-cards">') < page.index(">Modifier</a>")
+        )
+        assert f">{name}</h2>" not in page, url
+
+
+def test_the_record_puts_its_cards_side_by_side(office, firm):
+    """Relecture iPad R-123 (D-539, décision 13) : dès 768 px, les cartes de la fiche vont par
+    deux ; leur boîte (sheet-cards) les tient, au téléphone l'une sous l'autre."""
+    page = text(office.get(record_url(firm)))
+    cards = page[page.index('<div class="sheet-cards">') :]
+    assert cards.index('id="company-trade"') < cards.index('id="company-contact"')
+
+
+def test_the_twin_forms_share_remarks_and_a_multiline_address(office, firm):
+    """Relecture iPad R-128 (D-539) : « Remarques » et la même adresse de plusieurs lignes pour
+    une entreprise et pour un client ou une régie."""
+    company_form = office.get(edit_url(firm)).content.decode()
+    requester = factories.requester()
+    requester_form = office.get(
+        reverse("directory:requester_update", args=[requester.pk])
+    ).content.decode()
+    assert re.search(r'<textarea name="adresse" cols="40" rows="3"', company_form)
+    assert re.search(r'<textarea name="address" cols="40" rows="3"', requester_form)
+    assert re.search(r'for="id_remarques"[^>]*>Remarques', company_form)
+    assert re.search(r'for="id_notes"[^>]*>Remarques', requester_form)
+    assert ">Notes" not in requester_form
+    # Rendus champ par champ (R-122) : un champ oublié dans le gabarit serait enregistré vide.
+    for form_class, page in ((CompanyForm, company_form), (RequesterForm, requester_form)):
+        for name in form_class.base_fields:
+            assert page.count(f'name="{name}"') == 1, (form_class.__name__, name)
+
+
+def test_a_multiline_company_address_keeps_its_lines(office, bureau):
+    lonely = factories.company(
+        bureau, name="Peinture Essai", address="Rue Fictive 1\n0000 Testville"
+    )
+    assert "Rue Fictive 1<br>0000 Testville" in text(office.get(record_url(lonely)))

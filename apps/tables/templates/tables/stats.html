@@ -1,26 +1,32 @@
 {% extends "tables/base.html" %}
+{% load shell %}
 {% block table %}
-  {# Statistiques de la Direction (US5, FR-015 à FR-017) : période dans l'adresse, tuiles du dernier mois et cartes comme la maquette 03 du tableau de bord ; chaque graphique est suivi du tableau de ses chiffres. #}
+  {# Statistiques de la Direction (US5, FR-015 à FR-017) : période dans l'adresse, tuiles de toute la période (R55-6) et cartes comme la maquette 03 du tableau de bord ; chaque graphique est suivi du tableau de ses chiffres. #}
   <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#tbl-results" hx-select="#tbl-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
     <div class="field-row">
       <div class="field"><label for="periode">Période</label><select id="periode" name="periode">{% for value, label in periods %}<option value="{{ value }}"{% if value == period.key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      {# G7 : la liste à sa largeur, effet au choix ; le bouton reste pour Entrée et sans script. #}
+      <button type="submit" class="filter-submit">Afficher</button>
     </div>
-    <div class="actions"><button type="submit" class="filter-submit">Afficher</button></div>
   </form>
   <div id="tbl-results">
-  <section class="dash-tiles" aria-labelledby="stats-resume">
-    <h2 id="stats-resume" class="visually-hidden">Dernier mois de la période</h2>
-    <ul class="summary">
-      {% for tile in tiles %}<li><span class="tile {{ tile.icon }}"><span class="count">{{ tile.count }}</span> <span class="label">{{ tile.label }}</span></span></li>{% endfor %}
+  <section class="dash-tiles stats-tiles" aria-labelledby="stats-resume">
+    {# Relecture du 22.12.2026 : la période, écrite une fois au-dessus des tuiles ; recette R55-6 : les tuiles en disent toute la période. #}
+    <h2 id="stats-resume" class="tbl-tiles-month">{{ month }}</h2>
+    <ul class="summary tbl-tiles">
+      {% for tile in tiles %}<li><span class="tile {{ tile.icon }}"><span class="count">{{ tile.count|count_text }}{% if tile.unit %}{% if tile.count %} {% endif %}<span class="count-unit">{{ tile.unit }}</span>{% endif %}</span> <span class="label">{{ tile.label }}</span></span></li>{% endfor %}
     </ul>
   </section>
+  <div class="tbl-stats">
   {% for card in cards %}
     <section class="card tbl-stat" aria-labelledby="stat-carte-{{ forloop.counter }}">
       <h2 id="stat-carte-{{ forloop.counter }}">{{ card.title }}</h2>
       {% if card.chart %}{% include "tables/_chart.html" with chart=card.chart figures=card.figures %}{% endif %}
       {% if card.note %}<p class="tbl-empty">{{ card.note }}</p>{% endif %}
+      {% if card.no_rate %}{% tab_url "settings" "Coût horaire" as rate_url %}{% if rate_url %}<p class="actions"><a class="button secondary" href="{{ rate_url }}">Régler le coût horaire</a></p>{% endif %}{% endif %}
       {% if card.reserve %}<p class="hint tbl-note">{{ card.reserve }}</p>{% endif %}
     </section>
   {% endfor %}
+  </div>
   </div>
 {% endblock %}

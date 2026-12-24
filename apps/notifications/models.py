@@ -64,6 +64,22 @@ class Kind(models.TextChoices):
     # Direction.
     VEHICLE_SOON = "vehicle_soon", "Échéance proche"
     VEHICLE_OVERDUE = "vehicle_overdue", "Échéance dépassée"
+    # Équipes des étapes de chantier (spec 024, D-494, D-495) : un message par personne et par
+    # enregistrement, aussi pour un sous-traitant de l'équipe.
+    CREW_ADDED = "crew_added", "Ajout à une étape"
+    CREW_REMOVED = "crew_removed", "Retrait d'une étape"
+    CREW_MOVED = "crew_moved", "Étape déplacée"
+    SITE_CANCELLED = "site_cancelled", "Chantier annulé"
+    SITE_RESTORED = "site_restored", "Chantier réactivé"
+    # Heures changées ou semaine rouverte par le bureau (lot L6, D-543) : une ligne par personne et
+    # par jour de changement. Après les types de 024 : l'ordre des choix est celui des migrations
+    # (0009_crew_kinds, puis 0010_hours_changed), que ``makemigrations --check`` compare.
+    HOURS_CHANGED = "hours_changed", "Heures changées par le bureau"
+    # Rendez-vous simples (spécification 025, R7) : à chaque personne ajoutée, déplacée ou retirée
+    # d'un rendez-vous à venir ; jamais urgents.
+    MEETING_ADDED = "meeting_added", "Rendez-vous"
+    MEETING_MOVED = "meeting_moved", "Rendez-vous déplacé"
+    MEETING_REMOVED = "meeting_removed", "Rendez-vous retiré"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -82,6 +98,7 @@ TO_MY_HOURS = "my_hours"  # « Mes heures », si la personne intervient encore (
 TO_STOCK_MOVEMENTS = "stock_movements"  # mouvements du dépôt, pour le bureau (spec 017)
 TO_STOCK_ARTICLE = "stock_article"  # fiche de l'article, pour le bureau, s'il existe encore
 TO_VEHICLE = "vehicle"  # fiche du véhicule, pour le bureau et la Direction (lot F12)
+TO_MEETING = "meeting"  # fiche du rendez-vous, si la personne y figure encore (spécification 025)
 
 
 @dataclass(frozen=True)
@@ -96,11 +113,15 @@ class KindInfo:
 
 
 KINDS = {
+    # « Nouvelle intervention » plutôt qu'« Affectation », mot d'administration ; le numéro reste,
+    # demandé dans la liste par FR-003 de la spéc. 004 (relecture du Safari d'iPhone, R-106).
     Kind.ASSIGNED: KindInfo(
-        "Affectation n° {number}{facts}", "Affectation n° {number}", TO_INTERVENTION
+        "Nouvelle intervention n° {number}{facts}",
+        "Nouvelle intervention n° {number}",
+        TO_INTERVENTION,
     ),
     Kind.REMOVED: KindInfo(
-        "Retiré de l'intervention n° {number}", "Retrait n° {number}", TO_INTERVENTION
+        "Retiré de l'intervention n° {number}{facts}", "Retrait n° {number}", TO_INTERVENTION
     ),
     Kind.MOVED: KindInfo(
         "Intervention n° {number} déplacée{facts}",
@@ -108,7 +129,9 @@ KINDS = {
         TO_INTERVENTION,
     ),
     Kind.CANCELLED: KindInfo(
-        "Intervention n° {number} annulée", "Intervention annulée n° {number}", TO_INTERVENTION
+        "Intervention n° {number} annulée{facts}",
+        "Intervention annulée n° {number}",
+        TO_INTERVENTION,
     ),
     Kind.REOPENED: KindInfo(
         "Intervention n° {number} rouverte{facts}",
@@ -138,7 +161,9 @@ KINDS = {
         "Nouvelle demande de congé{facts}", "Nouvelle demande de congé", TO_LEAVE_REVIEW
     ),
     Kind.LEAVE_CANCELLED: KindInfo("Congé annulé{facts}", "Congé annulé", TO_LEAVE_REVIEW),
-    Kind.LEAVE_DECISION: KindInfo("Congé{facts}", "Réponse à votre demande de congé", TO_MY_LEAVE),
+    # Texte entier composé par leave.py : « Votre congé est accepté : … » (constat
+    # R28-11, D-642) ; vers l'appareil, le geste seul (push.LEAVE_DEVICE, D-641).
+    Kind.LEAVE_DECISION: KindInfo("{facts}", "Réponse à votre demande de congé", TO_MY_LEAVE),
     # Ni nom de groupe ni texte de message vers l'appareil (FR-015, SC-007) ; le nom du groupe se
     # lit à l'affichage de la cloche, pour un membre seulement.
     Kind.CHAT_MESSAGE: KindInfo("Nouveau message", "Nouveau message", TO_CHAT),
@@ -167,6 +192,9 @@ KINDS = {
         "Réponse à votre demande de correction",
         TO_MY_HOURS,
     ),
+    # Lot L6 (D-543) : texte de la cloche composé par les heures (jour et geste du bureau) ; vers
+    # l'appareil, ni jour, ni nom.
+    Kind.HOURS_CHANGED: KindInfo("{facts}", "Vos heures ont changé", TO_MY_HOURS),
     # Dépôt (spec 017, D-293) : texte de la cloche composé par le dépôt (quantité, unité, article
     # et personne, ou article et stock ; jamais un prix ni une adresse) ; vers l'appareil, le
     # libellé seulement.
@@ -176,10 +204,92 @@ KINDS = {
     # plaque, échéance et date) ; vers l'appareil, le libellé seulement, aucun nom.
     Kind.VEHICLE_SOON: KindInfo("{facts}", "Échéance proche d'un véhicule", TO_VEHICLE),
     Kind.VEHICLE_OVERDUE: KindInfo("{facts}", "Échéance dépassée d'un véhicule", TO_VEHICLE),
+    # Équipes des étapes de chantier (spec 024, FR-018, D-095, D-495) : vers l'appareil, le type
+    # et le numéro seulement ; à la cloche, les étapes concernées composées par ``worksites``
+    # (rang, libellé, dates, moment), jamais un nom, une adresse ni un prix.
+    Kind.CREW_ADDED: KindInfo(
+        "Ajout à une étape, chantier n° {number} : {facts}",
+        "Ajout à une étape, chantier n° {number}",
+        TO_WORKSITE,
+    ),
+    Kind.CREW_REMOVED: KindInfo(
+        "Retrait d'une étape, chantier n° {number} : {facts}",
+        "Retrait d'une étape, chantier n° {number}",
+        TO_WORKSITE,
+    ),
+    Kind.CREW_MOVED: KindInfo(
+        "Étape déplacée, chantier n° {number} : {facts}",
+        "Étape déplacée, chantier n° {number}",
+        TO_WORKSITE,
+    ),
+    Kind.SITE_CANCELLED: KindInfo(
+        "Chantier annulé n° {number} : {facts}", "Chantier annulé n° {number}", TO_WORKSITE
+    ),
+    Kind.SITE_RESTORED: KindInfo(
+        "Chantier réactivé n° {number} : {facts}", "Chantier réactivé n° {number}", TO_WORKSITE
+    ),
+    # Rendez-vous simples (spécification 025, R7) : à la cloche, le jour et le moment ; le titre et
+    # le lieu se lisent à l'affichage, selon les droits du moment ; vers l'appareil, le libellé.
+    Kind.MEETING_ADDED: KindInfo("Rendez-vous{facts}", "Rendez-vous", TO_MEETING),
+    Kind.MEETING_MOVED: KindInfo("Rendez-vous déplacé{facts}", "Rendez-vous déplacé", TO_MEETING),
+    Kind.MEETING_REMOVED: KindInfo("Rendez-vous retiré{facts}", "Rendez-vous retiré", TO_MEETING),
 }
+# Messages des équipes de chantier (spec 024) : les seuls, avec ceux des groupes, qu'un
+# sous-traitant reçoit. La cloche leur ajoute le nom et la rue du chantier, comme pour une
+# intervention (D-625, qui remplace D-495 dans la cloche) ; l'appareil, le type et le numéro.
+CREW_KINDS = frozenset(
+    {Kind.CREW_ADDED, Kind.CREW_REMOVED, Kind.CREW_MOVED, Kind.SITE_CANCELLED, Kind.SITE_RESTORED}
+)
+# Sur un même travail, la dernière alerte fait foi (constat R60-6) : pour chaque sorte, l'objet qui
+# les relie et les sortes, plus anciennes, qu'elle rend dépassées (``services.notify``). Une étape
+# n'en dépasse pas une autre : seul le chantier entier, annulé ou réactivé, dépasse ses messages.
+# Les alertes du bureau (OFFICE_KINDS) attendent un geste : elles restent à part.
+WORK_KINDS = frozenset(
+    {
+        Kind.ASSIGNED,
+        Kind.REMOVED,
+        Kind.MOVED,
+        Kind.CANCELLED,
+        Kind.REOPENED,
+        Kind.URGENT,
+        Kind.URGENT_OFFER,
+    }
+)
+MEETING_KINDS = frozenset({Kind.MEETING_ADDED, Kind.MEETING_MOVED, Kind.MEETING_REMOVED})
+SUPERSEDES = {
+    **dict.fromkeys(WORK_KINDS, ("intervention", WORK_KINDS)),
+    **dict.fromkeys(MEETING_KINDS, ("meeting", MEETING_KINDS)),
+    **dict.fromkeys((Kind.SITE_CANCELLED, Kind.SITE_RESTORED), ("worksite", CREW_KINDS)),
+}
+# Types qu'un seul rôle reçoit (lot L6, D-549) : un compte qui quitte ce rôle perd ces lignes
+# (``services.forget_reserved``). Tous les autres s'adressent à la personne elle-même ; un type
+# ajouté se range d'un côté ou de l'autre (tests/notifications/test_role_change.py).
+OFFICE_KINDS = frozenset(
+    {
+        Kind.URGENT_ACK,
+        Kind.URGENT_TAKEN,
+        Kind.URGENT_DECLINED,
+        Kind.URGENT_UNANSWERED,
+        Kind.ORDER_RECEIVED,
+        Kind.MAINTENANCE_DUE,
+        Kind.MAINTENANCE_FAILED,
+    }
+)
+DIRECTION_KINDS = frozenset(
+    {
+        Kind.LEAVE_REQUEST,
+        Kind.LEAVE_CANCELLED,
+        Kind.WORKSITE_LATE,
+        Kind.HOURS_REQUEST,
+        Kind.STOCK_TAKEN,
+        Kind.STOCK_LOW,
+        Kind.VEHICLE_SOON,
+        Kind.VEHICLE_OVERDUE,
+    }
+)
 # Types regroupés en une ligne non lue par personne (nombre + 1) : chaque élément alerte
 # l'appareil, étiquette ``fildeau-<id>-<nombre>`` (spec 012, research.md R4 ; spec 017, revue R5).
-GROUPED = frozenset({Kind.CHAT_MESSAGE, Kind.STOCK_TAKEN})
+GROUPED = frozenset({Kind.CHAT_MESSAGE, Kind.STOCK_TAKEN, Kind.STOCK_LOW})
 # Type que cette version ne connaît pas : une notification écrite par une version suivante,
 # lue après un retour arrière (D-270). Son texte enregistré se lit ; aucun lien, jamais
 # urgente, rien vers les appareils.
@@ -249,9 +359,10 @@ class Notification(models.Model):
         on_delete=models.CASCADE,
         related_name="+",
     )
-    # Messages regroupés dans la ligne d'un groupe (« 3 nouveaux messages ») ; 1 pour les autres
-    # types. Valeur par défaut aussi dans la base : la version encore en service pendant la mise
-    # en ligne écrit ses lignes sans cette colonne (D-071).
+    # Messages regroupés dans la ligne d'un groupe (« 3 nouveaux messages »), prises au dépôt ou
+    # changements des heures d'un jour ; 1 pour les autres types. Valeur par défaut aussi dans la
+    # base : la version encore en service pendant la mise en ligne écrit ses lignes sans cette
+    # colonne (D-071).
     count = models.PositiveIntegerField("nombre de messages", default=1, db_default=1)
     worksite = models.ForeignKey(
         "worksites.Worksite",
@@ -271,6 +382,10 @@ class Notification(models.Model):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    # Dépôt (D-686) : les prises que la ligne annonce ; celle qu'on annule s'y lit comme annulée.
+    stock_takes = models.ManyToManyField(
+        "stock.Movement", verbose_name="prises annoncées", blank=True, related_name="+"
+    )
     # Géolocalisation (lot F12) : le véhicule d'une alerte d'échéance, ouvert depuis la cloche ;
     # nommé par sa chaîne, sans import (tests/test_boundaries.py).
     vehicle = models.ForeignKey(
@@ -281,7 +396,29 @@ class Notification(models.Model):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    # Rendez-vous simples (spécification 025, R7) : le rendez-vous, ouvert depuis la cloche ; son
+    # titre et son lieu se lisent à l'affichage, selon les droits du moment, jamais dans le texte.
+    meeting = models.ForeignKey(
+        "interventions.Meeting",
+        verbose_name="rendez-vous",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    # Heures changées par le bureau (lot L6, D-543) : « Mes heures » s'ouvre sur la semaine de ce
+    # jour.
+    hours_day = models.DateField("jour des heures", null=True, blank=True)
     text = models.CharField("texte", max_length=MAX_TEXT)
+    # Ce que la personne savait à l'envoi (D-625) : objet et rue de l'intervention, titre et lieu
+    # du rendez-vous, nom et rue du chantier ; montrés à la place des valeurs du moment, même
+    # quand elle n'y a plus accès ; jamais vers l'appareil.
+    title = models.CharField(
+        "objet à l'envoi", max_length=MAX_TEXT, blank=True, default="", db_default=""
+    )
+    place = models.CharField(
+        "lieu à l'envoi", max_length=MAX_TEXT, blank=True, default="", db_default=""
+    )
     created_at = models.DateTimeField("créée le", default=timezone.now)
     read_at = models.DateTimeField("lue le", null=True, blank=True)
 

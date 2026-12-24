@@ -51,7 +51,7 @@ BASE = pdf.Report(
     status="Terminée",
     requester="Régie Zürich & Fils",
     building="Rue de Neuchâtel 3, 1000 Genève",
-    place="Logement App. 21, étage 2e",
+    place="App. 21, étage 2",
     work_order_ref="BT-100",
     appointment="lundi 14.12.2026, le matin",
     workers=("Lou Lavabo", "Tom Terrain"),
@@ -95,7 +95,7 @@ def test_the_report_has_its_title_details_and_sections():
         "Terminée",
         "Régie Zürich & Fils",
         "Rue de Neuchâtel 3, 1000 Genève",
-        "Logement App. 21, étage 2e",
+        "App. 21, étage 2",
         "BT-100",
         "lundi 14.12.2026, le matin",
         "Lou Lavabo, Tom Terrain",
@@ -227,7 +227,7 @@ def test_empty_parts_say_so():
     empty = pdf.Report(number="2026-0007", produced_on="16.12.2026 à 10:05")
     content = text(read(pdf.render(empty)))
     for expected in (
-        "Pas encore planifiée",
+        "Pas encore fixé",
         "Aucun",
         "Aucune heure saisie.",
         "Aucun matériel.",
@@ -318,21 +318,91 @@ def test_the_visits_are_listed_with_signature_or_mention_and_mark():
     assert len(images(reader)) == len(images(read(pdf.render(BASE)))) + 1
 
 
+def test_the_visits_follow_on_the_same_page_when_they_fit():
+    """Constat R10-4 : la section des passages partait toujours sur une nouvelle page (la
+    signature seule en page 3, alors que la page 2 était à moitié vide)."""
+    assert len(read(pdf.render(report(photos=()))).pages) == 1
+    reader = read(pdf.render(report(photos=(), visits=(SIGNED, ABSENT))))
+    assert len(reader.pages) == 1
+    assert "Signé par Camille Exemple" in reader.pages[0].extract_text()
+
+
+def _signature_page(reader: PdfReader) -> str:
+    pages = [" ".join(page.extract_text().split()) for page in reader.pages]
+    return next(page for page in pages if "Passages et signatures" in page)
+
+
+@pytest.mark.parametrize("lines", range(0, 60, 2))
+def test_without_photos_the_signature_stays_with_the_end_of_the_report(lines):
+    """R10-4 (D-818) : à toute longueur, la signature suit la fin du compte rendu, et rien ne
+    manque ni ne se répète."""
+    words = "\n".join(f"Ligne n{n:02d}." for n in range(lines)) or "Joint changé."
+    reader = read(pdf.render(report(photos=(), report=words, visits=(SIGNED,))))
+    page = _signature_page(reader)
+    assert "Signé par Camille Exemple" in page
+    assert page.index(words.splitlines()[-1]) < page.index("Passages et signatures")
+    whole = text(reader)
+    assert all(whole.count(f"n{n:02d}.") == 1 for n in range(lines))
+    if lines <= 8:
+        assert len(reader.pages) == 1
+
+
+def test_a_small_job_without_photos_fits_on_one_sheet():
+    """R10-4 (D-818) : logo, deux ouvriers, trois articles, cinq lignes et la signature."""
+    small = report(
+        logo=jpeg((900, 360)),
+        photos=(),
+        material=BASE.material * 3,
+        report="\n".join(["Ligne de compte rendu."] * 5),
+        visits=(SIGNED,),
+    )
+    assert len(read(pdf.render(small)).pages) == 1
+
+
+@pytest.mark.parametrize("many", range(1, 8))
+def test_with_photos_the_signature_stays_with_the_last_ones(many):
+    photos = tuple(photo(number) for number in range(1, many + 1))
+    reader = read(pdf.render(report(photos=photos, visits=(SIGNED, ABSENT))))
+    page = _signature_page(reader)
+    assert f"Photo {many} ·" in page
+    assert "Signé par Camille Exemple" in page
+    assert len(images(reader)) == many + 1
+
+
+def test_a_visit_is_never_cut_between_two_pages():
+    visits = tuple(
+        dataclasses.replace(SIGNED, recorded=f"14.12.2026 à 11:{n:02d}", signer=f"Personne {n}")
+        for n in range(12)
+    )
+    reader = read(pdf.render(report(visits=visits)))
+    pages = [" ".join(page.extract_text().split()) for page in reader.pages]
+    assert len(pages) > 1
+    for n in range(12):
+        page = next(page for page in pages if f"11:{n:02d} ·" in page)
+        assert f"Signé par Personne {n}" in page
+    title = next(page for page in pages if "Passages et signatures" in page)
+    assert "11:00 ·" in title
+
+
 def test_without_visits_there_is_no_section():
     assert "Passages et signatures" not in text(read(pdf.render(BASE)))
+
+
+LATE = "Ajouté après la signature"
 
 
 def test_lines_added_after_the_last_visit_are_marked():
     rows = (
         pdf.HoursRow("lundi 14.12.2026", "Lou Lavabo", "—", "1 h 30"),
-        pdf.HoursRow("mardi 15.12.2026", "Lou Lavabo", "08:00–09:00", "1 h", added_after=True),
+        pdf.HoursRow("mardi 15.12.2026", "Lou Lavabo", "08:00–09:00", "1 h", LATE),
     )
     material = (
-        pdf.MaterialRow("1", "pce", "Vanne", added_after=True),
+        pdf.MaterialRow("1", "pce", "Vanne", f"{LATE} par Lou Lavabo, le 15.12.2026 à 17:20"),
         pdf.MaterialRow("2", "m", "Tube"),
     )
     content = text(read(pdf.render(report(hours=rows, material=material, visits=(ABSENT,)))))
-    assert content.count("Ajouté après le dernier passage") == 2
+    assert content.count(LATE) == 2
+    assert f"{LATE} par Lou Lavabo, le 15.12.2026 à 17:20" in content
 
 
 def test_a_report_changed_after_the_last_visit_is_marked():

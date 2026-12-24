@@ -32,6 +32,7 @@ from .models import (
     Membership,
     Message,
     MessageFile,
+    ThumbsUp,
 )
 
 NAME_EMPTY = "Donnez un nom au groupe."
@@ -39,7 +40,7 @@ NAME_TOO_LONG = f"Le nom du groupe fait {MAX_NAME} caractères au plus."
 NAME_TAKEN = "Ce nom est déjà pris par un groupe actif."
 EMPTY = "Écrivez un message ou joignez un fichier."
 TOO_LONG = f"Le message fait {MAX_TEXT} caractères au plus."
-STALE_FORM = "Cet envoi a déjà servi : rechargez la page, puis renvoyez votre message."
+STALE_FORM = "Cet envoi a déjà servi : renvoyez votre message depuis la dernière version."
 NOT_ACTIVE_ACCOUNT = "Seuls les comptes actifs peuvent être ajoutés."
 NOT_A_MEMBER = "Cette personne n'est plus membre du groupe."
 ARCHIVED = "Ce groupe est archivé : on ne peut plus y écrire."
@@ -62,6 +63,11 @@ OBJECT_TYPE = "chat.group"
 
 class Archived(Exception):
     """Le groupe est archivé : lecture seule (FR-004 ; 409 à l'envoi)."""
+
+
+class Retracted(Exception):
+    """Message retiré entre-temps (pouce, lot L7, revue R4) : la page le retire de l'écran, sans
+    erreur."""
 
 
 class WrongState(Exception):
@@ -119,6 +125,12 @@ def latest(group, *, before=None, start=None) -> Reading:
     messages = rows[:PAGE_SIZE][::-1]
     _with_days(messages, previous)
     return Reading(messages, older=older, last=messages[-1].id if messages else 0)
+
+
+def is_older(message, *, start=None) -> bool:
+    """Le message n'est plus parmi ceux que la conversation montre en s'ouvrant (``latest``)."""
+    later = _from(Message.objects.filter(group=message.group_id, id__gt=message.id), start)
+    return later[:PAGE_SIZE].count() == PAGE_SIZE
 
 
 def after(group, after_id: int, *, start=None) -> Reading:
@@ -255,8 +267,10 @@ def _named(write):
         raise
 
 
-def _add(group, user, actor) -> Membership:
-    """Membre ajouté (ou qui s'ajoute) : ligne d'information, lu jusqu'à elle (FR-002b)."""
+def _add(group, user, actor, *, silent=False) -> Membership:
+    """Membre ajouté (ou qui s'ajoute) : ligne d'information, lu jusqu'à elle (FR-002b).
+    ``silent`` (la nuit, lot L7, D-514) : ``actor`` est la personne au nom de qui le groupe est
+    tenu ; personne n'est prévenu et le journal n'a pas d'auteur."""
     if not user.is_active:
         raise ValidationError(NOT_ACTIVE_ACCOUNT)
     line = _event(group, actor, Event.ADDED, subject=user)
@@ -264,8 +278,9 @@ def _add(group, user, actor) -> Membership:
     membership = Membership.objects.create(
         group=group, user=user, added_by=actor, added_at=line.created_at, last_read_id=line.id
     )
-    _journal("chat.member_add", actor=actor, group=group, field="member", value=user.pk)
-    if user.pk != actor.pk:
+    by = None if silent else actor
+    _journal("chat.member_add", actor=by, group=group, field="member", value=user.pk)
+    if user.pk != actor.pk and not silent:
         notify.member_added(group, user, actor)
     return membership
 
@@ -334,12 +349,14 @@ def add_members(group, *, actor, users) -> list[Membership]:
 
 
 @transaction.atomic
-def remove_member(group, *, actor, user) -> None:
+def remove_member(group, *, actor, user, even_archived=False) -> None:
     """Membre retiré (FR-002) : sa ligne d'appartenance est effacée ; la ligne d'information et
     le journal gardent la trace. Le dernier membre du bureau peut partir : la Direction peut
-    toujours gérer les membres de tout groupe."""
+    toujours gérer les membres de tout groupe. ``even_archived`` : depuis le compte de la personne
+    (FR-031), où ce qu'elle peut encore relire compte aussi."""
     group = _lock(group)
-    _require_active(group)
+    if not even_archived:
+        _require_active(group)
     _require_manager(actor, group)
     if user.is_subcontractor:
         raise ValidationError(SUBCONTRACTOR_LEAVES_BY_STEPS)
@@ -404,18 +421,24 @@ def reactivate(group, *, actor) -> None:
 
 
 @transaction.atomic
-def linked_create(*, actor, name, members=()) -> Group:
-    """Groupe d'un chantier : la personne qui a agi en est membre, comme pour toute création ;
-    les autres membres (comptes actifs) sont ajoutés et prévenus. Un nom déjà pris lève
-    l'erreur de la base dans ce point de sauvegarde : l'appelant essaie le suivant."""
-    group = Group.objects.create(name=clean_name(name), created_by=actor)
-    line = _event(group, actor, Event.CREATED)
-    Membership.objects.create(group=group, user=actor, last_read_id=line.id)
+def linked_create(*, actor, name, members=(), on_behalf=None) -> Group:
+    """Groupe lié (chantier, entreprise) : la personne qui a agi en est membre, comme pour toute
+    création ; les autres membres (comptes actifs) sont ajoutés et prévenus. Sans personne (la
+    nuit : groupe d'une entreprise enregistrée avant le lot L7, D-514) : lignes, « créé par »
+    et « ajouté par » au nom de ``on_behalf`` (le schéma veut une personne), qui n'est membre
+    que si son compte est actif ; personne n'est prévenu ; journal sans auteur. Un nom déjà pris
+    lève l'erreur de la base dans ce point de sauvegarde : l'appelant essaie le suivant."""
+    author = actor or on_behalf
+    silent = actor is None
+    group = Group.objects.create(name=clean_name(name), created_by=author)
+    line = _event(group, author, Event.CREATED)
+    if not silent or author.is_active:
+        Membership.objects.create(group=group, user=author, last_read_id=line.id)
     _journal("chat.create", actor=actor, group=group)
-    for user in {user.pk: user for user in members if user.pk != actor.pk}.values():
+    for user in {user.pk: user for user in members if user.pk != author.pk}.values():
         if user.is_active:
-            _add(group, user, actor)
-    Membership.objects.filter(group=group, user=actor).update(
+            _add(group, user, author, silent=silent)
+    Membership.objects.filter(group=group, user=author).update(
         last_read_id=group.messages.order_by("-id").values_list("id", flat=True).first()
     )
     return group
@@ -442,6 +465,45 @@ def linked_remove(group, *, actor, user) -> bool:
         return False
     _event(group, actor, Event.REMOVED, subject=user)
     _journal("chat.member_remove", actor=actor, group=group, field="member", value=user.pk)
+    return True
+
+
+@transaction.atomic
+def linked_archive(group, *, actor=None) -> bool:
+    """Archivage d'un groupe lié (groupe d'une entreprise dont plus aucun accès ne court, lot L7,
+    D-513) : par un geste sur un compte, avec la ligne d'information et le journal au nom de la
+    personne ; la nuit, sans personne (ni ligne, ni « archivé par », journal sans auteur).
+    Déjà archivé : rien (False)."""
+    group = _lock(group)
+    if not group.is_active:
+        return False
+    group.archived_at = timezone.now()
+    group.archived_by = actor
+    group.save(update_fields=["archived_at", "archived_by"])
+    if actor is not None:
+        _event(group, actor, Event.ARCHIVED)
+    _journal("chat.archive", actor=actor, group=group)
+    return True
+
+
+@transaction.atomic
+def linked_reactivate(group, *, actor=None, name=None) -> bool:
+    """Réactivation d'un groupe lié (D-513) ; ``name`` le renomme en même temps (son nom a été
+    repris par un groupe actif). Nom pris : l'erreur de la base, dans le point de sauvegarde de
+    l'appelant, qui essaie le suivant. Déjà actif : rien (False)."""
+    group = _lock(group)
+    if group.is_active:
+        return False
+    fields = ["archived_at", "archived_by"]
+    if name is not None:
+        group.name = clean_name(name)
+        fields.append("name")
+    group.archived_at = None
+    group.archived_by = None
+    group.save(update_fields=fields)
+    if actor is not None:
+        _event(group, actor, Event.REACTIVATED)
+    _journal("chat.reactivate", actor=actor, group=group)
     return True
 
 
@@ -575,9 +637,55 @@ def retract(group, message_id, *, actor) -> bool:
         return False
     names = list(message.files.values_list("file", flat=True))
     message.files.all().delete()
+    ThumbsUp.objects.filter(message=message).delete()  # ses pouces partent avec lui (FR-030)
     message.text = ""
     message.retracted_at = timezone.now()
     message.save(update_fields=["text", "retracted_at"])
     _journal("chat.retract", actor=actor, group=group, field="message", value=message.pk)
     files.delete_after_commit(names)
     return True
+
+
+# Pouce (lot L7, US7 ; FR-028 à FR-030, D-511, D-517) ------------------------------------------
+
+
+def _thumbable(group, membership):
+    """Messages du groupe que ce membre peut marquer : son historique, sans les lignes
+    d'information."""
+    return _from(Message.objects.filter(group=group), history_start(membership)).filter(
+        kind=Kind.MESSAGE
+    )
+
+
+def can_thumb(membership, message_id) -> bool:
+    """Le message existe pour ce membre (lecture seule, avant tout autre contrôle) : un message
+    d'un autre groupe ou d'avant son arrivée répond 404, comme dans l'historique (D-565)."""
+    return _thumbable(membership.group, membership).filter(pk=message_id).exists()
+
+
+@transaction.atomic
+def set_thumbs_up(membership, message_id, *, on: bool) -> bool:
+    """Pouce d'un membre sur le message d'un autre : la demande porte l'état voulu (un renvoi ne
+    l'inverse pas). Sous le verrou du groupe, comme le retrait : deux appuis simultanés font un
+    seul pouce, et un pouce ne survit pas au retrait du message. Ni notification, ni non-lu, ni
+    journal, ni changement de l'ordre des groupes (FR-030). Rend True si l'état a changé.
+
+    Message d'un autre groupe, ligne d'information ou d'avant l'arrivée d'un sous-traitant :
+    ``Message.DoesNotExist`` ; retiré : ``Retracted`` ; le sien, ou membre retiré entre-temps :
+    ``PermissionDenied`` ; groupe archivé : ``Archived``."""
+    group = _lock(membership.group)
+    _require_active(group)
+    if not Membership.objects.filter(group=group, user_id=membership.user_id).exists():
+        raise PermissionDenied  # retiré du groupe entre-temps
+    message = _thumbable(group, membership).filter(pk=message_id).first()
+    if message is None:
+        raise Message.DoesNotExist
+    if message.is_retracted:
+        raise Retracted
+    if message.author_id == membership.user_id:
+        raise PermissionDenied
+    if on:
+        _, created = ThumbsUp.objects.get_or_create(message=message, user_id=membership.user_id)
+        return created
+    deleted, _ = ThumbsUp.objects.filter(message=message, user_id=membership.user_id).delete()
+    return bool(deleted)

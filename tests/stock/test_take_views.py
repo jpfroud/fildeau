@@ -58,12 +58,29 @@ def test_a_search_finds_by_name_family_or_place_ignoring_accents(field, bureau):
 def test_one_letter_searches_nothing(field, item):
     html = page(field.get(URL, {"q": "j"}))
     assert escape(item.name) not in html
+    assert "Tapez le nom d'un article." in html
+
+
+def test_search_sent_empty_says_what_to_type(field, item):
+    """R-91 : « Chercher » sans rien taper ne revient plus sans un mot ; la page ouverte, rien."""
+    assert "Tapez le nom d'un article." in page(field.get(URL, {"q": ""}))
+    assert "Tapez le nom d'un article." not in page(field.get(URL))
+    assert "Tapez le nom d'un article." not in page(field.get(URL, {"q": "joint"}))
+
+
+def test_nothing_found_says_what_to_do(field, job, item):
+    """R60-3 : venu d'une intervention, un lien pour noter la pièce à la main."""
+    said = "Une pièce qui ne vient pas du dépôt se note dans « Matériel »"
+    assert said in page(field.get(URL, {"q": "introuvable"}))
+    assert said not in page(field.get(URL, {"q": "joint"}))
+    html = page(field.get(URL, {"q": "introuvable", "intervention": job.number}))
+    assert f'href="{reverse("field:material", args=[job.number])}">Noter une pièce' in html
 
 
 def test_archived_articles_are_never_offered(field, bureau, item):
     Article.objects.filter(pk=item.pk).update(archived_at=timezone.now(), archived_by=bureau)
     html = page(field.get(URL, {"q": "joint"}))
-    assert escape(item.name) not in html and "Aucun article trouvé." in html
+    assert escape(item.name) not in html and "aucun article trouvé" in html
 
 
 def test_more_than_twenty_results_ask_to_narrow(field, bureau):
@@ -71,8 +88,10 @@ def test_more_than_twenty_results_ask_to_narrow(field, bureau):
     for number in range(queries.FIELD_RESULTS + 1):
         factories.article(bureau, family, name=f"Joint d'essai {number:02d}")
     html = page(field.get(URL, {"q": "joint"}))
-    assert "Précisez votre recherche" in html
     assert html.count('class="take-item"') == queries.FIELD_RESULTS
+    assert "Dans tout le dépôt&nbsp;: plus de 20 articles" in html
+    # Sous la liste, là où elle s'arrête (R56-4).
+    assert html.index("Précisez votre recherche") > html.rindex('class="take-item"')
 
 
 def test_the_live_search_returns_only_its_fragment(field, item):
@@ -82,9 +101,59 @@ def test_the_live_search_returns_only_its_fragment(field, item):
     assert 'id="take-count" hx-swap-oob="innerHTML"' in html and "1 article" in html
 
 
-def test_a_family_button_lists_its_articles(field, item):
-    html = page(field.get(URL, {"famille": item.family.pk}))
-    assert escape(item.name) in html
+def test_a_family_shows_all_its_articles(field, bureau, job):
+    """R56-4, D-695 : vingt articles sur vingt-sept, sans un mot : l'ouvrier croyait que le sien
+    n'existait pas. Son nom est le titre, « ‹ » revient aux familles, sans perdre le travail."""
+    family = factories.family(bureau, name="Robinetterie d'essai")
+    for number in range(27):
+        factories.article(bureau, family, name=f"Robinet {number:02d}", location="Armoire A")
+    html = page(field.get(URL, {"famille": family.pk, "intervention": job.number}))
+    assert html.count('class="take-item"') == 27 and "Robinet 26" in html
+    assert "27 articles" in html and "Précisez votre recherche" not in html
+    assert f'<h1 class="i-box stock-title">{escape(family.name)}</h1>' in html
+    assert f'<a class="back" href="{URL}?intervention={job.number}">' in html
+    assert "Retour aux familles" in html and 'class="pagination' not in html
+
+
+def test_a_long_family_turns_its_pages(field, bureau, job):
+    family = factories.family(bureau, name="Raccords d'essai")
+    for number in range(queries.LIST_SIZE + 2):
+        factories.article(bureau, family, name=f"Raccord {number:02d}")
+    first = page(field.get(URL, {"famille": family.pk, "intervention": job.number}))
+    query = f"famille={family.pk}&amp;intervention={job.number}"
+    assert first.count('class="take-item"') == queries.LIST_SIZE
+    assert f'<a href="?{query}&amp;page=2">Suivante →</a>' in first
+    response = field.get(URL, {"famille": family.pk, "intervention": job.number, "page": "2"})
+    second = page(response)
+    assert second.count('class="take-item"') == 2 and "Raccord 51" in second
+    # L'article touché garde sa place : « Changer d'article » y revient.
+    article, url = response.context["results"][0]
+    back = f"{URL}?famille={family.pk}&amp;page=2&amp;intervention={job.number}"
+    assert f'<a class="take-change" href="{back}">' in page(field.get(url))
+
+
+def test_a_search_from_a_family_covers_the_whole_depot(field, bureau, item):
+    """Le champ et la liste le disent ; vidé, le champ rend la famille."""
+    family = factories.family(bureau, name="Robinetterie d'essai")
+    tap = factories.article(bureau, family, name="Robinet d'essai")
+    opened = page(field.get(URL, {"famille": family.pk}))
+    assert "Chercher dans tout le dépôt" in opened and escape(tap.name) in opened
+    assert f'<input type="hidden" name="famille" value="{family.pk}">' in opened
+    live = {"HTTP_HX_REQUEST": "true", "HTTP_HX_TARGET": "take-results"}
+    found = page(field.get(URL, {"famille": family.pk, "q": "joint"}, **live))
+    assert escape(item.name) in found and escape(tap.name) not in found
+    assert "Dans tout le dépôt&nbsp;: 1 article" in found
+    emptied = page(field.get(URL, {"famille": family.pk, "q": ""}, **live))
+    assert escape(tap.name) in emptied and "Tapez le nom" not in emptied
+    # Avec le bouton « Chercher » : une page de résultats, « ‹ » revient à la famille.
+    sent = page(field.get(URL, {"famille": family.pk, "q": "joint"}))
+    assert "J'ai pris au dépôt</h1>" in sent
+    assert f'<a class="back" href="{URL}?famille={family.pk}">' in sent
+
+
+def test_an_unknown_family_shows_the_families(field, item):
+    html = page(field.get(URL, {"famille": "999999"}))
+    assert escape(item.family.name) in html and 'class="take-family"' in html
 
 
 # Formulaire de la prise -------------------------------------------------------------------
@@ -170,7 +239,7 @@ def test_the_same_form_sent_again_says_noted_once(field, item):
         ({"pour": "intervention-"}, "pour", forms.CHOOSE_TARGET),
         ({"pour": "facture-12"}, "pour", forms.CHOOSE_TARGET),
         ({"quantity": "0"}, "quantity", "La quantité doit être plus grande que 0."),
-        ({"quantity": ""}, "quantity", "Quantité : un nombre, par exemple 2 ou 1,5."),
+        ({"quantity": ""}, "quantity", "Les pièces se comptent en nombres entiers, par exemple 2."),
     ],
 )
 def test_a_refused_field_says_why_next_to_it(field, item, data, field_name, message):
@@ -204,11 +273,16 @@ def test_a_forged_intervention_is_refused_without_saying_if_it_exists(field, ite
     assert not MaterialLine.objects.exists()
 
 
-def test_a_closed_intervention_gives_the_v1_message(field, item, job):
-    factories.force_status(job, "terminee")
+@pytest.mark.parametrize("status", ["a_poursuivre", "facturee"])
+def test_a_closed_intervention_gives_the_v1_message(field, item, job, status):
+    factories.force_status(job, status)
     job.refresh_from_db()
     html = page(post(field, item, pour=f"intervention-{job.number}"))
-    assert escape(fieldwork.locked_message(job)) in html
+    said = fieldwork.CLOSED_BY_OFFICE  # sans un mot de la facture (D-809)
+    if status == "a_poursuivre":
+        said = fieldwork.locked_message(job)
+    assert escape(said) in html
+    assert not MaterialLine.objects.exists()
 
 
 def test_a_unit_changed_meanwhile_is_refused_next_to_the_quantity(field, item):
@@ -222,7 +296,7 @@ def test_a_form_used_for_another_take_asks_to_reload(field, bureau, item):
     token = uuid.uuid4()
     post(field, item, pour=forms.NOTHING, token=token)
     html = page(post(field, other, pour=forms.NOTHING, token=token))
-    assert escape(services.FORM_USED) in html
+    assert str(services.FORM_USED) in html  # avec son lien vers la dernière version
 
 
 # « Mes prises du jour » ---------------------------------------------------------------------

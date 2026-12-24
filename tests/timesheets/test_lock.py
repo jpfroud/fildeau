@@ -17,9 +17,10 @@ from django.urls import reverse
 from apps.core.models import AuditEntry, WorkingDay
 from apps.interventions import corrections, fieldwork
 from apps.interventions.absences import add_absence
-from apps.interventions.models import Assignment, Intervention, TimeEntry
+from apps.interventions.models import Absence, Assignment, Intervention, TimeEntry
 from apps.notifications.models import Notification
-from apps.timesheets import days, guard, weeks
+from apps.staff.models import Employee
+from apps.timesheets import days, guard, rules, weeks
 from apps.timesheets.models import WeekValidation
 from tests import factories
 from tests.locks import race
@@ -172,6 +173,35 @@ def test_later_changes_leave_the_record_and_show_the_gap(job, direction, worker)
     assert [day.live.total for day in week[:4]] == [0, 480, 480, 0]
 
 
+def test_an_old_absence_removed_from_the_sheet_leaves_the_record(
+    login_client, clock, bureau, direction, worker
+):
+    """D-429 : une absence se retire de la fiche quel que soit son âge. Un an après, le relevé
+    d'une semaine validée ne bouge pas pour autant : l'écart s'affiche (D-266)."""
+    clock(AFTER_WEEK)
+    fictitious_week(worker, bureau)
+    _validate([worker], direction)
+    record = WeekValidation.objects.get(worker=worker, monday=WEEK)
+
+    def shown():
+        sheet = days.read([worker], WEEK, WEEK + timedelta(days=6), now=AFTER_WEEK)
+        week = sheet.week(worker.pk, WEEK)
+        return [(day.kind, day.total) for day in week], weeks.differing_days(week)
+
+    before, gaps = shown()
+    assert before[3] == (rules.ABSENCE, 0) and gaps == []
+    clock(at(WEEK + timedelta(days=365)))
+    client = login_client(bureau)
+    remove = reverse("planning:absence_remove", args=[Absence.objects.get().pk])
+    fiche = reverse("staff:employee_absences", args=[worker.pk])
+    assert f'action="{remove}"' in client.get(fiche).content.decode()
+    assert client.post(remove, {"back": "employee"}).url == fiche
+    assert Absence.objects.get().is_removed
+    assert shown() == (before, ["jeudi"])
+    record.refresh_from_db()
+    assert record.snapshot["days"][3]["kind"] == rules.ABSENCE
+
+
 def test_a_running_timer_of_the_week_blocks_its_validation(
     clock, bureau, direction, worker, worker_b
 ):
@@ -227,9 +257,11 @@ def test_validation_refusals_give_their_reason(clock, direction, technicien, com
     assert not WeekValidation.objects.exists()
 
 
-def test_a_disabled_or_office_account_is_not_validated(clock, direction, worker):
-    worker.is_active = False
-    worker.save(update_fields=["is_active"])
+def test_an_office_account_is_not_validated_a_closed_one_is(clock, direction, worker):
+    """Recette R48 (D-647) : un compte fermé qui intervenait se valide jusqu'à son dernier jour,
+    sans le rouvrir ; un compte qui n'intervient plus sur le terrain, non."""
+    worker.is_field_worker = False
+    worker.save(update_fields=["is_field_worker"])
     (outcome,) = _validate([worker], direction)
     assert outcome.refusal.code == weeks.ACCOUNT
     assert outcome.refusal.text == (
@@ -237,15 +269,34 @@ def test_a_disabled_or_office_account_is_not_validated(clock, direction, worker)
         "réactivez-le d'abord."
     )
     assert not WeekValidation.objects.exists()
+    worker.is_active, worker.is_field_worker = False, True
+    worker.save(update_fields=["is_active", "is_field_worker"])
+    Employee.objects.filter(user=worker).update(inactive_since=WEEK + timedelta(days=3))
+    (outcome,) = _validate([worker], direction)
+    assert outcome.validated and WeekValidation.objects.filter(worker=worker).count() == 1
+    assert weeks.reopen(worker.pk, WEEK, actor=direction) is None
+    (outcome,) = _validate([worker], direction)
+    assert outcome.validated
+    # Après son dernier jour : rien à valider.
+    (outcome,) = weeks.validate([worker.pk], NEXT_MONDAY, actor=direction)
+    assert outcome.refusal.code == weeks.NOT_DUE
 
 
-def test_reopening_is_refused_for_a_disabled_or_office_account(clock, direction, worker):
-    _validate([worker], direction)
+def test_the_last_week_validates_from_the_departure(clock, direction, worker):
+    """Recette R48-6 (D-647) : parti un mardi, son compte fermé le jour même, sa dernière semaine se
+    valide tout de suite, sans attendre le lundi ni rouvrir le compte ; une personne restée, non."""
+    (outcome,) = weeks.validate([worker.pk], NEXT_MONDAY, actor=direction)
+    assert outcome.refusal.code == weeks.ONGOING
     worker.is_active = False
     worker.save(update_fields=["is_active"])
-    assert weeks.reopen(worker.pk, WEEK, actor=direction).code == weeks.ACCOUNT
-    worker.is_active, worker.is_field_worker = True, False
-    worker.save(update_fields=["is_active", "is_field_worker"])
+    (outcome,) = weeks.validate([worker.pk], NEXT_MONDAY, actor=direction)
+    assert outcome.validated
+
+
+def test_reopening_is_refused_for_an_office_account(clock, direction, worker):
+    _validate([worker], direction)
+    worker.is_field_worker = False
+    worker.save(update_fields=["is_field_worker"])
     assert weeks.reopen(worker.pk, WEEK, actor=direction).code == weeks.ACCOUNT
     assert WeekValidation.objects.get(worker=worker).reopened_at is None
     # Une semaine pas validée ne se rouvre pas.

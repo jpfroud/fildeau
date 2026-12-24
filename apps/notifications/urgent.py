@@ -16,10 +16,10 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.audit import record
-from apps.interventions import absences
+from apps.interventions import absences, meetings
 from apps.interventions import services as planning
 from apps.interventions.access import check_office
-from apps.interventions.appointments import Appointment, AppointmentSlot
+from apps.interventions.appointments import Appointment, AppointmentSlot, long_date
 from apps.interventions.extensions import UrgentState
 from apps.interventions.models import Intervention, Status
 
@@ -29,7 +29,6 @@ from .models import (
     MAX_MESSAGE,
     OPEN_STATES,
     WAITING_STATES,
-    Device,
     Kind,
     Mode,
     NotificationSettings,
@@ -92,10 +91,20 @@ def _starts_at(appointment: Appointment) -> datetime:
 # Destinataires ---------------------------------------------------------------------------------
 
 
-def available_workers(now: datetime, *, exclude=None) -> list:
-    """Intervenants actifs sans absence qui couvre ce moment (FR-017), sauf l'auteur."""
+def away_now(now: datetime) -> set[int]:
+    """Personnes absentes à ce moment (congé, maladie…), sans les rendez-vous simples : une
+    personne en séance est « En rendez-vous », jamais « absent maintenant » (FR-009 de la
+    spécification 025 ; relecture de f4)."""
     local = timezone.localtime(now)
-    away = absences.away_at(local.date(), local.hour * 60 + local.minute)
+    return absences.away_at(local.date(), local.hour * 60 + local.minute)
+
+
+def available_workers(now: datetime, *, exclude=None) -> list:
+    """Intervenants actifs sans absence ni rendez-vous simple qui couvre ce moment (FR-017 ;
+    spécification 025, R6), sauf l'auteur."""
+    local = timezone.localtime(now)
+    minute = local.hour * 60 + local.minute
+    away = away_now(now) | meetings.busy_at(local.date(), minute)
     people = (
         get_user_model()
         .objects.filter(is_active=True, is_field_worker=True)
@@ -108,6 +117,20 @@ def available_workers(now: datetime, *, exclude=None) -> list:
 
 
 # Journal ---------------------------------------------------------------------------------------
+
+
+def unreached_text(people) -> str:
+    """Qui ne sera pas averti, en une phrase (constat R16-2) : personne sans appareil inscrit,
+    rien ne sonne chez elle ; vide quand chacun reçoit les notifications."""
+    people = list(people)
+    receiving = services.with_devices(people)
+    missing = [person for person in people if person.pk not in receiving]
+    if not missing:
+        return ""
+    if len(missing) == 1:
+        return f"{services.name_of(missing[0])} ne reçoit pas les notifications."
+    names = ", ".join(services.name_of(person) for person in missing)
+    return f"{len(missing)} ne reçoivent pas les notifications : {names.rstrip('.')}."
 
 
 def _journal(action: str, dispatch: UrgentDispatch, actor, value: str) -> None:
@@ -226,7 +249,9 @@ def send_designated(
             actor=actor,
             intervention=current,
             dispatch=dispatch,
-            facts=f" : aujourd'hui à {appointment.start_time:%H:%M}",
+            # Le jour écrit, comme les autres lignes de la cloche : « aujourd'hui » serait faux le
+            # lendemain (constat R19-3). L'écran verrouillé ne dit que la sorte et le numéro.
+            facts=f" : {long_date(appointment.start_date, False)}, {appointment.start_time:%H:%M}",
         )
     _journal(
         "urgence.send",
@@ -427,6 +452,37 @@ def close_for_planning(intervention, before, after, actor) -> None:
             _close(dispatch, State.CLOSED, actor, now)
 
 
+def on_field_work(intervention, actor) -> None:
+    """Auditeur du terrain (``extensions.field_worked``), dans sa transaction : « Démarrer », des
+    heures notées ou la visite enregistrée par l'intervenant désigné valent « J'ai pris
+    connaissance » (constat R16-4, D-645), avec la même trace et la même notification qu'avec le
+    bouton. Une intervention sortie du planning (terminée) ferme aussitôt ses envois (R5)."""
+    now = timezone.now()
+    for dispatch in UrgentDispatch.objects.select_for_update().filter(
+        intervention=intervention, state__in=OPEN_STATES
+    ):
+        answering = (
+            dispatch.mode == Mode.DESIGNATED
+            and dispatch.state == State.SENT
+            and dispatch.worker_id == actor.pk
+        )
+        if answering:
+            dispatch.state = State.ACKNOWLEDGED
+            dispatch.answered_at = now
+            dispatch.save(update_fields=["state", "answered_at"])
+            services.notify(
+                [dispatch.sent_by_id],
+                Kind.URGENT_ACK,
+                actor=actor,
+                intervention=intervention,
+                dispatch=dispatch,
+                facts=f" par {services.name_of(actor)}",
+            )
+            _journal("urgence.answer", dispatch, actor, State.ACKNOWLEDGED.label)
+        if intervention.status not in planning.PLANNABLE:
+            _close(dispatch, State.CLOSED, actor, now)
+
+
 def close_finished() -> int:
     """Envois encore ouverts d'une intervention sortie du planning sans passer par le bureau
     (terminée par le technicien, par exemple) : fermés par la tâche de la minute (R5)."""
@@ -503,32 +559,34 @@ def fire_alerts(dispatch_ids, now: datetime | None = None) -> int:
 
 
 @transaction.atomic
-def set_alert_delay(minutes: int, *, actor) -> NotificationSettings:
-    """Réglage de la Direction (FR-021, D-219) : vaut pour les envois suivants."""
+def set_alert_delay(minutes: int, *, actor) -> bool:
+    """Réglage de la Direction (FR-021, D-219) : vaut pour les envois suivants. Rend ``False``,
+    sans rien écrire, quand c'est déjà celui-là."""
     NotificationSettings.load()
     found = NotificationSettings.objects.select_for_update().get(pk=1)
     before = found.alert_delay
+    if before == minutes:
+        return False
     found.alert_delay = minutes
     found.updated_at = timezone.now()
     found.updated_by = actor
     found.save()
-    if before != minutes:
-        record(
-            "notifications.alert_delay",
-            actor=actor,
-            object_type="notifications",
-            object_id=1,
-            field="alert_delay",
-            old_value=before,
-            new_value=minutes,
-        )
-    return found
+    record(
+        "notifications.alert_delay",
+        actor=actor,
+        object_type="notifications",
+        object_id=1,
+        field="alert_delay",
+        old_value=before,
+        new_value=minutes,
+    )
+    return True
 
 
 def on_deactivated(user) -> None:
     """Compte désactivé (FR-007, FR-022) : ses appareils sont retirés et les urgences qui
     l'attendaient alertent le bureau aussitôt ; sans effet la deuxième fois (R19)."""
-    Device.objects.filter(user=user).delete()
+    services.forget_devices(user)
     waiting = UrgentDispatch.objects.filter(
         mode=Mode.DESIGNATED, worker=user, state=State.SENT, alerted_at__isnull=True
     ).values_list("pk", flat=True)

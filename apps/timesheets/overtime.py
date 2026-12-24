@@ -2,7 +2,8 @@
 
 Pour soi dans « Mes heures », pour toute personne suivie au bureau. Chaque ajout et chaque
 retrait passe la garde des semaines validées (``guard``) et va au journal ; un retrait garde la
-ligne, marquée retirée (B-77). Aucune notification (FR-009).
+ligne, marquée retirée (B-77). La personne est prévenue de ce que le bureau note ou retire pour
+elle, jamais de ses propres gestes (lot L6, D-543, FR-041).
 """
 
 from datetime import date, timedelta
@@ -19,12 +20,10 @@ from apps.interventions.models import duration_label
 from apps.interventions.planning import open_days
 from apps.worksites.models import Step, Worksite
 
-from . import days, guard
+from . import days, guard, notify
 from .models import MAX_NOTE, OVERTIME_MAX, OVERTIME_STEP, Overtime
 
-# Chantiers proposés : ceux d'une étape de la personne dans les 31 derniers jours (research.md).
-SITE_WINDOW = 31
-DURATION_INVALID = "Durée : de 5 min à 12 h, par 5 minutes, par exemple 1 h 30, 1:30 ou 1,5."
+DURATION_INVALID = "Durée : de 5 min à 12 h, par 5 minutes."
 FUTURE_DAY = "Les heures supplémentaires se notent pour aujourd'hui ou un jour passé."
 BEFORE_START = "Ce jour est avant l'entrée en fonction {of_name} : rien n'est enregistré."
 NOT_TRACKED = "{name} n'intervient pas sur le terrain : ses heures ne sont pas suivies."
@@ -58,32 +57,36 @@ def _steps(person):
     )
 
 
-def site_choices(person, today: date) -> list[Worksite]:
-    """Chantiers proposés : une étape gardée de la personne, sur un chantier non annulé, dans
-    les 31 derniers jours. Le jour choisi est revérifié à l'envoi (``allowed_site``)."""
-    since = today - timedelta(days=SITE_WINDOW)
-    ids = _steps(person).filter(start_date__lte=today, end_date__gte=since)
+def site_choices(person, day: date) -> list[Worksite]:
+    """Chantiers proposés pour ce jour seulement (constat R43-3, D-841) : ceux dont une étape
+    gardée de la personne occupe ce jour (jusqu'au jour où elle a été terminée, D-672). Revérifié
+    à l'envoi (``allowed_site``)."""
+    if day not in open_days(day, day):
+        return []
+    ids = _steps(person).occupying(day, day)
     return list(Worksite.objects.filter(pk__in=ids.values("worksite_id")).order_by("number"))
 
 
 def allowed_site(person, worksite: Worksite, day: date) -> bool:
-    """Une étape gardée de ce chantier non annulé occupe ce jour (D-271) avec la personne."""
+    """Une étape gardée de ce chantier non annulé occupe ce jour (D-271) avec la personne ; plus
+    après le jour où elle a été terminée (D-672)."""
     if day not in open_days(day, day):
         return False
-    return _steps(person).filter(worksite=worksite, start_date__lte=day, end_date__gte=day).exists()
+    return _steps(person).occupying(day, day).filter(worksite=worksite).exists()
 
 
-def week_entries(person, monday: date) -> list[Overtime]:
-    """Les heures supplémentaires gardées de sa semaine, avec leur auteur et leur chantier."""
+def week_entries(person, monday: date, *, removed: bool = False) -> list[Overtime]:
+    """Les heures supplémentaires gardées de sa semaine, avec leur auteur et leur chantier ;
+    ``removed`` : aussi celles qui ont été retirées."""
+    rows = Overtime.objects.filter(
+        worker=person, day__gte=monday, day__lte=monday + timedelta(days=6)
+    )
+    if not removed:
+        rows = rows.filter(removed_at__isnull=True)
     return list(
-        Overtime.objects.filter(
-            worker=person,
-            day__gte=monday,
-            day__lte=monday + timedelta(days=6),
-            removed_at__isnull=True,
+        rows.select_related("entered_by", "removed_by", "worksite").order_by(
+            "day", "created_at", "pk"
         )
-        .select_related("entered_by", "worksite")
-        .order_by("day", "created_at", "pk")
     )
 
 
@@ -134,6 +137,7 @@ def add(person, *, actor, day: date, minutes: int, worksite=None, note="") -> Ov
         entered_by=actor,
     )
     _journal("overtime.add", entry, actor, new=label(entry))
+    notify.overtime_changed(entry, removed=False, actor=actor)
     return entry
 
 
@@ -161,4 +165,5 @@ def remove(entry_id: int, *, actor, mine: bool = False) -> bool:
     entry.removed_by = actor
     entry.save(update_fields=["removed_at", "removed_by"])
     _journal("overtime.remove", entry, actor, old=label(entry))
+    notify.overtime_changed(entry, removed=True, actor=actor)
     return True

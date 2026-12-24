@@ -5,6 +5,8 @@ from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.functional import cached_property
 
+from .logo import RENDERING
+
 
 class AuditEntry(models.Model):
     """Journal : qui, quand, quoi, avant et après. Jamais modifié ni supprimé par l'application.
@@ -91,6 +93,10 @@ class SiteSettings(models.Model):
         db_default=False,
         help_text="La Direction confirme que les absences de l'équipe sont saisies (FR-016).",
     )
+    # Recette P50-1 (D-788) : avant ce jour, aucune heure attendue ni semaine à valider. Vide
+    # tant que la Direction ne l'a pas choisi dans « Horaires » : les heures partent alors de la
+    # plus ancienne journée notée (``apps/timesheets/days.tracking_start``, rien ne disparaît).
+    hours_since = models.DateField("heures suivies depuis le", null=True, blank=True)
 
     class Meta:
         verbose_name = "réglages"
@@ -104,8 +110,11 @@ class SiteSettings(models.Model):
 
     @property
     def logo_version(self) -> str:
-        """Change avec chaque logo (nom généré) : l'adresse du logo peut être gardée en cache."""
-        return self.logo.name.rsplit("/", 1)[-1].split(".", 1)[0][:12] if self.logo else ""
+        """Change avec chaque logo (nom généré) et avec le calcul qui le rend lisible : l'adresse
+        du logo peut être gardée en cache."""
+        if not self.logo:
+            return ""
+        return f"{self.logo.name.rsplit('/', 1)[-1].split('.', 1)[0][:12]}-{RENDERING}"
 
     @cached_property
     def logo_on_disk(self) -> bool:

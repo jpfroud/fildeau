@@ -3,6 +3,7 @@ chaque adresse du bureau refuse le technicien (403)."""
 
 import re
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from django.urls import reverse
@@ -260,11 +261,11 @@ def test_technician_posts_to_office_forms_change_nothing(login_client, bureau, t
         (reverse("worksites:step_remove", args=[number, step.pk]), {}),
         (
             reverse("worksites:document_add", args=[number]),
-            {"file": test_files.pdf("intrus.pdf"), "kind": "plan", "team_visible": "on"},
+            {"uploads": test_files.pdf("intrus.pdf"), "is_plan": "on", "visibility": "equipe"},
         ),
         (
             reverse("worksites:document_edit", args=[number, document.pk]),
-            {"kind": "document", "label": "Intrus", "has_prices": "on"},
+            {"label": "Intrus", "has_prices": "on"},
         ),
         (reverse("worksites:document_remove", args=[number, document.pk]), {}),
         (reverse("worksites:extra_classify", args=[number, work.pk]), {"state": "billable"}),
@@ -332,8 +333,9 @@ def test_each_row_names_the_step_to_follow(office, field, bureau, technicien, mo
     assert '<span class="ws-row-focus">Étape 2 sur 2 : Colonnes, jusqu&#x27;au 24.12</span>' in page
     assert '<span class="ws-row-focus">Étape 1 sur 1 : Chape, dès le 21.12</span>' in page
     assert "ws-row-late" not in page
-    mine = field.get(reverse("worksites:list")).content.decode()
-    assert '<span class="ws-row-focus">Étape 2 sur 2 : Colonnes, jusqu&#x27;au 24.12</span>' in mine
+    mine = field.get(reverse("worksites:list")).content.decode()  # la sienne (R39-3, D-802)
+    own = '<span class="ws-row-focus">Votre étape : Colonnes, du 14.12 au 24.12</span>'
+    assert own in mine.replace("\u00a0", " ")
     pages.assert_absent(mine, ("CHF", "Devis", "facturer", "Facture"))
 
 
@@ -416,32 +418,41 @@ def test_the_office_reads_states_and_classifies(office, bureau, technicien):
     site = make.worksite(bureau, team=[technicien])
     work = extras.add(site, actor=technicien, text=EXTRA_TEXT)
     block = _extras_block(office.get(_detail(site)).content.decode())
-    assert '<span class="status status--warn">À classer</span>' in block
+    assert '<span class="status status--warn">À décider</span>' in block
     excerpt = escape(extras.excerpt(EXTRA_TEXT))
-    for label in ("À facturer", "Non facturable"):
-        name = (
-            f'<span class="visually-hidden">Classer « </span>{label}'
-            f'<span class="visually-hidden"> » : {excerpt}</span>'
-        )
+    # Un verbe : le bouton ne se lit pas comme un état (R35-3).
+    for label in ("Classer à facturer", "Classer non facturable"):
+        name = f'{label}<span class="visually-hidden"> : {excerpt}</span>'
         assert name in block, label
+    assert "Compris dans la facture" not in block  # pas de facture
     extras.classify(work, "billable", actor=bureau)
     block = _extras_block(office.get(_detail(site)).content.decode())
-    assert '<span class="status status--ok">À facturer</span>' in block
-    assert "Classer « </span>À facturer" not in block  # déjà son état
-    assert "Classer « </span>Non facturable" in block
+    # « À facturer » en vert-jaune, comme la tuile de l'accueil (rang 21, décision 19 précisée).
+    assert '<span class="status status--due">À facturer</span>' in block
+    assert "Classer à facturer<span" not in block  # déjà son état
+    assert "Classer non facturable<span" in block
     assert "Retirer<span" in block  # le bureau retire tant que ce n'est pas facturé
 
 
-def test_an_invoiced_site_writes_the_refusal_instead_of_the_buttons(office, bureau, technicien):
+def test_an_invoiced_site_writes_the_refusal_only_for_a_settled_work(office, bureau, technicien):
+    """Un travail noté après la facture se classe ou se retire encore ; la phrase ne paraît que
+    si un travail est figé avec elle (R38-5, D-673)."""
     site = make.worksite(bureau, team=[technicien])
     step = make.step(site, bureau, team=[technicien])
+    before = extras.add(site, actor=technicien, text="Vanne fictive")
     make.finish(step, bureau)
     services.set_invoice(site, "FA-ESSAI-3", actor=bureau)
-    extras.add(site, actor=technicien, text=EXTRA_TEXT)
+    after = extras.add(site, actor=technicien, text=EXTRA_TEXT)
+    block = _extras_block(office.get(_detail(site)).content.decode())
+    assert escape(extras.INVOICED) not in block
+    assert "Noté après la facture" in block and block.count("Retirer<span") == 2
+    services.set_invoice(site, "", actor=bureau)
+    extras.classify(before, "billable", actor=bureau)
+    extras.classify(after, "not_billable", actor=bureau)
+    services.set_invoice(site, "FA-ESSAI-4", actor=bureau)
     block = _extras_block(office.get(_detail(site)).content.decode())
     assert escape(extras.INVOICED) in block
-    assert "Noté après la facture" in block
-    assert "Classer « " not in block and "Retirer<span" not in block
+    assert "fin-classify" not in block and "Retirer<span" not in block
 
 
 def test_the_field_view_of_a_work_has_none_of_the_office_fields(
@@ -453,7 +464,7 @@ def test_the_field_view_of_a_work_has_none_of_the_office_fields(
     assert type(mine) is sheets.OfficeExtraWorkView and mine.state == "to_classify"
     [theirs] = login_client(technicien).get(_detail(site)).context["sheet"].extras
     assert type(theirs) is sheets.ExtraWorkView
-    for name in ("state", "state_label", "after_invoice", "choices", "classify_url"):
+    for name in ("state", "state_label", "reference", "note", "choices", "classify_url"):
         assert not hasattr(theirs, name), name
 
 
@@ -466,7 +477,7 @@ def test_the_history_reads_each_gesture_on_a_work(office, bureau, technicien):
     page = office.get(_detail(site)).content.decode()
     text = escape(EXTRA_TEXT)
     assert f"Travail supplémentaire noté : {text}" in page
-    assert f"Travail supplémentaire « {text} » classé : À classer → À facturer" in page
+    assert f"Travail supplémentaire « {text} » classé : À décider → À facturer" in page
     assert f"Travail supplémentaire « {text} » classé : À facturer → Non facturable" in page
     assert f"Travail supplémentaire retiré : {text}" in page
     assert ExtraWork.objects.get().removed_at is not None
@@ -483,3 +494,115 @@ def test_a_finished_worksite_reads_in_green_with_its_check(office, bureau, monke
     assert '<span class="status status--ok ws-state ws-state--finished">Terminé</span>' in sheet
     rows = office.get(reverse("worksites:list"), {"etat": "termines"}).content.decode()
     assert '<span class="status status--ok ws-state">Terminé</span>' in rows
+
+
+def _people_card(page: str) -> str:
+    card = page[page.index('id="ws-people-title"') :]
+    return card[: card.index("</section>")]
+
+
+def test_the_client_name_leads_to_its_sheet(office, bureau):
+    """Relecture iOS R-140 (D-539) : dans « Client et équipe », le nom du client mène à sa fiche,
+    comme le demandeur d'une intervention."""
+    site = make.worksite(bureau)
+    card = _people_card(office.get(_detail(site)).content.decode())
+    link = reverse("directory:requester", args=[site.requester_id])
+    assert f'<dd><a href="{link}">{escape(site.requester.name)}</a>' in card
+
+
+def test_a_deactivated_person_is_named_so_where_the_office_chooses(
+    office, bureau, technicien, technicien_b
+):
+    """Lot des employés (« Encore à son nom ») : un responsable ou un membre de l'équipe par
+    défaut dont le compte est désactivé est écrit « (compte désactivé) » dans « Modifier le
+    chantier » et dans « Client et équipe », comme le conducteur d'un véhicule (D-539)."""
+    site = make.worksite(bureau, team=[technicien, technicien_b], manager=technicien)
+    type(technicien).objects.filter(pk=technicien.pk).update(is_active=False)
+    name = escape(technicien.display_name)
+    page = office.get(reverse("worksites:edit", args=[site.number])).content.decode()
+    assert re.search(rf">{re.escape(name)} \(compte désactivé\)</option>", page)
+    assert re.search(rf"{re.escape(name)} \(compte désactivé\)\s*</label>", page)
+    assert f"{escape(technicien_b.display_name)} (compte désactivé)" not in page
+    card = _people_card(office.get(_detail(site)).content.decode())
+    assert f"<dd>{name} (compte désactivé)</dd>" in card
+    assert f"{name} (compte désactivé), " in card or f", {name} (compte désactivé)" in card
+
+
+def test_the_hours_budget_help_names_the_hours_card(office):
+    """Relecture iPad R-124 (D-539) : la comparaison est dans la carte « Heures »."""
+    page = office.get(reverse("worksites:create")).content.decode()
+    assert "En heures entières. La carte « Heures » du chantier le compare aux heures faites." in (
+        page
+    )
+    assert "« Suivi financier » le compare" not in page
+
+
+def _sections(page: str) -> dict[str, str]:
+    """Chaque section du formulaire d'un chantier, par sa légende, jusqu'à la section suivante
+    (l'équipe est elle-même un groupe de cases dans un fieldset)."""
+    found = {}
+    for part in page.split('<fieldset class="section')[1:]:
+        found[re.search(r"<legend>([^<]+)</legend>", part).group(1)] = part
+    return found
+
+
+@pytest.mark.parametrize("editing", [False, True], ids=["nouveau", "modifier"])
+def test_the_hours_budget_sits_with_the_team_and_the_dates_come_from_the_steps(
+    office, bureau, editing
+):
+    """C-G10 (décision 23), point 13 de f4 dans « décidé contre fait » : le budget d'heures sous
+    « Équipe », « équipe » partout au lieu de « intervenants », et la fiche dit d'où viennent
+    les dates."""
+    url = reverse("worksites:create")
+    if editing:
+        url = reverse("worksites:edit", args=[make.worksite(bureau, name="Villa Budget").number])
+    page = office.get(url).content.decode()
+    sections = _sections(page)
+    assert 'name="hours_budget"' in sections["Équipe"]
+    assert 'name="hours_budget"' not in sections["Devis"]
+    assert "Réservé au bureau : jamais montré à l&#x27;équipe." in sections["Devis"] or (
+        "Réservé au bureau : jamais montré à l'équipe." in sections["Devis"]
+    )
+    assert "Les dates viennent des étapes." in sections["Chantier"]
+    assert "intervenant" not in page.split('<form method="post" class="request-form ws-form"')[1]
+
+
+def test_the_hourly_cost_is_the_same_for_the_whole_team(login_client, direction):
+    """C-G10 : « équipe » au lieu de « intervenants » dans Paramètres aussi."""
+    page = login_client(direction).get(reverse("hourly_cost:settings")).content.decode()
+    assert "Un seul montant, le même pour toute l&#x27;équipe." in page or (
+        "Un seul montant, le même pour toute l'équipe." in page
+    )
+    assert "intervenants" not in page
+
+
+def test_the_team_is_listed_in_the_order_of_the_employees_page(
+    office, bureau, technicien, technicien_b, make_user
+):
+    """R45-7, D-824 : les cases de l'équipe d'un chantier et d'une étape, et l'équipe écrite sur la
+    fiche, rangées par nom de famille, comme la page « Employés »."""
+    alain = make_user("alain.test", role="technicien", first_name="Alain", last_name="Zimmer")
+    site = make.worksite(bureau, name="Villa Ordre", team=[technicien, technicien_b, alain])
+    written = ["Lou Lavabo", "Tom Terrain", "Alain Zimmer"]
+
+    def order(url: str) -> list[str]:
+        page = office.get(url).content.decode()
+        team = page[page.index('name="team"') :]  # les cases, après le responsable
+        return sorted(written, key=team.index)
+
+    assert order(reverse("worksites:edit", args=[site.number])) == written
+    assert order(reverse("worksites:step_add", args=[site.number])) == written
+    assert sheets.team_names([technicien, technicien_b, alain]) == ", ".join(written)
+
+
+def test_the_worksite_number_stays_whole_in_the_edit_title(office, bureau):
+    """« Modifier le chantier CH-2026-⏎010 » au téléphone : le numéro passe entier à la ligne,
+    avec la classe « nobr » des fiches d'intervention (filtre « whole_numbers », D-408)."""
+    site = make.worksite(bureau)
+    page = office.get(reverse("worksites:edit", args=[site.number])).content.decode()
+    title = f'Modifier le chantier <span class="nobr">{site.number}</span>'
+    assert f'<h1 class="i-helmet"><span>{title}</span></h1>' in page
+    css = (Path(__file__).resolve().parents[2] / "apps/core/static/core/site.css").read_text(
+        encoding="utf-8"
+    )
+    assert "h1 .nobr { white-space: nowrap; }" in css

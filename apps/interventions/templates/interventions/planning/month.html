@@ -1,56 +1,73 @@
 {% extends "base.html" %}
-{% load intervention_ui %}
-{% block title %}Planning de {{ month.label }}{% endblock %}
+{% load intervention_ui people texts %}
+{% block title %}{% if person %}Planning de {{ person.display_name }}, {{ month.label }}{% else %}Planning de {{ month.label }}{% endif %}{% endblock %}
 {% block content %}
-  <h1 class="i-calendar">Planning</h1>
-  {% include "interventions/planning/_tabs.html" %}
+  <h1 class="i-calendar planning-title">Planning</h1>
+  {% include "interventions/planning/_bar.html" %}
+  {% include "interventions/planning/_person.html" %}
   <div class="week-head">
     <nav class="week-nav" aria-label="Mois">
-      {% if month.previous %}<a class="week-step i-chevron-left" href="{% url 'planning:month' %}?mois={{ month.previous|date:'Y-m' }}"><span class="visually-hidden">Mois précédent</span></a>{% endif %}
+      {% if month.previous %}<a class="week-step i-chevron-left" href="{% url 'planning:month' %}?mois={{ month.previous|date:'Y-m' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"><span class="visually-hidden">Mois précédent</span></a>{% endif %}
       <strong class="week-title">{{ month.label|capfirst }}</strong>
-      {% if month.next %}<a class="week-step i-chevron-right" href="{% url 'planning:month' %}?mois={{ month.next|date:'Y-m' }}"><span class="visually-hidden">Mois suivant</span></a>{% endif %}
+      {% if month.next %}<a class="week-step i-chevron-right" href="{% url 'planning:month' %}?mois={{ month.next|date:'Y-m' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"><span class="visually-hidden">Mois suivant</span></a>{% endif %}
     </nav>
-    {% if not month.is_current %}<a class="today-link" href="{% url 'planning:month' %}">Mois en cours</a>{% endif %}
+    {% if not month.is_current %}<a class="today-link" href="{% url 'planning:month' %}{% if person_keep %}?{{ person_keep }}{% endif %}">Mois en cours</a>{% endif %}
+    {% include "interventions/planning/_adds.html" %}
   </div>
   {% if not month.holidays_known %}{% include "interventions/planning/_holidays_notice.html" %}{% endif %}
   <table class="month">
-    <caption class="visually-hidden">{{ month.label|capfirst }} : qui intervient, qui est sur chantier et qui est absent, jour par jour. Touchez un jour pour ses rendez-vous.</caption>
+    <caption class="visually-hidden">{{ month.label|capfirst }} : qui intervient, qui est en rendez-vous, qui est sur chantier et qui est absent, jour par jour. Touchez un jour pour ses rendez-vous.</caption>
     <thead>
-      <tr>{% for short, long in month.weekdays %}<th scope="col"><abbr title="{{ long }}">{{ short }}</abbr></th>{% endfor %}</tr>
+      {# R-36 : le jour en abrégé, sans le soulignement d'un lien ; son nom entier pour les lecteurs d'écran. #}
+      <tr>{% for short, long in month.weekdays %}<th scope="col"><span aria-hidden="true">{{ short }}</span><span class="visually-hidden">{{ long }}</span></th>{% endfor %}</tr>
     </thead>
     <tbody>
       {% for week in month.weeks %}
         <tr>
           {% for cell in week %}
             <td class="{% if not cell.in_month %}other{% endif %}{% if cell.closed or cell.holiday %} closed{% endif %}{% if cell.today %} today{% endif %}">
-              <a class="day-link" href="{% url 'planning:day' %}?jour={{ cell.day|date:'Y-m-d' }}"{% if cell.today %} aria-current="date"{% endif %}>
+              <a class="day-link" href="{% url 'planning:day' %}?jour={{ cell.day|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"{% if cell.today %} aria-current="date"{% endif %}>
                 <span class="visually-hidden">{{ cell.sentence }}</span>
                 <span class="day-number" aria-hidden="true">{{ cell.day.day }}</span>
                 {% with states=urgent_days|urgent_of:cell.day %}{% if states %}<span class="month-urgent i-alert"><span class="visually-hidden">Urgence{{ states|length|pluralize }} : </span>{{ states.0.short }}{% if states|length > 1 %} +{{ states|length|add:"-1" }}{% endif %}</span>{% endif %}{% endwith %}
-                {% if cell.holiday %}<span class="closed-label emp-holiday" aria-hidden="true">Fermé · {{ cell.holiday }}</span>{% elif cell.closed and not cell.chips %}<span class="closed-label" aria-hidden="true">fermé</span>{% endif %}
-                {% if cell.chips %}
-                  <span class="chips" aria-hidden="true">
-                    {% for chip in cell.chips %}<span class="chip chip--{{ chip.color }}{% if chip.absent %} chip--absent{% endif %}{% if chip.site %} ws-chip{% endif %}"><span class="chip-initials">{{ chip.initials }}</span><span class="chip-name">{{ chip.short_name }}</span></span>{% endfor %}
-                    {% if cell.more %}<span class="more">+{{ cell.more }}</span>{% endif %}
+                {% if cell.offers %}<span class="meeting-offer i-file" aria-hidden="true"><span class="meeting-offer-word">Offre</span></span>{% endif %}
+                {% if cell.holiday %}<span class="closed-label emp-holiday" aria-hidden="true"><span class="closed-long">Fermé{% dot %}{{ cell.holiday }}</span><span class="closed-short">Fermé</span></span>{% elif cell.closed and not cell.chips %}<span class="closed-label" aria-hidden="true">Fermé</span>{% endif %}
+                {% if person %}
+                  {# Au planning d'une personne : ce qu'elle fait, jamais son nom (recette R29-1, D-832) ; au téléphone, l'icône seule. #}
+                  {% if cell.works %}<span class="month-works" aria-hidden="true">{% for work in cell.shown_works %}<span class="month-work month-work--{{ work.kind }} {{ work.icon }}"><span class="month-work-name">{% if work.name %}{{ work.name }}{% else %}{{ work.lead }}{% endif %}</span></span>{% endfor %}{% if cell.more_works %}<span class="more">+{{ cell.more_works }}</span>{% endif %}</span>{% endif %}
+                {% elif cell.chips %}
+                  {# Au téléphone (R-13, D-521) : le nombre de personnes prises (plein) et d'absents (pointillé) à la place des repères, sauf au planning d'une personne. #}
+                  <span class="chips chips--counted" aria-hidden="true">
+                    {% for chip in cell.chips %}<span class="chip chip--{{ chip.color }}{% if chip.absent %} chip--absent{% endif %}{% if chip.site %} ws-chip i-helmet{% endif %}{% if chip.extra %} chip--extra{% endif %}"><span class="chip-initials">{{ chip.initials|framed }}</span><span class="chip-name">{{ chip.marker.name }}</span></span>{% endfor %}
+                    {# « +N » après quatre repères, ou après deux rangées de quatre à la tablette (TAB-F12) : la feuille de style choisit. #}
+                    {% if cell.more %}<span class="more more--four">+{{ cell.more }}</span>{% endif %}
+                    {% if cell.more_wide %}<span class="more more--eight">+{{ cell.more_wide }}</span>{% endif %}
                   </span>
+                  <span class="day-count" aria-hidden="true">{% if cell.taken %}<span class="count-taken">{{ cell.taken }}</span>{% endif %}{% if cell.away %}<span class="count-away">{{ cell.away }}</span>{% endif %}</span>
+                  {# Sous le nombre (recette R24-3, D-832) : un point à la couleur de chaque personne, creux pour un absent. #}
+                  <span class="day-dots" aria-hidden="true">{% for chip in cell.dots %}<span class="day-dot chip--{{ chip.color }}{% if chip.absent %} day-dot--away{% endif %}"></span>{% endfor %}{% if cell.more %}<span class="more">+{{ cell.more }}</span>{% endif %}</span>
                 {% endif %}
               </a>
+              {# Rang 3 : « + » au survol d'un jour du mois, « Nouvelle intervention » sur ce jour (au clavier et au téléphone : le jour, puis ses boutons). #}
+              {% if cell.in_month %}<a class="day-add i-plus" href="{% url 'interventions:create' %}?jour={{ cell.day|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}" tabindex="-1" aria-hidden="true" title="Nouvelle intervention : {{ cell.day|long_day }}"></a>{% endif %}
             </td>
           {% endfor %}
         </tr>
       {% endfor %}
     </tbody>
   </table>
-  {% if month.legend %}
-    <section class="legend" aria-labelledby="legende">
+  {% if empty %}
+    <p class="hint">Rien de prévu ce mois-ci.</p>
+  {% elif not person %}
+    <section class="legend legend--counts" aria-labelledby="legende">
       <h2 id="legende">Légende</h2>
       <ul>
         {% for marker in month.legend %}<li>{% include "interventions/planning/_chip.html" %} {{ marker.name }}{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}</li>{% endfor %}
       </ul>
-      <p class="hint">Repère plein : en intervention. Repère vert : sur chantier. Repère en pointillé : absent.</p>
+      {# D-521 : chaque repère désigné par sa forme, jamais par sa couleur, qui est aussi celle d'une personne. #}
+      <p class="hint legend-markers">Repère plein : en intervention ou en rendez-vous. Repère avec un casque : sur chantier. Repère en pointillé : absent.</p>
+      <p class="hint legend-counts">Chiffre sur fond clair : les personnes prises ce jour-là, en intervention, en rendez-vous ou sur chantier. Chiffre entouré : les personnes absentes. Un point par personne, à sa couleur, creux si elle est absente. Touchez un jour pour savoir qui.</p>
     </section>
-  {% else %}
-    <p class="hint">Aucune intervention planifiée ni absence ce mois-ci.</p>
   {% endif %}
   {% if not month.hours_set %}<p class="hint">Horaires de l'entreprise non renseignés : les jours fermés ne sont pas signalés.</p>{% endif %}
 {% endblock %}

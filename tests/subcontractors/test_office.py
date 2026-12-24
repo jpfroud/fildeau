@@ -10,18 +10,20 @@ sous-traitant → 403 ; lectures de la liste bornées ; onglets « Chantiers » 
 import html
 import re
 from datetime import timedelta
+from html.parser import HTMLParser
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from django.urls import resolve
+from django.urls import resolve, reverse
 from django.utils import timezone
 
 from apps.accounts.models import Company, Role, User
 from apps.core.models import AuditEntry
 from apps.core.sections import TABS, Tab, section_of
+from apps.subcontractors.forms import SubcontractorCreateForm, SubcontractorForm
 from apps.worksites import services as worksite_services
-from tests import factories
+from tests import factories, pages
 from tests.accounts.test_account_management import PROVISIONAL
 from tests.subcontractors.conftest import activate_two_factor
 from tests.worksites import make
@@ -52,7 +54,7 @@ def shown(value) -> str:
 
 def page_text(response) -> str:
     """Texte de la page, entités décodées : Django échappe l'apostrophe des messages."""
-    return html.unescape(response.content.decode())
+    return pages.as_read(html.unescape(response.content.decode()))
 
 
 def rows(response) -> list[int]:
@@ -96,7 +98,10 @@ def test_the_list_shows_the_active_ones_by_default(office, subcontractor, ended)
     assert rows(page) == [subcontractor.pk]
     text = page_text(page)
     assert f"Actif jusqu'au {shown(subcontractor.access_ends_on)}" in text
-    assert f'href="{CREATE}"' in text and "Ajouter un sous-traitant" in text
+    assert (
+        f'href="{CREATE}"' in text
+        and 'Ajouter<span class="visually-hidden"> un sous-traitant' in text
+    )
     for wanted, pks in (("termines", [ended.pk]), ("tous", sorted([subcontractor.pk, ended.pk]))):
         page = office.get(LIST, {"etat": wanted})
         assert sorted(rows(page)) == pks
@@ -127,7 +132,8 @@ def test_a_row_shows_company_trade_two_factor_and_worksites(office, bureau, subc
     assert "Sam Exemple" in row
     assert f"{firm.name} · {firm.trade}" in row
     assert "2 chantiers" in row
-    assert "Double authentification activée" in row
+    # Écrite seulement quand elle manque (relecture iPad R-121, D-539).
+    assert "Double authentification" not in row
     other = text[text.index(detail(newcomer)) :]
     other = other[: other.index("</li>")]
     assert "Aucun chantier" in other
@@ -175,6 +181,19 @@ def test_pages_of_fifty_and_odd_page_numbers_are_ignored(office, firm):
         assert "Page 1 sur 2" in page.content.decode(), odd
 
 
+def test_the_pages_are_also_above_the_list(office, firm):
+    """Décision 9, point 6 de f4 dans « décidé contre fait » : le même changement de page au-dessus
+    de la liste, seulement s'il y a plus d'une page."""
+    for index in range(51):
+        factories.subcontractor(firm, last_name=f"Essai{index:02d}")
+    page = office.get(LIST).content.decode()
+    top = page.index('aria-label="Pages, en haut de la liste"')
+    assert top < page.index('class="staff-list"') < page.index('aria-label="Pages"')
+    assert page.count("Page 1 sur 2") == 2
+    one = office.get(LIST, {"q": "Essai07"}).content.decode()
+    assert "en haut de la liste" not in one and "Page 1 sur" not in one
+
+
 # --- Ajout -----------------------------------------------------------------------------------
 
 
@@ -194,7 +213,7 @@ def test_create_with_a_company_of_the_directory(office, bureau, firm):
     assert shown(day(90)) in entry.new_value
     for entry in AuditEntry.objects.all():
         assert PROVISIONAL not in f"{entry.field}{entry.old_value}{entry.new_value}"
-    assert f"{firm.name} · {firm.trade}" in office.get(LIST).content.decode()
+    assert f"{firm.name} · {firm.trade}" in page_text(office.get(LIST))
 
 
 def test_create_with_a_new_company_by_its_name_and_trade(office, bureau):
@@ -234,6 +253,76 @@ def test_a_company_is_required_once(office, firm, changes):
     assert not User.objects.filter(username="alex.essai").exists()
 
 
+def _cards(page: str) -> dict[str, str]:
+    """Titre de chaque carte du formulaire, et son contenu."""
+    found = re.findall(
+        r'<section class="card sub-form-card"[^>]*>\s*<h2[^>]*>([^<]+)</h2>(.*?)</section>',
+        page,
+        re.S,
+    )
+    return dict(found)
+
+
+def test_the_form_has_three_cards_person_company_access(office, firm, subcontractor):
+    """C-F11, point 7 de f4 dans « décidé contre fait » : onze champs sans groupes ; on
+    remplissait les deux entreprises et c'était refusé. Trois cartes ; dans « Entreprise »,
+    deux ronds disent laquelle compte (le CSS cache l'autre)."""
+    cards = _cards(office.get(CREATE).content.decode())
+    assert list(cards) == ["Personne", "Entreprise", "Accès"]
+    for title, names in (
+        ("Personne", ["prenom", "nom", "identifiant", "telephone", "email"]),
+        ("Entreprise", ["entreprise_choix", "entreprise", "nouvelle_entreprise", "metier"]),
+        ("Accès", ["fin_acces", "mot_de_passe1", "mot_de_passe2"]),
+    ):
+        for name in names:
+            assert f'name="{name}"' in cards[title], (title, name)
+    company = cards["Entreprise"]
+    assert "Déjà dans le répertoire" in company and "Nouvelle entreprise" in company
+    assert re.search(r'<input[^>]*value="repertoire"[^>]*checked', company)
+    cards = _cards(office.get(edit(subcontractor)).content.decode())
+    assert list(cards) == ["Personne", "Entreprise", "Accès"]
+    assert 'name="identifiant"' not in cards["Personne"]
+
+
+def test_without_any_company_the_new_one_is_chosen(office):
+    company = _cards(office.get(CREATE).content.decode())["Entreprise"]
+    assert re.search(r'<input[^>]*value="nouvelle"[^>]*checked', company)
+
+
+def test_the_chosen_round_decides_and_the_other_part_is_ignored(office, firm):
+    both = {"entreprise": str(firm.pk), "nouvelle_entreprise": "Autre Essai", "metier": "Chauffage"}
+    response = office.post(CREATE, form_data(entreprise_choix="repertoire", **both))
+    assert response.status_code == 302
+    assert User.objects.get(username="alex.essai").company == firm
+    assert not Company.objects.filter(name="Autre Essai").exists()
+    data = form_data(identifiant="sam.essai", entreprise_choix="nouvelle", **both)
+    assert office.post(CREATE, data).status_code == 302
+    assert User.objects.get(username="sam.essai").company.name == "Autre Essai"
+
+
+@pytest.mark.parametrize(
+    ("changes", "field", "message"),
+    [
+        (
+            {"entreprise_choix": "repertoire"},
+            "entreprise",
+            "Choisissez l'entreprise dans la liste.",
+        ),
+        (
+            {"entreprise_choix": "nouvelle", "nouvelle_entreprise": "  "},
+            "nouvelle_entreprise",
+            "Tapez le nom de la nouvelle entreprise.",
+        ),
+    ],
+    ids=["répertoire vide", "nom vide"],
+)
+def test_the_chosen_part_must_be_filled(office, firm, changes, field, message):
+    response = office.post(CREATE, form_data(**changes))
+    assert response.status_code == 200
+    assert message.replace("'", "&#x27;") in response.content.decode()
+    assert not User.objects.filter(username="alex.essai").exists()
+
+
 @pytest.mark.parametrize("value", ["", "pas-une-date", "yesterday", "beyond"])
 def test_the_access_end_rule_is_said(office, firm, value):
     typed = {"yesterday": day(-1).isoformat(), "beyond": day(367).isoformat()}.get(value, value)
@@ -256,7 +345,10 @@ def test_username_and_password_follow_the_account_rules(office, firm, technicien
     different = office.post(
         CREATE, form_data(entreprise=str(firm.pk), mot_de_passe2=PROVISIONAL + "x")
     )
-    assert "Les deux mots de passe ne sont pas identiques." in different.content.decode()
+    assert "Les deux mots de passe ne sont pas les mêmes." in different.content.decode()
+    both = office.post(CREATE, form_data(entreprise=str(firm.pk), mot_de_passe1="court"))
+    errors = both.context["form"].errors
+    assert "trop court" in errors["mot_de_passe1"][0] and "mot_de_passe2" in errors
     weak = office.post(
         CREATE, form_data(entreprise=str(firm.pk), mot_de_passe1="12345", mot_de_passe2="12345")
     )
@@ -264,6 +356,38 @@ def test_username_and_password_follow_the_account_rules(office, firm, technicien
     assert not User.objects.filter(username="alex.essai").exists()
     office.post(CREATE, form_data(entreprise=str(firm.pk), identifiant="  Alex.ESSAI "))
     assert User.objects.filter(username="alex.essai").exists()
+
+
+def test_the_username_is_proposed_from_the_names_like_an_employee(office, firm):
+    """Recette P50-10 : le champ restait vide, et l'ajout était refusé. Il suit le prénom et le nom
+    pendant la saisie (accounts/propose_username.js) ; laissé vide, le serveur le propose."""
+    page = office.get(CREATE).content.decode()
+    assert 'data-username-from="id_prenom id_nom"' in page
+    assert "accounts/propose_username" in page
+    person = {"prenom": "Zoé", "nom": "Carrel d'Exemple", "identifiant": "", "email": ""}
+    office.post(CREATE, form_data(entreprise=str(firm.pk), **person))
+    office.post(CREATE, form_data(entreprise=str(firm.pk), **person))
+    added = User.objects.filter(last_name="Carrel d'Exemple").order_by("pk")
+    assert [account.username for account in added] == [
+        "zoe.carrel-d-exemple",
+        "zoe.carrel-d-exemple2",
+    ]
+
+
+def test_names_without_latin_letters_ask_for_the_username(office, firm):
+    count = User.objects.count()
+    data = form_data(entreprise=str(firm.pk), prenom="Ж", nom="字", identifiant="")
+    page = page_text(office.post(CREATE, data))
+    assert "Indiquez l'identifiant, par exemple prenom.nom." in page
+    assert User.objects.count() == count
+
+
+def test_a_missing_name_never_blames_the_username(office, firm):
+    page = page_text(
+        office.post(CREATE, form_data(entreprise=str(firm.pk), nom="", identifiant=""))
+    )
+    assert page.count("Indiquez le nom de famille.") == 1
+    assert "Ce champ est obligatoire." not in page
 
 
 def test_an_email_longer_than_the_column_is_refused(office, firm, subcontractor):
@@ -423,3 +547,108 @@ def test_the_worksites_section_has_two_tabs_for_the_office(office, login_client,
         assert f'href="{current}" aria-current="page"' in found.group(1)
         assert 'href="/chantiers/"' in found.group(1) and f'href="{LIST}"' in found.group(1)
     assert "section-tabs" not in login_client(technicien).get("/chantiers/").content.decode()
+
+
+class _FieldRows(HTMLParser):
+    """Noms des champs de chaque rangée « field-row » de la page, dans l'ordre."""
+
+    def __init__(self):
+        super().__init__()
+        self.depth, self.open, self.rows = 0, [], []
+
+    def handle_starttag(self, tag, attrs):
+        found = dict(attrs)
+        if tag == "div":
+            self.depth += 1
+            if "field-row" in (found.get("class") or "").split():
+                self.open.append(self.depth)
+                self.rows.append([])
+        elif tag in ("input", "select", "textarea") and self.open and found.get("name"):
+            self.rows[-1].append(found["name"])
+
+    def handle_endtag(self, tag):
+        if tag == "div":
+            if self.open and self.open[-1] == self.depth:
+                self.open.pop()
+            self.depth -= 1
+
+
+def field_rows(page: str) -> list[list[str]]:
+    parser = _FieldRows()
+    parser.feed(page)
+    return parser.rows
+
+
+def test_the_list_button_is_short_and_keeps_its_full_name(office):
+    """Relecture iPad R-121 (D-539) : « Ajouter » tient à droite des filtres et de la recherche ;
+    le nom complet reste pour les lecteurs d'écran."""
+    page = office.get(LIST).content.decode()
+    assert 'Ajouter<span class="visually-hidden"> un sous-traitant</span></a>' in page
+
+
+def test_the_form_pairs_names_contacts_and_passwords(office, subcontractor):
+    """Relecture iPad R-122 (D-539) : prénom et nom, téléphone et e-mail, nouvelle entreprise et
+    métier, les deux mots de passe, côte à côte dès que la place suffit ; chaque champ une fois."""
+    page = office.get(CREATE).content.decode()
+    rows = field_rows(page)
+    for pair in (
+        ["prenom", "nom"],
+        ["telephone", "email"],
+        ["nouvelle_entreprise", "metier"],
+        ["mot_de_passe1", "mot_de_passe2"],
+    ):
+        assert pair in rows, rows
+    for name in SubcontractorCreateForm.base_fields:
+        assert page.count(f'name="{name}"') == (2 if name == "entreprise_choix" else 1), name
+    page = office.get(edit(subcontractor)).content.decode()
+    assert ["prenom", "nom"] in field_rows(page) and ["telephone", "email"] in field_rows(page)
+    for name in SubcontractorForm.base_fields:
+        assert page.count(f'name="{name}"') == (2 if name == "entreprise_choix" else 1), name
+
+
+def test_ending_access_and_resetting_two_factor_ask_first(office, firm, ended):
+    """Décision 11 du plan (D-392), point 18 de f4 dans « décidé contre fait » : « Mettre fin à
+    l'accès » et « Réinitialiser la double authentification » ouvrent un encadré qui dit ce qui
+    part ; le bouton rouge confirme, « Annuler » referme. Accès déjà fini : rien à finir. Ce qui
+    coupe l'accès est rouge dès la fiche, comme « Désactiver le compte » d'un employé (D-614)."""
+    person = factories.subcontractor(firm, ends_on=day(20))
+    page = page_text(office.get(detail(person)))
+    for verb, look, name, said in (
+        (
+            "Réinitialiser la double authentification",
+            "secondary",
+            "subcontractors:two_factor_reset",
+            "Réinitialiser la double authentification de Sam Exemple ? Son application et ses "
+            "codes de secours ne fonctionneront plus",
+        ),
+        (
+            "Mettre fin à l'accès",
+            "danger",
+            "subcontractors:end_access",
+            "Mettre fin à l'accès de Sam Exemple ? Ses sessions sont fermées tout de suite",
+        ),
+    ):
+        url = reverse(name, args=[person.pk])
+        box = re.search(
+            rf'<details class="remove">\s*<summary class="button {look}[^"]*">{re.escape(verb)}'
+            rf'</summary>\s*<form method="post" action="{re.escape(url)}">(.*?)</details>',
+            page,
+            re.S,
+        )
+        assert box, verb
+        assert said in box.group(1)
+        assert f'<button type="submit" class="danger">{verb}</button>' in box.group(1)
+        assert ">Annuler</a>" in box.group(1)
+    assert "Mettre fin à l'accès" not in page_text(office.get(detail(ended)))
+
+
+def test_a_record_without_contact_details_says_so(office, firm):
+    """Relecture iOS R-109 (D-539) : la phrase de la fiche d'un client ou d'une régie, au lieu de
+    « Téléphone : — » et « E-mail : — » ; « Modifier », sur la même fiche, les ajoute (D-615).
+    Ses cartes vont par deux (R-123)."""
+    person = factories.subcontractor(firm)
+    page = page_text(office.get(detail(person)))
+    assert "<p>Aucune coordonnée.</p>" in page
+    assert page.count(f'href="{edit(person)}"') == 1 and "Les ajouter" not in page
+    assert "Téléphone : —" not in page and "E-mail : —" not in page
+    assert '<div class="sheet-cards">' in page

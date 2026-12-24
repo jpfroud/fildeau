@@ -12,6 +12,7 @@ import re
 import pytest
 from playwright.sync_api import Page, Route, expect
 
+from tests.e2e.shell import REAL_LETTERS
 from tests.e2e.test_field import PHONE, _field_url, _message, _posts, _send_error
 from tests.e2e.test_planning import _accessible, _label, _login, _no_horizontal_scroll
 from tests.e2e.test_stabilisation import _planned_today, _token
@@ -27,8 +28,10 @@ SIGNING_HIDDEN = (".menu-button", ".tabbar", ".field-head .back", ".report-edit"
 
 
 def _line(page: Page, start: str):
-    """Ligne d'un passage sur la fiche du terrain : « <issue> · <preuve> … »."""
-    return page.get_by_text(re.compile(rf"^{re.escape(start)}"))
+    """Ligne d'un passage sur la fiche du terrain : « <issue> · <preuve> … », le « · » dessiné et
+    non écrit (D-407)."""
+    words = r"\s".join(re.escape(word) for word in start.split(" "))  # espaces insécables (D-826)
+    return page.get_by_text(re.compile(rf"^{words}"))
 
 
 pytestmark = pytest.mark.e2e
@@ -50,11 +53,13 @@ def _touch_phone(new_context, **options) -> Page:
     return phone
 
 
-def _sign(page: Page, *, shift: float = 0.0) -> int:
+def _sign(page: Page, *, shift: float = 0.0) -> float:
     """Un trait au doigt, en travers et vers le bas, dans la zone (touchStart, touchMove…).
 
-    Rend de combien la page a défilé pendant le tracé seul, une fois la zone à l'écran : 0
-    attendu, le doigt trace sans faire défiler la page."""
+    Rend de combien la zone a bougé à l'écran pendant le tracé, une fois à l'écran : 0 attendu,
+    le doigt trace sans faire défiler la page et rien ne bouge sous lui (D-404). Doigt levé, la
+    page se resserre sur ce que lit le client (recette R13-3) et défile d'autant, autant qu'elle
+    le peut : la zone reste où elle était, ou la page est en haut, la zone à l'écran."""
     canvas = page.locator(".signature-canvas")
     canvas.scroll_into_view_if_needed()
     box = canvas.bounding_box()
@@ -67,13 +72,39 @@ def _sign(page: Page, *, shift: float = 0.0) -> int:
         "Input.dispatchTouchEvent",
         {"type": kind, "touchPoints": [{"x": point[0], "y": point[1]}] if point else []},
     )
-    before = page.evaluate("window.scrollY")
     touch("touchStart", points[0])
     for point in points[1:]:
         touch("touchMove", point)
+    during = canvas.bounding_box()["y"] - box["y"]
     touch("touchEnd", None)
     cdp.detach()
-    return page.evaluate("window.scrollY") - before
+    after = canvas.bounding_box()["y"] - box["y"]
+    assert abs(after) < 1 or page.evaluate("window.scrollY") == 0, after
+    expect(canvas).to_be_in_viewport()
+    return during
+
+
+def _client_page(page: Page) -> None:
+    """« Le client signe » (recette R13-3, R13-4, D-761) : ni rappel destiné à l'ouvrier, ni
+    carte vide, ni lien qui quitte la page, ni trou (le titre à gauche, sans la place du
+    retour)."""
+    for hidden in SIGNING_HIDDEN:
+        expect(page.locator(hidden)).to_be_hidden()
+    worker_only = page.locator("[data-worker-only]")  # rappels, liens, cartes vides
+    expect(worker_only.filter(has_text="À compléter avant d'envoyer")).to_have_count(1)
+    for index in range(worker_only.count()):
+        expect(worker_only.nth(index)).to_be_hidden()
+    expect(page.get_by_text("Pas encore de compte rendu.")).to_be_hidden()
+    leaving = page.locator("main").evaluate(
+        """main => [...main.querySelectorAll("a[href]:not([href^='#'])")]
+          .filter(link => link.getClientRects().length)
+          .filter(link => getComputedStyle(link).pointerEvents !== "none")
+          .map(link => link.textContent.trim() || link.getAttribute("href"))"""
+    )
+    assert leaving == [], leaving
+    head = page.locator(".field-head")
+    title = head.get_by_role("heading", name="Rapport d'intervention")
+    assert abs(title.bounding_box()["x"] - head.bounding_box()["x"]) < 1
 
 
 # Cibles au toucher (FR-032) : liens, boutons, choix et champs visibles de l'écran.
@@ -96,6 +127,11 @@ def _small_targets(page: Page, scope: str = "main") -> list[str]:
           })""",
         TARGETS,
     )
+
+
+def _gap_below(page: Page, card: str) -> str:
+    """Marge sous la première carte de ce nom."""
+    return page.locator(card).first.evaluate("card => getComputedStyle(card).marginBottom")
 
 
 def _lose_response(route: Route) -> None:
@@ -129,10 +165,19 @@ def test_the_client_signs_with_a_finger(new_context):
     phone.goto(_field_url(number, "compte-rendu/"))
     expect(phone.locator("button.phrase-choice").first).to_be_visible()
     assert not _small_targets(phone, ".phrase-choices"), _small_targets(phone, ".phrase-choices")
+    phone.goto(_field_url(number))
+    gap = _gap_below(phone, ".job-card")
     phone.goto(_field_url(number, "terminer/"))
     expect(phone.get_by_role("heading", name="Rapport d'intervention")).to_be_visible()
     assert _no_horizontal_scroll(phone)
     _accessible(phone)
+    # Cartes aussi rapprochées que sur la fiche, les deux issues sur une rangée (s1-09, D-455) :
+    # la signature et le bouton remontent.
+    for card in (".recap-card", ".report-card", ".visit-hours", ".visit-outcome"):
+        assert _gap_below(phone, card) == gap, card
+    phone.evaluate(REAL_LETTERS)
+    rows = phone.locator(".visit-outcome .radios > div")
+    assert rows.nth(0).bounding_box()["y"] == rows.nth(1).bounding_box()["y"]
     # Aucune ligne d'issue tant qu'aucune n'est choisie (D-404).
     expect(phone.locator(".outcome-line")).to_be_hidden()
     phone.get_by_label("Intervention terminée", exact=True).check()
@@ -145,7 +190,7 @@ def test_the_client_signs_with_a_finger(new_context):
     clear = phone.get_by_role("button", name="Effacer la signature")
     expect(phone.locator(".signature-placeholder")).to_be_visible()
     expect(clear).to_be_hidden()
-    assert _sign(phone) == 0  # le doigt trace, la page ne défile pas
+    assert abs(_sign(phone)) < 1  # le doigt trace, la zone ne bouge pas sous lui
     expect(phone.locator(".signature-placeholder")).to_be_hidden()
     expect(clear).to_be_visible()
     expect(phone.get_by_label("Le client signe", exact=True)).to_be_checked()
@@ -154,14 +199,27 @@ def test_the_client_signs_with_a_finger(new_context):
         expect(phone.locator(hidden)).to_be_hidden()
     inert = phone.locator("a.brand").evaluate("link => getComputedStyle(link).pointerEvents")
     assert inert == "none"  # le logo ne mène plus à l'accueil
-    # Ni la durée « À saisir » (T-E16).
-    inert = phone.locator("a.duration-add").evaluate("link => getComputedStyle(link).pointerEvents")
-    assert inert == "none"
+    _client_page(phone)  # ni la durée « À saisir » (T-E16), ni rien pour l'ouvrier
+    # Une autre preuve rend tout ; « Le client signe » touché resserre de nouveau la page, le
+    # choix toujours à l'écran (la page défile d'autant, autant qu'elle le peut).
+    phone.get_by_label("Client absent", exact=True).check()
+    for shown in SIGNING_HIDDEN:
+        expect(phone.locator(shown)).to_be_visible()
+    choice = phone.get_by_label("Le client signe", exact=True)
+    choice.check()
+    expect(choice).to_be_in_viewport()
+    _client_page(phone)
     assert len(_strokes(phone)) == 1 and len(_strokes(phone)[0]) >= 10
     assert _ink(phone) > 0
 
     phone.get_by_role("button", name=SEND).click()
-    expect(phone.get_by_text("Écrivez le nom de la personne qui signe.")).to_be_visible()
+    # Sous le champ, et dans le bandeau en lien vers la carte de la signature (relecture du
+    # Safari d'iPhone, R-97).
+    missing = "Écrivez le nom de la personne qui signe."
+    proof = phone.get_by_role("group", name="Signature du client")
+    expect(proof.get_by_text(missing)).to_be_visible()
+    link = phone.get_by_role("alert").get_by_role("link", name=missing)
+    expect(link).to_have_attribute("href", "#signature")
     # La zone revenue redémarre sur « htmx:load », que HTMX déclenche après son délai de
     # stabilisation (20 ms) : attendre qu'elle soit prête, puis regarder les traits redessinés.
     expect(phone.locator("[data-signature]")).to_have_attribute("data-signature-ready", "")
@@ -195,7 +253,7 @@ def test_the_client_signs_with_a_finger(new_context):
         "Déjà enregistré : votre premier envoi était bien arrivé. Si vous avez changé quelque "
         "chose depuis, vérifiez ici et dites au bureau ce qui manque.",
     )
-    expect(_line(phone, f"Intervention terminée · Signé par {SIGNER} le ")).to_have_count(1)
+    expect(_line(phone, f"Intervention terminée Signé par {SIGNER} le ")).to_have_count(1)
     _accessible(phone)
 
 
@@ -212,15 +270,15 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     expect(phone.locator(".tabbar")).to_be_visible()  # menu masqué pour la seule signature
     phone.get_by_label(_label("Remarque (facultatif)")).fill("Avis laissé dans la boîte")
     phone.get_by_role("button", name=SEND).click()
-    _message(phone, "Rapport envoyé au bureau.")
-    expect(_line(phone, "Intervention terminée · Client absent, le ")).to_be_visible()
+    _message(phone, "Rapport envoyé au bureau. L'intervention est terminée.")
+    expect(_line(phone, "Intervention terminée Client absent, le ")).to_be_visible()
 
     phone.goto(_field_url(refusal, "terminer/"))
     phone.get_by_label("Intervention terminée", exact=True).check()
     phone.get_by_label("Refus de signer", exact=True).check()
     phone.get_by_role("button", name=SEND).click()
-    _message(phone, "Rapport envoyé au bureau.")
-    expect(_line(phone, "Intervention terminée · Refus de signer, le ")).to_be_visible()
+    _message(phone, "Rapport envoyé au bureau. L'intervention est terminée.")
+    expect(_line(phone, "Intervention terminée Refus de signer, le ")).to_be_visible()
 
     phone.goto(_field_url(later, "terminer/"))
     phone.get_by_label("À poursuivre", exact=True).check()
@@ -229,9 +287,10 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     phone.get_by_label(_label("Précision")).fill(f"Pièce {token} à commander")
     _sign(phone)
     phone.get_by_label(_label("Nom de la personne qui signe")).fill(SIGNER)
-    phone.get_by_role("button", name=SEND).click()
-    _message(phone, "Rapport envoyé au bureau.")
-    expect(_line(phone, f"À poursuivre · Signé par {SIGNER} le ")).to_be_visible()
+    expect(phone.get_by_role("button", name=SEND)).to_have_count(0)  # rien n'est terminé (R12-5)
+    phone.get_by_role("button", name="Envoyer le rapport", exact=True).click()
+    _message(phone, "Rapport envoyé au bureau. L'intervention attend une nouvelle date.")
+    expect(_line(phone, f"À poursuivre Signé par {SIGNER} le ")).to_be_visible()
 
 
 def test_without_javascript_the_two_mentions_remain(new_context):
@@ -248,4 +307,4 @@ def test_without_javascript_the_two_mentions_remain(new_context):
     phone.get_by_label("Intervention terminée", exact=True).check()
     phone.get_by_label("Client absent", exact=True).check()
     phone.get_by_role("button", name=SEND).click()
-    _message(phone, "Rapport envoyé au bureau.")
+    _message(phone, "Rapport envoyé au bureau. L'intervention est terminée.")

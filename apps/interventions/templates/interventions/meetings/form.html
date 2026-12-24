@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{% if meeting %}Modifier le rendez-vous{% else %}Nouveau rendez-vous{% endif %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{{ cancel_url }}"><span class="visually-hidden">{{ cancel_label }}</span></a>
+    <h1 class="i-meeting">{% if meeting %}Modifier le rendez-vous{% else %}Nouveau rendez-vous{% endif %}</h1>
+  </div>
+  {# Spécification 025 (FR-001 à FR-005) : une visite, une séance, un passage à l'atelier ou au dépôt, sans client ni bon ; une offre à rendre n'a qu'un jour, sans moment ni personne (ses champs se cachent, D-525). Erreurs à côté de leur champ. #}
+  <form method="post" class="request-form meeting-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+    {% elif form.errors %}
+      <div class="errors" role="alert"><p>Le rendez-vous n'est pas enregistré : corrigez les éléments signalés.</p></div>
+    {% endif %}
+    {{ form.version }}{{ form.token }}
+    <div class="section">
+      <div class="field{% if form.title.errors %} has-error{% endif %}">{{ form.title.as_field_group }}</div>
+      <div class="field{% if form.kind.errors %} has-error{% endif %}">{{ form.kind.as_field_group }}</div>
+    </div>
+    <fieldset class="section">
+      <legend>Quand</legend>
+      {# Comme « Planifier » (_appointment.html, D-468, I-2) : premier et dernier jour sur une ligne, même au téléphone, libellés et champs alignés (relecture de f4 n° 15). #}
+      <div class="field-row aligned pair">
+        <div class="field{% if form.start_date.errors %} has-error{% endif %}">
+          {# Une offre à rendre : la même date, sous son vrai nom (recette R26-14). #}
+          <label for="id_start_date" class="meeting-not-offer">{{ form.start_date.label }}</label><label for="id_start_date" class="meeting-offer-only">À rendre le</label>
+          {{ form.start_date.errors }}{{ form.start_date }}
+        </div>
+        <div class="field meeting-not-offer{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>
+      </div>
+      <div class="field meeting-not-offer{% if form.slot.errors %} has-error{% endif %}">{{ form.slot.as_field_group }}</div>
+      {# Début et fin : seulement avec « Heures précises » (feuille commune, D-368), et toujours quand l'une a une erreur. #}
+      <div class="field-row aligned slot-times meeting-not-offer">
+        <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
+        <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
+      </div>
+    </fieldset>
+    <div class="section meeting-not-offer">
+      {% include "interventions/meetings/_people.html" %}
+    </div>
+    <div class="section">
+      <div class="field{% if form.place.errors %} has-error{% endif %}">{{ form.place.as_field_group }}</div>
+      <div class="field{% if form.note.errors %} has-error{% endif %}">{{ form.note.as_field_group }}</div>
+    </div>
+    <p class="hint meeting-offer-hint">Une offre à rendre paraît dans « Échéances chantiers » du tableau de bord à sa date, jusqu'à ce qu'elle soit marquée comme rendue.</p>
+    <div class="meeting-not-offer">{% include "interventions/planning/_away_notice.html" %}</div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer le rendez-vous</button><a class="button secondary" href="{{ cancel_url }}">Annuler</a></div>
+  </form>
+{% endblock %}

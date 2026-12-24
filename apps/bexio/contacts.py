@@ -13,6 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.directory.services import complete_requester
 
 from .client import bexio_id
 from .connection import Api
@@ -73,8 +74,9 @@ def search(connection, text: str) -> list[Contact]:
     return [_contact(row, keys.count(key) > 1) for row, key in zip(rows, keys, strict=True)]
 
 
-def read(connection, contact_id: int) -> Contact:
-    return _contact(Api(connection).get(f"/2.0/contact/{int(contact_id)}", expect=dict))
+def read(connection, contact_id: int, api: Api | None = None) -> Contact:
+    """``api`` : celle d'un geste qui en lit plusieurs, son temps compté en une fois."""
+    return _contact((api or Api(connection)).get(f"/2.0/contact/{int(contact_id)}", expect=dict))
 
 
 def current_link(requester, connection) -> tuple[ContactLink | None, bool]:
@@ -160,6 +162,16 @@ def create(requester, data: dict, *, connection, actor) -> ContactLink:
         object_type="requester",
         object_id=requester.pk,
         new_value=contact.nr,
+    )
+    # Ce que la fiche n'avait pas encore y reste aussi (R21-10) ; rien n'y est remplacé (D-023).
+    street = " ".join(part for part in (body["street_name"], body["house_number"]) if part)
+    town = " ".join(part for part in (body["postcode"], body["city"]) if part)
+    complete_requester(
+        requester,
+        actor=actor,
+        address=", ".join(part for part in (street, town) if part),
+        email=body["mail"],
+        phone=body["phone_fixed"],
     )
     return link(requester, contact, connection=connection, actor=actor)
 

@@ -3,13 +3,15 @@
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'interventions:detail' intervention.number %}"><span class="visually-hidden">Retour à l'intervention {{ intervention.number }}</span></a>
-    <h1 class="i-wrench">{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} l'intervention {{ intervention.number }}</h1>
+    <h1 class="i-wrench"><span>{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} l'intervention <span class="nobr">{{ intervention.number }}</span></span></h1>
     {% include "interventions/_head_context.html" %}
   </div>
   {% if intervention.status == "a_poursuivre" %}<p class="notice">À poursuivre : {{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</p>{% endif %}
-  <p>{{ intervention.location.building }}<br><span class="hint">{{ intervention.location.place }}</span></p>
+  {# La rue est dans la ligne de contexte de l'en-tête : le lieu dans l'immeuble seul ici (relecture du Safari d'iPhone, R-21 ; l'adresse était écrite deux fois de suite). #}
+  {% if intervention.location.place %}<p class="hint">{{ intervention.location.place }}</p>{% endif %}
   {# L'objet est dans la ligne de contexte de l'en-tête (N-G16). #}
-  <p>{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{{ intervention.description|linebreaksbr }}</p>
+  {# Trois lignes au plus (N-G1, liste t1 n° 19) : les champs restent sous les yeux ; tout est sur la fiche. #}
+  <p class="clamp-3">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{{ intervention.description|linebreaksbr }}</p>
   <form method="post" class="request-form" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}
@@ -20,29 +22,20 @@
     {{ form.version }}
     <fieldset class="section">
       <legend>Rendez-vous</legend>
-      <div class="field-row">
-        <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
-        <div class="field{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>
-      </div>
-      <div class="field{% if form.slot.errors %} has-error{% endif %}">{{ form.slot.as_field_group }}</div>
-      {# Début et fin : seulement avec « Heures précises » (feuille commune, D-368), et toujours quand l'une a une erreur. #}
-      <div class="field-row slot-times">
-        <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
-        <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
-      </div>
+      {# « Reprogrammer » (recette R12-2) : les jours sont vides, l'ancien rendez-vous est écrit ici. #}
+      {% if form.previous %}<p class="hint previous-appointment i-calendar">Était prévu {{ form.previous }}</p>{% endif %}
+      {% if intervention.due_date %}{% include "interventions/planning/_due.html" %}{% endif %}
+      {% include "interventions/planning/_appointment.html" %}
     </fieldset>
     <div class="section">
-      {% if form.workers.field.queryset.exists %}
-        <div class="field{% if form.workers.errors %} has-error{% endif %}">{{ form.workers.as_field_group }}</div>
-      {% else %}
-        <p><strong>Intervenants</strong> : aucun compte n'intervient sur le terrain. La Direction l'indique sur la fiche du compte.</p>
-      {% endif %}
+      {% include "interventions/planning/_workers.html" %}
     </div>
     {% if intervention.status == "a_poursuivre" %}
       <p class="hint">Un jour et au moins un intervenant : elle repasse « Planifiée ». Sinon, rien n'est enregistré et elle reste « À poursuivre ».</p>
     {% else %}
       <p class="hint">Une date et au moins un intervenant : l'intervention devient « Planifiée ». Sinon, elle reste « À planifier ».</p>
     {% endif %}
-    <div class="actions"><button type="submit" class="cta i-check">Enregistrer le planning</button></div>
+      {% include "interventions/planning/_away_notice.html" %}
+      <div class="actions"><button type="submit" class="cta i-check">Enregistrer le rendez-vous</button> <a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a></div>
   </form>
 {% endblock %}

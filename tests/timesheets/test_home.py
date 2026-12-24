@@ -77,8 +77,8 @@ def _queries(client) -> int:
 def test_the_counter_costs_a_fixed_number_of_queries(
     clock, worker, bureau, login_client, with_step
 ):
-    """Le compteur lit la journée en neuf requêtes, au lieu d'une : huit de plus, avec ou sans
-    étape de chantier à l'accueil."""
+    """Le compteur lit la journée en onze requêtes, au lieu d'une : dix de plus, avec ou sans
+    étape de chantier à l'accueil (dont deux pour le premier jour des heures, recette P50-1)."""
     clock(at(TUESDAY, 10, 0))
     if with_step:
         site = make.worksite(bureau, team=[worker])
@@ -89,7 +89,7 @@ def test_the_counter_costs_a_fixed_number_of_queries(
     counted = _queries(client)
     with timekeeping.use():
         before = _queries(client)
-    assert counted - before == 8
+    assert counted - before == 10
 
 
 # Carte « Heures – <mois> » de la fiche d'un employé (T022) -----------------------------------
@@ -120,6 +120,8 @@ def test_no_card_for_a_person_without_hours(clock, bureau, technicien):
 def test_the_employee_page_shows_the_card_and_its_tile(clock, worker, direction, login_client):
     page = login_client(direction).get(f"/employes/{worker.pk}/").content.decode()
     assert "Heures – décembre 2026" in page
-    assert '<dd class="ts-plus">0 h</dd>' in page
+    # Aucune heure supplémentaire : pas de vert, ce n'est pas une nouvelle (E-F3).
+    assert "<dt>Heures supplémentaires</dt><dd>0 h</dd>" in page
     assert f'<a class="staff-tile i-clock" href="/heures/{worker.pk}/">Heures</a>' in page
-    assert f'<a class="see-all" href="/heures/{worker.pk}/">Voir tout' in page
+    # La tuile suffit : plus de « Voir tout » vers la même page (E-G4, D-424).
+    assert "Voir tout" not in page

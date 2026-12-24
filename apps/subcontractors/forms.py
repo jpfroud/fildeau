@@ -5,7 +5,6 @@ cette liste, si bien qu'un rôle ou un droit ajouté à la main n'a aucun effet 
 """
 
 from django import forms
-from django.contrib.auth import password_validation
 from django.utils import timezone
 
 from apps.accounts.forms import (
@@ -13,10 +12,15 @@ from apps.accounts.forms import (
     NAME_IS_USERNAME,
     USERNAME_ATTRS,
     ProvisionalPasswordForm,
+    check_passwords,
+    fill_username,
+    follow_names,
     is_username,
 )
 from apps.accounts.models import COMPANY_NAME_EMPTY, Company, User, normalize_username
 from apps.core.normalize import name_key
+from apps.core.seen import SeenMixin
+from apps.directory.forms import PhoneField
 
 from .services import CompanyChoice, latest_access_end
 
@@ -24,6 +28,12 @@ COMPANY_CHOICE = (
     "Choisissez une entreprise du répertoire ou tapez le nom d'une nouvelle entreprise "
     "(pas les deux)."
 )
+# Deux ronds dans la carte « Entreprise » (C-F11) : celui qui est coché dit quelle partie compte ;
+# l'autre est cachée (site.css) et jamais lue.
+FROM_DIRECTORY = "repertoire"
+NEW_COMPANY = "nouvelle"
+PICK_IN_LIST = "Choisissez l'entreprise dans la liste."
+TYPE_NEW_NAME = "Tapez le nom de la nouvelle entreprise."
 
 
 def access_rule(today) -> str:
@@ -36,15 +46,31 @@ def access_rule(today) -> str:
 class SubcontractorForm(forms.Form):
     """Noms, coordonnées, entreprise et fin d'accès (ajout et modification)."""
 
+    optional_fields = ("telephone", "email", "metier")
+
     prenom = forms.CharField(
-        label="Prénom", max_length=150, widget=forms.TextInput(attrs=NAME_ATTRS)
+        label="Prénom",
+        max_length=150,
+        widget=forms.TextInput(attrs=NAME_ATTRS),
+        error_messages={"required": "Indiquez le prénom."},
     )
     nom = forms.CharField(
-        label="Nom de famille", max_length=150, widget=forms.TextInput(attrs=NAME_ATTRS)
+        label="Nom de famille",
+        max_length=150,
+        widget=forms.TextInput(attrs=NAME_ATTRS),
+        error_messages={"required": "Indiquez le nom de famille."},
     )
-    telephone = forms.CharField(label="Téléphone", max_length=30, required=False)
+    telephone = PhoneField(label="Téléphone", max_length=30, required=False)
     # 254 : la colonne du compte (le validateur de Django admet 320 caractères).
     email = forms.EmailField(label="E-mail", max_length=254, required=False)
+    entreprise_choix = forms.ChoiceField(
+        label="Son entreprise",
+        choices=[(FROM_DIRECTORY, "Déjà dans le répertoire"), (NEW_COMPANY, "Nouvelle entreprise")],
+        # Facultatif : une page ouverte avant cette version l'envoie sans ce choix pendant un
+        # déploiement (D-071) ; l'ancienne règle s'applique alors (une seule des deux).
+        required=False,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+    )
     entreprise = forms.ModelChoiceField(
         label="Entreprise du répertoire",
         queryset=Company.objects.order_by("name_key"),
@@ -52,7 +78,7 @@ class SubcontractorForm(forms.Form):
         empty_label="Choisir…",
     )
     nouvelle_entreprise = forms.CharField(
-        label="Ou nouvelle entreprise",
+        label="Nom de la nouvelle entreprise",
         max_length=120,
         required=False,
         help_text="Son nom ; une entreprise déjà connue sous ce nom est reprise.",
@@ -80,6 +106,9 @@ class SubcontractorForm(forms.Form):
         field.widget.attrs.update(
             min=earliest.isoformat(), max=latest_access_end(self.today).isoformat()
         )
+        if not self.is_bound and "entreprise_choix" not in self.initial:
+            known = self.fields["entreprise"].queryset.exists()
+            self.initial["entreprise_choix"] = FROM_DIRECTORY if known else NEW_COMPANY
 
     def clean_nouvelle_entreprise(self):
         return " ".join((self.cleaned_data.get("nouvelle_entreprise") or "").split())
@@ -100,12 +129,21 @@ class SubcontractorForm(forms.Form):
         cleaned = super().clean()
         if is_username(cleaned.get("nom"), self._username()):
             self.add_error("nom", NAME_IS_USERNAME)
-        chosen, typed = cleaned.get("entreprise"), cleaned.get("nouvelle_entreprise", "")
         if "entreprise" in self.errors:
             return cleaned
-        if (chosen is None) == (not typed):
+        way = cleaned.get("entreprise_choix")
+        if way == FROM_DIRECTORY:
+            cleaned["nouvelle_entreprise"] = cleaned["metier"] = ""
+            if cleaned.get("entreprise") is None:
+                self.add_error("entreprise", PICK_IN_LIST)
+        elif way == NEW_COMPANY:
+            cleaned["entreprise"] = None
+            if not cleaned.get("nouvelle_entreprise"):
+                self.add_error("nouvelle_entreprise", TYPE_NEW_NAME)
+        elif (cleaned.get("entreprise") is None) == (not cleaned.get("nouvelle_entreprise")):
             self.add_error("entreprise", COMPANY_CHOICE)
-        elif typed and not name_key(typed):
+        typed = cleaned.get("nouvelle_entreprise", "")
+        if typed and not name_key(typed):
             self.add_error("nouvelle_entreprise", COMPANY_NAME_EMPTY)
         return cleaned
 
@@ -124,6 +162,13 @@ class SubcontractorForm(forms.Form):
         }
 
 
+class SubcontractorUpdateForm(SeenMixin, SubcontractorForm):
+    """Modification : prévenue si quelqu'un a changé la même valeur entre-temps (D-661, D-825)."""
+
+    # Des choix de saisie, jamais enregistrés tels quels.
+    not_seen = ("entreprise_choix", "nouvelle_entreprise", "metier")
+
+
 class SubcontractorCreateForm(SubcontractorForm):
     """Ajout : identifiant et mot de passe provisoire en plus (règles des comptes)."""
 
@@ -131,7 +176,6 @@ class SubcontractorCreateForm(SubcontractorForm):
         label="Identifiant",
         max_length=150,
         validators=[User.username_validator],
-        help_text="En minuscules, sans espace (par exemple prenom.nom).",
         widget=forms.TextInput(attrs=USERNAME_ATTRS),
     )
     mot_de_passe1 = ProvisionalPasswordForm.base_fields["password1"]
@@ -143,6 +187,7 @@ class SubcontractorCreateForm(SubcontractorForm):
         "identifiant",
         "telephone",
         "email",
+        "entreprise_choix",
         "entreprise",
         "nouvelle_entreprise",
         "metier",
@@ -150,6 +195,11 @@ class SubcontractorCreateForm(SubcontractorForm):
         "mot_de_passe1",
         "mot_de_passe2",
     ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Proposé comme pour un employé (D-427, recette P50-10).
+        follow_names(self.fields["identifiant"], "prenom", "nom")
 
     def _username(self) -> str | None:
         return self.cleaned_data.get("identifiant")
@@ -161,21 +211,15 @@ class SubcontractorCreateForm(SubcontractorForm):
         return username
 
     def clean(self):
+        fill_username(self, "identifiant", "prenom", "nom")
         cleaned = super().clean()
-        first, second = cleaned.get("mot_de_passe1"), cleaned.get("mot_de_passe2")
-        if first and second and first != second:
-            self.add_error("mot_de_passe2", "Les deux mots de passe ne sont pas identiques.")
-        elif first:
-            someone = User(
-                username=cleaned.get("identifiant") or "",
-                first_name=cleaned.get("prenom") or "",
-                last_name=cleaned.get("nom") or "",
-                email=cleaned.get("email") or "",
-            )
-            try:
-                password_validation.validate_password(first, someone)
-            except forms.ValidationError as error:
-                self.add_error("mot_de_passe1", error)
+        someone = User(
+            username=cleaned.get("identifiant") or "",
+            first_name=cleaned.get("prenom") or "",
+            last_name=cleaned.get("nom") or "",
+            email=cleaned.get("email") or "",
+        )
+        check_passwords(self, "mot_de_passe1", "mot_de_passe2", someone)
         return cleaned
 
     def values(self) -> dict:

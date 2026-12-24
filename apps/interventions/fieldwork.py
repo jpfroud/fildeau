@@ -10,7 +10,8 @@ Chaque écriture suit le même ordre, dans une transaction :
 1. l'intervention est relue et verrouillée parmi celles affectées à l'intervenant ; sinon
    404, sans dire si elle existe (il a pu être retiré entre-temps) ;
 2. un formulaire déjà reçu (même jeton d'envoi) n'enregistre rien de plus (D-040) ;
-3. une intervention qui n'est plus « Planifiée » ni « En cours » ne se modifie plus (FR-039) ;
+3. une intervention qui n'est plus « Planifiée » ni « En cours » ne se modifie plus (FR-039),
+   sauf un oubli : du matériel ou une photo, tant qu'elle est « Terminée » (D-809) ;
 4. les valeurs sont contrôlées, puis écrites et journalisées avec le jeton d'envoi.
 
 Les retraits n'ont pas de jeton : retirer deux fois ne fait rien de plus.
@@ -33,10 +34,11 @@ from apps.accounts.models import Role
 from apps.core.audit import record
 from apps.core.submissions import USED_ELSEWHERE as FORM_USED_ELSEWHERE
 
-from . import attachments, extensions, timekeeping, visits
+from . import attachments, breaks, extensions, timekeeping, visits
 from .access import interventions_assigned_to
 from .appointments import long_date
 from .models import (
+    BILLING_STATUSES,
     FIELD_OPEN,
     MAX_DAY_MINUTES,
     MAX_REMARK,
@@ -56,7 +58,7 @@ from .models import (
     VisitProof,
     VisitSignature,
 )
-from .planning import name_order, today
+from .planning import name_order, next_planned_day, today
 from .text import squeeze
 
 MAX_QUANTITY = Decimal("9999999.99")
@@ -74,11 +76,13 @@ ACCESS_REQUIRED = "Choisissez pourquoi l'accès est impossible."
 ACCESS_OTHER_REQUIRED = "Précisez pourquoi l'accès est impossible."
 OTHER_REQUIRED = "Précisez le motif."
 # Passage signé (F1, FR-007, FR-013, FR-016).
-OUTCOME_REQUIRED = "Choisissez l'issue : « Intervention terminée » ou « À poursuivre »."
-PROOF_REQUIRED = (
-    "Choisissez la preuve : la signature du client, « Client absent » ou « Refus de signer »."
+NO_NEXT_DAY = (
+    "Ce travail n'a plus de jour prévu : choisissez « Intervention terminée » ou « À poursuivre »."
 )
+OUTCOME_REQUIRED = "Choisissez le résultat : « Intervention terminée » ou « À poursuivre »."
+PROOF_REQUIRED = "Faites signer le client, ou choisissez « Client absent » ou « Refus de signer »."
 NAME_REQUIRED = "Écrivez le nom de la personne qui signe."
+REPORT_EMPTY = "Le compte rendu est vide."
 NAME_TOO_LONG = f"Le nom fait {MAX_SIGNER_NAME} caractères au plus."
 REMARK_TOO_LONG = f"La remarque fait {MAX_REMARK} caractères au plus."
 COVERED_HOURS = "Ces heures font partie d'un passage signé : seul le bureau peut les corriger."
@@ -88,6 +92,11 @@ OUTSIDE_NEEDS_DURATION = (
     "ou décochez la case."
 )
 COVERED_MATERIAL = "Ce matériel fait partie d'un passage signé : seul le bureau peut le corriger."
+# Un oubli après la fin (recette R60-1, D-809). Le refus est le même pour toute intervention que
+# le bureau a close : jamais un mot de la facture (D-031).
+COVERED_PHOTO = "Cette photo fait partie d'un passage signé : seul le bureau peut la retirer."
+CLOSED_BY_OFFICE = "Cette intervention est close : dites-le au bureau."
+NOT_TODAY = "Cet ajout n'est pas d'aujourd'hui : demandez au bureau."
 
 
 class FieldLockedError(ValidationError):
@@ -139,11 +148,38 @@ REPLAYED = Outcome(changed=False, replayed=True)
 
 
 def locked_message(intervention) -> str:
-    """Jamais un statut de facturation : l'intervenant voit « Terminée » (D-031)."""
-    return (
-        f"L'intervention {intervention.number} est « {intervention.field_status_display} » : "
-        "vous ne pouvez plus la modifier."
+    """Jamais un statut de facturation : l'intervenant voit « Terminée » (D-031). Terminée, le
+    message ne dit pas que rien ne change plus : un oubli s'ajoute encore (D-809)."""
+    then = (
+        "dites au bureau ce qui doit changer."
+        if intervention.is_field_done
+        else "vous ne pouvez plus la modifier."
     )
+    return (
+        f"L'intervention {intervention.number} est « {intervention.field_status_display} » : {then}"
+    )
+
+
+def refusal(intervention, *, forgotten=False) -> str:
+    """Pourquoi l'intervenant n'écrit plus sur cette intervention ; vide s'il le peut encore.
+
+    ``forgotten`` : du matériel ou une photo (recette R60-1, D-809), acceptés aussi sur une
+    intervention « Terminée ». Dès que le bureau l'a close, le refus est neutre."""
+    if intervention.status in FIELD_OPEN:
+        return ""
+    if forgotten and intervention.status == Status.TERMINEE:
+        return ""
+    if forgotten and intervention.status in BILLING_STATUSES:
+        return CLOSED_BY_OFFICE
+    return locked_message(intervention)
+
+
+def removable(intervention, visit_id, added_at) -> bool:
+    """« Retirer » proposé à l'auteur d'une ligne ou d'une photo : après la fin, seulement son
+    ajout du jour, jamais ce qu'un rapport signé couvre (D-809)."""
+    if not intervention.is_field_done:
+        return True
+    return visit_id is None and timezone.localdate(added_at) == timezone.localdate()
 
 
 def fingerprint(text: str) -> str:
@@ -181,22 +217,42 @@ def _replayed(current, actor, token) -> bool:
     return True
 
 
+def is_received(token) -> bool:
+    """Ce formulaire a déjà été enregistré : son nouvel envoi n'écrit rien (D-040)."""
+    return FieldSubmission.objects.filter(token=token).exists()
+
+
 def _store_token(current, actor, token) -> None:
     FieldSubmission.objects.create(token=token, intervention=current, actor=actor)
 
 
-def _check_open(current) -> None:
-    if current.status not in FIELD_OPEN:
-        raise FieldLockedError(locked_message(current))
+def _check_open(current, *, forgotten=False) -> None:
+    if refused := refusal(current, forgotten=forgotten):
+        raise FieldLockedError(refused)
 
 
-def _prepare(intervention, actor, token) -> tuple[Intervention, bool]:
+def _check_removable(current, visit_id, added_at, covered: str) -> None:
+    """Après la fin, on ne retire que son propre ajout, le jour même (D-809)."""
+    if removable(current, visit_id, added_at):
+        return
+    raise CoveredLineError(covered) if visit_id is not None else ValidationError(NOT_TODAY)
+
+
+def _prepare(intervention, actor, token, *, forgotten=False) -> tuple[Intervention, bool]:
     """Intervention verrouillée et ouverte ; vrai si ce formulaire a déjà été reçu."""
     current = _lock(intervention, actor)
     if _replayed(current, actor, token):
         return current, True
-    _check_open(current)
+    _check_open(current, forgotten=forgotten)
     return current, False
+
+
+def _changed_after_the_end(current) -> None:
+    """Un ajout ou un retrait après la fin change la version : « Facturer », ouvert avant au
+    bureau, est refusé et montre ce qui s'est ajouté (D-048, D-809)."""
+    if current.is_field_done:
+        current.version += 1
+        current.save(update_fields=["version", "updated_at"])
 
 
 def _set_status(current, status, actor, *, also=()) -> None:
@@ -260,6 +316,33 @@ def running_timer(intervention, user=None) -> Timer | None:
     )
 
 
+def timer_at(number: str, started_at: datetime) -> Timer | None:
+    """Le chronomètre rendu par ``running_starts``, avec sa référence pour l'arrêter."""
+    return timer_among(
+        Assignment.objects.filter(
+            intervention__number=number, started_at=started_at
+        ).select_related("worker")
+    )
+
+
+def already_noted(intervention, timer, workers, *, today: date) -> list:
+    """Parmi ces personnes, celles dont « Terminer » compterait les heures en double (constat
+    T2c-1, D-846). Démarré un autre jour : des heures gardées ce jour-là, sur n'importe quel
+    travail, ou des heures supplémentaires (le bureau a corrigé la journée, le chronomètre oublié
+    tournait encore). Démarré aujourd'hui : des heures de ce travail notées depuis le démarrage et
+    qui ne finissent pas avant lui ; la matinée passée ailleurs n'empêche rien."""
+    started = timezone.localtime(timer.started_at)
+    rows = TimeEntry.objects.filter(worker__in=workers, day=started.date(), removed_at__isnull=True)
+    if started.date() == today:
+        rows = rows.filter(intervention=intervention, created_at__gte=timer.started_at).exclude(
+            end_time__lte=started.time()
+        )
+    found = set(rows.values_list("worker_id", flat=True))
+    if started.date() != today:
+        found |= timekeeping.noted([worker.pk for worker in workers], started.date())
+    return [worker for worker in workers if worker.pk in found]
+
+
 def _parse_timer(reference: str) -> tuple[int, datetime] | None:
     key, _, moment = (reference or "").partition("|")
     try:
@@ -313,6 +396,7 @@ def start(intervention, *, actor, token) -> Outcome:
     _journal("assignment.start", current, actor, actor.display_name, new=started)
     if current.status == Status.PLANIFIEE:
         _set_status(current, Status.EN_COURS, actor)
+    extensions.field_worked(current, actor)
     _store_token(current, actor, token)
     return Outcome(changed=True, started_at=assignment.started_at)
 
@@ -394,14 +478,31 @@ def _minutes(start_time, end_time, duration, outside_hours=False) -> int:
     return duration
 
 
+def first_hours_day(current) -> date:
+    """Premier jour où des heures se notent (recette R18-1) : le plus ancien de la réception et
+    du premier jour planifié. Un travail planifié avant d'être noté, ou noté après coup
+    (« Travail déjà fait », dont le jour devient aussi la réception), reçoit ses heures."""
+    created = timezone.localdate(current.created_at)
+    planned = current.appointment_start_date
+    return min(created, planned) if planned else created
+
+
 def _check_day(current, day) -> None:
+    """Le jour des heures : déjà là, et pas avant ``first_hours_day`` (l'ouvrier, le bureau, le
+    chronomètre et la correction, R18-1)."""
     if day > today():
         raise ValidationError(
             "Ce jour n'est pas encore passé : saisissez les heures le jour même ou après."
         )
-    created = timezone.localdate(current.created_at)
-    if day < created:
-        raise ValidationError(f"Ce jour est avant la demande, reçue le {created:%d.%m.%Y}.")
+    first = first_hours_day(current)
+    if day < first:
+        if first == timezone.localdate(current.created_at):
+            raise ValidationError(
+                f"Ce jour est avant la réception de l'intervention, le {first:%d.%m.%Y}."
+            )
+        raise ValidationError(
+            f"Ce jour est avant le premier jour planifié de l'intervention, le {first:%d.%m.%Y}."
+        )
 
 
 def _locked_workers(current, workers) -> list:
@@ -476,6 +577,7 @@ def record_hours(
     outside_hours=False,
     from_timer=False,
     timer="",
+    remove_break=False,
 ) -> Outcome:
     """Heures pour soi et, avec les mêmes heures, pour des collègues affectés (FR-037, D-036) ;
     une durée seule peut être marquée « en dehors des heures de travail » (lot F6, FR-004).
@@ -485,6 +587,41 @@ def record_hours(
     current, replayed = _prepare(intervention, actor, token)
     if replayed:
         return REPLAYED
+    entries = _add_hours(
+        current,
+        actor=actor,
+        day=day,
+        workers=workers,
+        start_time=start_time,
+        end_time=end_time,
+        duration_minutes=duration_minutes,
+        outside_hours=outside_hours,
+        from_timer=from_timer,
+        timer=timer,
+        remove_break=remove_break,
+    )
+    extensions.field_worked(current, actor)
+    _store_token(current, actor, token)
+    return Outcome(added=tuple(entries))
+
+
+def _add_hours(
+    current,
+    *,
+    actor,
+    day,
+    workers,
+    start_time=None,
+    end_time=None,
+    duration_minutes=None,
+    outside_hours=False,
+    from_timer=False,
+    timer="",
+    remove_break=False,
+) -> list:
+    """Les lignes d'heures et l'arrêt du chronomètre, sous le verrou déjà pris : « Enregistrer
+    les heures » et les heures du rapport (recette R10-5), dans la transaction de l'appelant.
+    ``remove_break`` : la pause de midi comprise dans la plage en est retirée (R10-6)."""
     running = None
     if from_timer and timer:
         running = _running_assignment(current, timer)
@@ -495,22 +632,29 @@ def record_hours(
     chosen = _locked_workers(current, workers)
     # Semaine validée d'une des personnes cochées : refus entier (lot F6, FR-014, D-266).
     timekeeping.check_open([worker.pk for worker in chosen], [day], actor=actor)
-    for worker in chosen:
-        _check_worker_day(worker, day, start_time, end_time, minutes)
+    # Pause de midi retirée (recette R10-6) : deux morceaux, chacun vérifié puis écrit, dans la
+    # même transaction ; sinon la plage entière, vérifiée pour chacun avant toute écriture.
+    parts = breaks.pieces(day, start_time, end_time, remove_break)
+    if len(parts) == 1:
+        for worker in chosen:
+            _check_worker_day(worker, day, start_time, end_time, minutes)
     entries = []
     for worker in chosen:
-        entry = TimeEntry.objects.create(
-            intervention=current,
-            worker=worker,
-            day=day,
-            start_time=start_time,
-            end_time=end_time,
-            duration_minutes=None if start_time is not None else duration_minutes,
-            outside_hours=bool(outside_hours),
-            entered_by=actor,
-        )
-        _journal("time_entry.add", current, actor, worker.display_name, new=entry.label)
-        entries.append(entry)
+        for start, end in parts:
+            if len(parts) > 1:
+                _check_worker_day(worker, day, start, end, _minutes(start, end, None))
+            entry = TimeEntry.objects.create(
+                intervention=current,
+                worker=worker,
+                day=day,
+                start_time=start,
+                end_time=end,
+                duration_minutes=None if start is not None else duration_minutes,
+                outside_hours=bool(outside_hours),
+                entered_by=actor,
+            )
+            _journal("time_entry.add", current, actor, worker.display_name, new=entry.label)
+            entries.append(entry)
     if current.status == Status.PLANIFIEE:
         _set_status(current, Status.EN_COURS, actor)
     if running is not None:
@@ -519,8 +663,7 @@ def record_hours(
     elif from_timer:
         # Formulaire d'avant le lot F6 (sans champ ``timer``) : son propre démarrage.
         Assignment.objects.filter(intervention=current, worker=actor).update(started_at=None)
-    _store_token(current, actor, token)
-    return Outcome(added=tuple(entries))
+    return entries
 
 
 @transaction.atomic
@@ -571,8 +714,9 @@ def _check_material(quantity, unit, label) -> tuple[Decimal, str, str]:
 
 @transaction.atomic
 def add_material(intervention, *, actor, token, quantity, unit, label) -> Outcome:
-    """Une ligne de matériel : quantité, unité et libellé, jamais de prix (FR-038, D-037)."""
-    current, replayed = _prepare(intervention, actor, token)
+    """Une ligne de matériel : quantité, unité et libellé, jamais de prix (FR-038, D-037) ; aussi
+    un oubli, tant que l'intervention est « Terminée » : le rapport signé ne change pas (D-809)."""
+    current, replayed = _prepare(intervention, actor, token, forgotten=True)
     if replayed:
         return REPLAYED
     quantity, unit, label = _check_material(quantity, unit, label)
@@ -580,13 +724,15 @@ def add_material(intervention, *, actor, token, quantity, unit, label) -> Outcom
         intervention=current, quantity=quantity, unit=unit, label=label, added_by=actor
     )
     _journal("material.add", current, actor, label, new=str(line))
+    _changed_after_the_end(current)
     _store_token(current, actor, token)
     return Outcome(added=(line,))
 
 
 @transaction.atomic
 def remove_material(intervention, line_id, *, actor) -> bool:
-    """Retrait d'une ligne par son auteur seulement ; la ligne reste, marquée retirée."""
+    """Retrait d'une ligne par son auteur seulement ; la ligne reste, marquée retirée. Après la
+    fin : son oubli, le jour même (D-809)."""
     current = _lock(intervention, actor)
     line = (
         MaterialLine.objects.select_for_update()
@@ -595,15 +741,17 @@ def remove_material(intervention, line_id, *, actor) -> bool:
     )
     if line is None:
         raise Http404("Matériel introuvable.")
-    _check_open(current)
+    _check_open(current, forgotten=True)
     if line.is_removed:
         return False
     if line.visit_id is not None:
         raise CoveredLineError(COVERED_MATERIAL)
+    _check_removable(current, line.visit_id, line.created_at, COVERED_MATERIAL)
     line.removed_at = timezone.now()
     line.removed_by = actor
     line.save(update_fields=["removed_at", "removed_by"])
     _journal("material.remove", current, actor, line.label, old=str(line))
+    _changed_after_the_end(current)
     # Lot F9 : le dépôt annule la prise de cette ligne, dans cette transaction (research.md R4).
     extensions.material_removed(line, actor)
     return True
@@ -643,7 +791,7 @@ def add_photos_from(intervention, reduce, *, actor, token, label="") -> Outcome:
     les contrôles à l'enregistrement.
     """
     with transaction.atomic():
-        if _prepare(intervention, actor, token)[1]:
+        if _prepare(intervention, actor, token, forgotten=True)[1]:
             return REPLAYED
     return add_photos(intervention, reduce(), actor=actor, token=token, label=label)
 
@@ -651,8 +799,9 @@ def add_photos_from(intervention, reduce, *, actor, token, label="") -> Outcome:
 @transaction.atomic
 def add_photos(intervention, photos, *, actor, token, label="") -> Outcome:
     """Photos déjà réduites (``photos.reduce``), visibles du bureau et des affectés (D-038) ;
-    l'étiquette choisie à l'envoi vaut pour chacune (F1, FR-023)."""
-    current, replayed = _prepare(intervention, actor, token)
+    l'étiquette choisie à l'envoi vaut pour chacune (F1, FR-023). Aussi un oubli, tant que
+    l'intervention est « Terminée » (D-809)."""
+    current, replayed = _prepare(intervention, actor, token, forgotten=True)
     if replayed:
         return REPLAYED
     if not photos:
@@ -666,6 +815,7 @@ def add_photos(intervention, photos, *, actor, token, label="") -> Outcome:
         label=label,
     )
     try:
+        _changed_after_the_end(current)
         _store_token(current, actor, token)
     except Exception:
         # Jamais de fichier sans sa ligne : ceux de cet envoi sont effacés aussitôt.
@@ -677,7 +827,8 @@ def add_photos(intervention, photos, *, actor, token, label="") -> Outcome:
 
 @transaction.atomic
 def remove_photo(intervention, attachment_id, *, actor) -> bool:
-    """Retrait d'une photo par son auteur ; le fichier est effacé, la ligne reste (FR-028).
+    """Retrait d'une photo par son auteur ; le fichier est effacé, la ligne reste (FR-028). Après
+    la fin : son oubli, le jour même (D-809).
 
     Une photo que le bureau a masquée n'existe plus pour le terrain (D-020) : 404. La ligne est
     verrouillée, comme dans ``attachments.set_visibility``, pour que les deux ne se croisent pas.
@@ -696,8 +847,14 @@ def remove_photo(intervention, attachment_id, *, actor) -> bool:
     )
     if photo is None:
         raise Http404("Photo introuvable.")
-    _check_open(current)
-    return attachments.remove_attachment(photo, actor=actor)
+    _check_open(current, forgotten=True)
+    if photo.is_removed:
+        return False
+    _check_removable(current, photo.visit_id, photo.uploaded_at, COVERED_PHOTO)
+    removed = attachments.remove_attachment(photo, actor=actor)
+    if removed:
+        _changed_after_the_end(current)
+    return removed
 
 
 @transaction.atomic
@@ -761,6 +918,14 @@ def save_report(intervention, *, actor, token, text, base) -> Outcome:
 
 def end_warnings(intervention, actor) -> list[str]:
     """Avertissements de « Fin de l'intervention » (D-035) : ils n'empêchent rien."""
+    return [warning for warning, _ in end_reminders(intervention, actor)]
+
+
+def end_reminders(intervention, actor, *, timed=None) -> list[tuple[str, str]]:
+    """Les avertissements de ``end_warnings``, chacun avec ce qui le règle (relecture du Safari
+    d'iPhone, R-101) : ``finish`` (son propre démarrage, « Terminer » de la fiche), ``hours``
+    ou ``report``. ``timed`` : l'intervenant dont le démarrage a ses heures sur le rapport
+    même (recette R10-5) ; pas de rappel pour lui."""
     warnings = []
     with_hours = set(
         intervention.time_entries.filter(removed_at__isnull=True).values_list(
@@ -771,7 +936,7 @@ def end_warnings(intervention, actor) -> list[str]:
     # celui d'un collègue compris (revue de la PR 11).
     starts = (
         Assignment.objects.filter(intervention=intervention, started_at__isnull=False)
-        .exclude(worker_id__in=with_hours)
+        .exclude(worker_id__in=with_hours | ({timed.pk} if timed else set()))
         .select_related("worker")
         .order_by("started_at")
     )
@@ -779,18 +944,24 @@ def end_warnings(intervention, actor) -> list[str]:
         at = f"{timezone.localtime(assignment.started_at):%H:%M}"
         if assignment.worker_id == actor.pk:
             warnings.append(
-                f"Vous avez démarré à {at} sans saisir vos heures : "
-                "« Terminer », sur la fiche, les prépare."
+                (
+                    f"Vous avez démarré à {at} sans saisir vos heures : "
+                    "« Terminer », sur la fiche, les prépare.",
+                    "finish",
+                )
             )
         else:
             warnings.append(
-                f"{assignment.worker.display_name} a démarré à {at} sans saisir ses heures : "
-                "saisissez-les avant de terminer, sinon l'heure de démarrage sera perdue."
+                (
+                    f"{assignment.worker.display_name} a démarré à {at} sans saisir ses heures : "
+                    "saisissez-les avant de terminer, sinon l'heure de démarrage sera perdue.",
+                    "hours",
+                )
             )
     if not with_hours:
-        warnings.append("Aucune heure n'est saisie.")
+        warnings.append(("Aucune heure n'est saisie.", "hours"))
     if not intervention.report.strip():
-        warnings.append("Le compte rendu est vide.")
+        warnings.append((REPORT_EMPTY, "report"))
     return warnings
 
 
@@ -931,7 +1102,7 @@ def _checked_end(outcome, kind, access, reason, proof, signer_name, remark, stro
     problems.update(proof_errors)
     if problems:
         raise ValidationError({field: [message] for field, message in problems.items()})
-    if outcome == VisitOutcome.TERMINEE:
+    if outcome in (VisitOutcome.TERMINEE, VisitOutcome.CONTINUE):
         return VisitEnd(outcome, checked)
     return VisitEnd(outcome, checked, kind=kind, access=access, reason=reason)
 
@@ -951,8 +1122,14 @@ def record_visit(
     signer_name="",
     remark="",
     strokes="",
+    hours=None,
 ) -> Outcome:
     """« Terminer et envoyer le rapport » (US1) : la seule fin sur le terrain (SC-002).
+
+    ``hours`` (recette R10-5) : les heures du travail encore en marche, remplies sur le rapport
+    et corrigeables (arguments de ``record_hours`` sans jeton) ; enregistrées dans la même
+    transaction que le passage, après la vérification du récapitulatif montré, et comptées
+    dans ce qu'il couvre : un travail démarré n'est jamais « Terminée » sans heures.
 
     1. Transaction courte : verrou, jeton déjà reçu (D-040), intervention ouverte, issue et
        motif (règles de T1), preuve ; l'image de la signature est dessinée ici.
@@ -966,17 +1143,24 @@ def record_visit(
             return REPLAYED
         end = _checked_end(outcome, kind, access, reason, proof, signer_name, remark, strokes)
     photo = reduce() if end.outcome == VisitOutcome.A_POURSUIVRE else None
-    return _record_visit(intervention, actor=actor, token=token, shown=shown, end=end, photo=photo)
+    return _record_visit(
+        intervention, actor=actor, token=token, shown=shown, end=end, photo=photo, hours=hours
+    )
 
 
 @transaction.atomic
-def _record_visit(intervention, *, actor, token, shown, end, photo) -> Outcome:
+def _record_visit(intervention, *, actor, token, shown, end, photo, hours=None) -> Outcome:
     current, replayed = _prepare(intervention, actor, token)
     if replayed:
         return REPLAYED
     summary, covered = visits.build_summary(current)
     if summary.fingerprint() != shown:
         raise SummaryChangedError()
+    if hours:
+        # Les heures écrites sur ce rapport, à côté du récapitulatif (recette R10-5) : ajoutées
+        # puis comptées dans ce que le passage couvre ; un refus annule tout l'envoi.
+        _add_hours(current, actor=actor, **hours)
+        summary, covered = visits.build_summary(current)
     added = []
     if photo is not None:
         added = attachments.add_all(
@@ -985,11 +1169,19 @@ def _record_visit(intervention, *, actor, token, shown, end, photo) -> Outcome:
     try:
         if end.outcome == VisitOutcome.TERMINEE:
             _set_status(current, Status.TERMINEE, actor)
+        elif end.outcome == VisitOutcome.CONTINUE:
+            # Recette R14-1 (D-756) : passage enregistré, l'intervention reste planifiée aux
+            # jours restants, pour l'ouvrier comme pour le bureau ; refusé le dernier jour.
+            if next_planned_day(current, today()) is None:
+                raise ValidationError({"outcome": [NO_NEXT_DAY]})
+            if current.status != Status.PLANIFIEE:
+                _set_status(current, Status.PLANIFIEE, actor)
         else:
             reason_photo = added[0] if added else None
             _write_reason(current, actor, end.kind, end.access, end.reason, reason_photo)
         _clear_starts(current)
         _store_visit(current, actor, end, summary, covered)
+        extensions.field_worked(current, actor)
         _store_token(current, actor, token)
     except Exception:
         # Jamais de fichier sans sa ligne : la photo de cet envoi est effacée aussitôt.

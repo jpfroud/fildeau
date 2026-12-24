@@ -1,27 +1,36 @@
 {% extends "tables/base.html" %}
-{% block table %}
-  {# Import des fichiers actuels (US6, FR-018 à FR-026), Direction seulement : trois sortes avec leurs modèles et leurs limites ; « Vérifier » montre l'aperçu, « Importer » n'existe que sans erreur. #}
+{% load texts %}{% block table %}
+  {# Import des fichiers actuels (US6, FR-018 à FR-026), Direction seulement : chaque sorte de flow.KINDS avec leurs modèles et leurs limites ; « Vérifier » montre le résultat à sa place, « Importer » n'existe que sans erreur. #}
+  {# F15 : le fichier d'abord, dans une carte ; le résultat juste dessous, puis les explications. #}
+  {% if waiting %}
+    {# Cahier de recette V13 : un chantier importé n'a ni étape ni équipe, il n'est dans aucun planning. #}
+    <div class="notice" role="status"><p>{{ waiting_text }} <a href="{% url 'worksites:list' %}?etat=preparation">Voir les chantiers en préparation</a></p></div>
+  {% endif %}
+  <section class="card tbl-import-box" aria-labelledby="import-fichier">
+    <h2 id="import-fichier" class="card-title">Importer un fichier</h2>
+    {# « Importer » part du même formulaire, vers sa propre adresse (formaction) ; dix minutes d'attente au plus. Le fichier et sa sorte ne changent pas pendant l'attente. #}
+    <form method="post" enctype="multipart/form-data" action="{% url 'tables:import_check' %}#apercu" class="request-form tbl-import-form" novalidate data-own-send hx-post="{% url 'tables:import_check' %}" hx-encoding="multipart/form-data" hx-target="#apercu" hx-swap="innerHTML show:#apercu:top" hx-disabled-elt="find button, #id_sorte, #id_fichier" hx-request='{"timeout": 600000}' data-gone="Vous n'avez plus accès à l'import : demandez à la Direction." data-unsent="Pas de réponse : le réseau est coupé, ou le fichier a changé depuis que vous l'avez choisi. Choisissez-le de nouveau, puis vérifiez-le : rien ne sera enregistré deux fois.">
+      {% csrf_token %}
+      <div class="field-row">
+        {# Gabarit commun du champ (D-364) : libellé, champ, aide puis erreur ; le fichier dans sa tuile (D-367). #}
+        <div class="field{% if form.sorte.errors %} has-error{% endif %}">{{ form.sorte.as_field_group }}</div>
+        <div class="field{% if form.fichier.errors %} has-error{% endif %}" id="champ-fichier">{{ form.fichier.as_field_group }}</div>
+      </div>
+      <p class="tbl-hint">{{ limits|unbroken }}</p>
+      <div id="apercu">{% include "tables/_preview.html" %}</div>
+    </form>
+  </section>
   <section class="tbl-import-kinds" aria-labelledby="import-sortes">
-    <h2 id="import-sortes">Trois sortes de fichiers</h2>
-    <ul class="tbl-import-list">
+    <h2 id="import-sortes">Fichiers à importer</h2>
+    <p class="tbl-hint">{{ order }}</p>
+    <ol class="tbl-import-list">
       {% for card in cards %}
         <li class="card tbl-import-card">
           <h3>{{ card.kind.title }}</h3>
-          <ul>{% for note in card.notes %}<li>{{ note }}</li>{% endfor %}</ul>
-          <p>Modèle à remplir : {% for fmt, url in card.links %}<a href="{{ url }}">{{ fmt|upper }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+          <ul>{% for note in card.notes %}<li>{{ note|unbroken }}</li>{% endfor %}</ul>
+          <p class="tbl-models">Modèle à remplir : {% for url, name in card.links %}<a href="{{ url }}">{{ name }}</a>{% if not forloop.last %}{% dot %}{% endif %}{% endfor %}</p>
         </li>
       {% endfor %}
-    </ul>
+    </ol>
   </section>
-  <form method="post" enctype="multipart/form-data" action="{% url 'tables:import_check' %}" class="request-form tbl-import-form" hx-encoding="multipart/form-data" novalidate>
-    {% csrf_token %}
-    <div class="field-row">
-      {# Gabarit commun du champ (D-364) : libellé, champ, aide puis erreur ; le fichier dans sa tuile (D-367). #}
-      <div class="field{% if form.sorte.errors %} has-error{% endif %}">{{ form.sorte.as_field_group }}</div>
-      <div class="field{% if form.fichier.errors %} has-error{% endif %}">{{ form.fichier.as_field_group }}</div>
-    </div>
-    <p class="tbl-hint">{{ limits }}</p>
-    <div class="actions"><button type="submit" hx-post="{% url 'tables:import_check' %}" hx-target="#apercu">Vérifier</button></div>
-    <div id="apercu" aria-live="polite">{% include "tables/_preview.html" %}</div>
-  </form>
 {% endblock %}

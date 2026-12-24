@@ -198,7 +198,7 @@ def test_more_than_24_hours_a_day_is_refused(planned, other, technicien):
     ("day", "expected"),
     [
         (date(2026, 12, 17), "pas encore passé"),
-        (date(2026, 12, 9), "avant la demande"),
+        (date(2026, 12, 9), "avant la réception de l'intervention"),
     ],
 )
 def test_day_must_be_between_the_request_and_today(planned, technicien, day, expected):
@@ -206,6 +206,15 @@ def test_day_must_be_between_the_request_and_today(planned, technicien, day, exp
         _hours(planned, technicien, day=day)
     _hours(planned, technicien, day=TODAY)
     _hours(planned, technicien, day=date(2026, 12, 10))
+
+
+def test_work_planned_before_it_was_noted_takes_its_hours(bureau, technicien):
+    """Recette R18-1 : planifié le lundi 7, noté le jeudi 10 ; les heures du 7 sont acceptées,
+    celles du dimanche 6 refusées, avec le premier jour planifié."""
+    job = _created_earlier(factories.planned(bureau, [technicien], date(2026, 12, 7)))
+    _hours(job, technicien, day=date(2026, 12, 7))
+    with pytest.raises(ValidationError, match="avant le premier jour planifié de l'intervention"):
+        _hours(job, technicien, day=date(2026, 12, 6))
 
 
 def test_end_must_follow_start(planned, technicien):
@@ -474,10 +483,11 @@ def _never_decoded():
     raise AssertionError("photo décodée pour une intervention close (D-065)")
 
 
-def _every_write(intervention, actor, entry, line, photo):
+def _every_write(intervention, actor, entry, line, photo, *, finished=False):
+    """``finished`` : « Terminée » accepte encore un oubli, matériel ou photo (D-809) : ses règles
+    ont leurs propres essais (``test_forgotten.py``)."""
     yield lambda: fieldwork.start(intervention, actor=actor, token=_token())
     yield lambda: _hours(intervention, actor, "14:00", "15:00")
-    yield lambda: _material(intervention, actor)
     yield lambda: _report(intervention, actor, "Encore un mot.")
     yield lambda: field_ends.finish(intervention, actor=actor, token=_token())
     yield lambda: field_ends.to_continue(
@@ -492,8 +502,11 @@ def _every_write(intervention, actor, entry, line, photo):
         reason="Vanne",
     )
     yield lambda: fieldwork.remove_time_entry(intervention, entry.pk, actor=actor)
-    yield lambda: fieldwork.remove_material(intervention, line.pk, actor=actor)
-    yield lambda: fieldwork.remove_photo(intervention, photo.pk, actor=actor)
+    yield lambda: fieldwork.set_photo_label(intervention, photo.pk, "apres", actor=actor)
+    if not finished:
+        yield lambda: _material(intervention, actor)
+        yield lambda: fieldwork.remove_material(intervention, line.pk, actor=actor)
+        yield lambda: fieldwork.remove_photo(intervention, photo.pk, actor=actor)
 
 
 @pytest.mark.parametrize("ending", ["terminee", "a_poursuivre", "facturee", "annulee"])
@@ -516,7 +529,8 @@ def test_nothing_changes_after_the_end(planned, technicien, ending):
         factories.force_status(planned, ending)
     journal = len(_journal(planned))
     expected = Http404 if ending == "annulee" else fieldwork.FieldLockedError
-    for write in _every_write(planned, technicien, entry, line, photo):
+    finished = ending == "terminee"
+    for write in _every_write(planned, technicien, entry, line, photo, finished=finished):
         with pytest.raises(expected):
             write()
     assert len(_journal(planned)) == journal
@@ -530,6 +544,17 @@ def test_locked_message_never_shows_a_billing_status(planned, technicien):
         field_ends.finish(planned, actor=technicien, token=_token())
     message = locked.value.message
     assert "Terminée" in message and "Factur" not in message
+
+
+def test_each_end_reminder_names_the_page_that_settles_it(planned, technicien):
+    assert fieldwork.end_reminders(planned, technicien) == [
+        ("Aucune heure n'est saisie.", "hours"),
+        (fieldwork.REPORT_EMPTY, "report"),
+    ]
+    fieldwork.start(planned, actor=technicien, token=_token())
+    planned.refresh_from_db()
+    # Son propre démarrage se règle par « Terminer », qui reprend le chronomètre.
+    assert fieldwork.end_reminders(planned, technicien)[0][1] == "finish"
 
 
 def test_end_warnings(planned, technicien):
@@ -565,7 +590,7 @@ def test_a_resent_form_records_nothing_twice(planned, technicien):
 def test_a_token_from_another_form_is_refused(planned, other, technicien):
     token = _token()
     fieldwork.start(other, actor=technicien, token=token)
-    with pytest.raises(ValidationError, match="Rechargez"):
+    with pytest.raises(ValidationError, match="recommencez depuis sa dernière version"):
         fieldwork.start(planned, actor=technicien, token=token)
     assert _status(planned) == Status.PLANIFIEE
 

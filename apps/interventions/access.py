@@ -25,15 +25,21 @@ def interventions_assigned_to(user):
     return Intervention.objects.filter(Exists(assigned), status__in=IN_PLANNING)
 
 
+# Note d'une personne du bureau ou de la Direction dans le planning (spécification 025).
+OFFICE_NOTES = {"bureau": "bureau", "direction": "Direction"}
+
+
 def worker_note(worker) -> str:
     """Pourquoi un intervenant affecté ne voit plus ses interventions ; vide s'il les voit. Un
-    sous-traitant (lot F11, FR-029) : son entreprise, lue avec son compte."""
+    sous-traitant (lot F11, FR-029) : son entreprise, lue avec son compte. Une personne du bureau
+    ou de la Direction (spécification 025, D-528 : elle peut avoir un rendez-vous) : son rôle,
+    jamais « n'intervient plus sur le terrain », qu'elle n'a peut-être jamais fait."""
     if not worker.is_active:
         return "compte désactivé"
     if worker.is_subcontractor:
         return worker.company.name if worker.company_id else ""
     if not worker.allows("field"):
-        return "n'intervient plus sur le terrain"
+        return OFFICE_NOTES.get(worker.role, "n'intervient plus sur le terrain")
     return ""
 
 

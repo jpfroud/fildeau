@@ -10,7 +10,8 @@
 | `subcontractors:detail` | `/chantiers/sous-traitants/<pk>/` | GET, HEAD | `office` | fiche ; 404 si le compte n'est pas un sous-traitant (et, à l'inverse, `staff:detail` et la fiche d'un compte de la Direction répondent 404 pour un sous-traitant, revue technique R6) |
 | `subcontractors:edit` | `/chantiers/sous-traitants/<pk>/modifier/` | GET, HEAD, POST | `office` | noms, coordonnées, entreprise, fin d'accès (une nouvelle date rétablit l'accès) |
 | `subcontractors:end_access` | `/chantiers/sous-traitants/<pk>/fin-acces/` | POST | `office` | « Mettre fin à l'accès » |
-| `subcontractors:password` | `/chantiers/sous-traitants/<pk>/mot-de-passe/` | GET, HEAD, POST | `office` | nouveau mot de passe provisoire ; sessions fermées |
+| `subcontractors:password` | `/chantiers/sous-traitants/<pk>/mot-de-passe/` | GET, HEAD, POST | `office` | nouveau mot de passe provisoire ; sessions fermées, connexion débloquée (D-712), appareils retirés des notifications (D-541) |
+| `subcontractors:unlock` | `/chantiers/sous-traitants/<pk>/debloquer/` | POST | `office` | « Débloquer » après trop de mots de passe faux (D-713) |
 | `subcontractors:two_factor_reset` | `/chantiers/sous-traitants/<pk>/double-authentification/` | POST | `office` | réinitialisation (`two_factor.reset`) |
 | `directory:company` | `/repertoire/entreprises/<pk>/` | GET, HEAD | `office` | fiche d'une entreprise et ses sous-traitants |
 | `directory:company_update` | `/repertoire/entreprises/<pk>/modifier/` | GET, HEAD, POST | `office` | modification |

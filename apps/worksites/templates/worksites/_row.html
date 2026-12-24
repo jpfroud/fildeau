@@ -1,13 +1,14 @@
-{# Rangée d'un chantier (s1-16), sur la liste et sur les fiches du répertoire (lot L5, D-490, C-G7 ; sans l'adresse avec « hide_place ») : jamais de prix. #}
+{% load texts %}{# Rangée d'un chantier (s1-16), sur la liste et sur les fiches du répertoire (lot L5, D-490, C-G7 ; sans l'adresse avec « hide_place ») : jamais de prix. #}
 <a class="ws-row" href="{{ card.url }}">
   {% include "worksites/_photo.html" with card=card %}
   <span class="ws-row-main">
     <span class="ws-row-name">{{ card.name }}</span>
-    <span class="ws-row-sub"><span class="ws-row-number">{{ card.number }}</span>{% if not hide_place %} · {{ card.place }}{% endif %}</span>
+    <span class="ws-row-sub"><span class="ws-row-number">{{ card.number }}</span>{% if not hide_place %}{% dot %}{{ card.place }}{% endif %}</span>
     <span class="ws-row-dates i-calendar"><span class="ws-row-period">{{ card.dates }}</span></span>
     {% if card.client %}<span class="ws-row-client i-user"><span class="visually-hidden">Client :</span> <span class="ws-row-client-name">{{ card.client }}</span></span>{% endif %}
     {% if card.focus %}<span class="ws-row-focus">{{ card.focus }}</span>{% endif %}
     {% if card.focus_late %}<span class="ws-row-late i-alert">{{ card.focus_late }}</span>{% endif %}
+    {% if card.to_decide %}<span class="ws-row-decide i-plus">{{ card.to_decide }}</span>{% endif %}
   </span>
   <span class="ws-row-progress">
     {% include "worksites/_progress.html" with card=card %}

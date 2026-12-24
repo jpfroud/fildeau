@@ -1,9 +1,11 @@
 """Mot de passe provisoire imposé et règles de mot de passe (FR-006, FR-008) ; attente après des
 essais faux du mot de passe actuel (D-555) ; mot de passe provisoire valable 30 jours (D-556)."""
 
+import re
 from datetime import timedelta
 
 import pytest
+from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.db import connection
 from django.test import Client
@@ -11,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts import waiting
-from apps.accounts.forms import INVALID_LOGIN
+from apps.accounts.forms import INVALID_LOGIN, PASSWORDS_DIFFER
 from apps.accounts.models import User
 from apps.core.models import AuditEntry
 from tests import factories
@@ -81,6 +83,48 @@ def test_weak_passwords_are_refused(technicien, login_client, candidate, reason)
     assert technicien.check_password(PASSWORD)
 
 
+@pytest.mark.parametrize(
+    ("new", "again", "under_new", "under_again"),
+    [
+        ("Court-1!", "Court-1!", ["trop court"], []),
+        ("qwerty123456", "qwerty123456", ["trop courant"], []),
+        (PASSWORD, PASSWORD, ["doit être différent"], []),
+        (NEW_PASSWORD, WRONG, [], [PASSWORDS_DIFFER]),
+        # Deux erreurs, chacune sous son champ, dites en une fois.
+        ("Court-1!", WRONG, ["trop court"], [PASSWORDS_DIFFER]),
+    ],
+    ids=["trop court", "trop courant", "le même", "différents", "court et différents"],
+)
+def test_each_error_is_said_under_the_field_to_correct(
+    technicien, login_client, new, again, under_new, under_again
+):
+    """R58-7 : « trop court » se lisait sous la confirmation, qui était juste."""
+    form = _change(login_client(technicien), PASSWORD, new, again).context["form"]
+    assert "old_password" not in form.errors and not form.non_field_errors()
+    for name, expected in (("new_password1", under_new), ("new_password2", under_again)):
+        told = list(form.errors.get(name, []))
+        assert len(told) == len(expected), (name, told)
+        assert all(text in line for text, line in zip(expected, told, strict=True)), told
+
+
+def test_the_rules_fit_in_one_line_and_a_refusal_says_which_one_is_missing(
+    technicien, login_client
+):
+    """R-72 (D-548) : au téléphone, clavier ouvert, quatre règles cachaient la confirmation. La
+    longueur écrite est celle des réglages."""
+    (minimum,) = (
+        rule["OPTIONS"]["min_length"]
+        for rule in settings.AUTH_PASSWORD_VALIDATORS
+        if rule["NAME"].endswith("MinimumLengthValidator")
+    )
+    client = login_client(technicien)
+    help_text = re.compile(r'id="id_new_password1_helptext">(.*?)</div>', re.DOTALL)
+    (shown,) = help_text.findall(client.get("/mot-de-passe/").content.decode())
+    assert shown == f"{minimum} caractères au moins, pas un mot de passe courant."
+    page = _change(client, PASSWORD, "Court-1!").content.decode()
+    assert "Ce mot de passe est trop court." in page and shown in page
+
+
 def test_provisional_password_cannot_be_kept_at_the_forced_change(make_user, login_client):
     user = make_user("nouveau.tech", role="technicien", must_change_password=True)
     client = login_client(user)
@@ -97,6 +141,18 @@ def test_voluntary_change_also_refuses_the_current_password(technicien, login_cl
     response = _change(login_client(technicien), PASSWORD, PASSWORD)
     assert response.status_code == 200
     assert "doit être différent" in response.content.decode()
+
+
+def test_a_chosen_change_can_be_left_a_forced_one_cannot(technicien, make_user, login_client):
+    """D-368 : « Annuler » ramène au profil, comme le retour de l'en-tête ; avec un mot de passe
+    provisoire, aucune autre page ne s'ouvre : ni l'un ni l'autre."""
+    cancel = '<a class="button secondary" href="/profil/">Annuler</a>'
+    page = login_client(technicien).get("/mot-de-passe/").content.decode()
+    assert page.index("Enregistrer le mot de passe") < page.index(cancel)
+    assert "autofocus" not in page  # le clavier du téléphone ne s'ouvre pas tout seul (A-F23)
+    user = make_user("nouveau.tech", role="technicien", must_change_password=True)
+    forced = login_client(user).get("/mot-de-passe/").content.decode()
+    assert "Annuler" not in forced and 'class="back"' not in forced
 
 
 def test_changing_password_keeps_the_current_session(technicien, login_client):
@@ -192,7 +248,7 @@ ENDED = (
     "Votre mot de passe provisoire n'est plus valable : il fallait le changer dans les 30 jours. "
     "Demandez-en un nouveau "
 )
-ASK_DIRECTION, ASK_OFFICE = f"{ENDED}à la direction.", f"{ENDED}au bureau."
+ASK_DIRECTION, ASK_OFFICE = f"{ENDED}à la Direction.", f"{ENDED}au bureau."
 
 
 def _given(user, **ago):
@@ -222,7 +278,7 @@ def test_after_thirty_days_the_login_page_says_to_ask_for_a_new_one(newcomer):
     response = post_login(client, newcomer.username, PASSWORD)
     assert response.status_code == 403
     assert response.context["form"].non_field_errors() == [ASK_DIRECTION]
-    assert "Demandez-en un nouveau à la direction." in response.content.decode()
+    assert "Demandez-en un nouveau à la Direction." in response.content.decode()
     assert SESSION_KEY not in client.session
     entry = AuditEntry.objects.get(action="auth.login_refused")
     assert (entry.object_id, entry.new_value) == (str(newcomer.pk), ASK_DIRECTION)
@@ -284,7 +340,8 @@ def test_the_office_sees_until_when_a_provisional_password_works(
     client = login_client(direction)
     page = client.get(reverse("accounts:detail", args=[newcomer.pk])).content.decode()
     until = timezone.localtime(timezone.now() + timedelta(days=30))
-    assert f'à changer avant le <span class="status status--warn">{until:%d.%m.%Y}</span>' in page
+    rule = f"à changer à la première connexion, avant le {until:%d.%m.%Y}</span>"
+    assert f'status--wraps">{rule}' in page
     _given(newcomer, days=30)
     page = client.get(reverse("accounts:detail", args=[newcomer.pk])).content.decode()
     assert "Plus valable" in page and "Donnez-en un nouveau" in page
@@ -293,7 +350,9 @@ def test_the_office_sees_until_when_a_provisional_password_works(
 
     sam = factories.subcontractor(factories.company(bureau), must_change_password=True)
     page = login_client(bureau).get(reverse("subcontractors:detail", args=[sam.pk]))
-    assert "Mot de passe provisoire, à changer avant le" in page.content.decode()
+    text = page.content.decode()
+    assert "Mot de passe provisoire" in text
+    assert "à changer à la première connexion, avant le" in text
 
 
 def test_the_database_dates_an_account_written_without_the_new_columns(technicien):

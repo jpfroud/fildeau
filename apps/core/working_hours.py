@@ -7,17 +7,28 @@ planning lit comme avant.
 
 Les sept lignes sont créées au premier enregistrement, jamais à la lecture : tant qu'elles
 n'existent pas, les horaires ne sont pas renseignés et le planning n'affiche jamais
-« Disponible ». Rien n'est prérempli ni inventé. Chaque modification est journalisée.
+« Disponible ». Rien n'est prérempli ni inventé, sauf « Heures suivies depuis le », proposé au
+premier du mois (recette P50-1). Chaque modification est journalisée.
+
+La page et son message disent le total (« 8 h par jour, 41 h par semaine »), et une journée de plus
+de 12 h est refusée : les horaires font la journée de base de chacun, et une faute de frappe
+(« 23:59 » au lieu de « 16:30 ») changeait toutes les semaines pas encore validées (recette R57-2,
+D-714). Le calcul des heures a son propre plafond, pour des horaires enregistrés avant
+(``apps/timesheets/rules.py``).
 """
 
 from collections import Counter
-from datetime import time
+from collections.abc import Callable
+from datetime import date, time
 
 from django import forms
 from django.db import transaction
+from django.utils import timezone
 
 from .audit import record
+from .durations import duration_label
 from .models import SiteSettings, WorkingDay
+from .seen import SeenMixin
 
 DAYS = ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche")
 CHIPS = ("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim")
@@ -30,12 +41,17 @@ LABELS = {
     "afternoon_end": "Fin de l'après-midi",
 }
 CLOSED = (None, None, None, None)
+LONGEST_DAY = 12 * 60  # en minutes, sans la pause
 NO_DAY = "Cochez au moins un jour ouvert."
 NO_USUAL = "Indiquez les horaires habituels : une plage le matin, l'après-midi, ou les deux."
 CLOSED_DAY = "Ce jour n'est pas coché : cochez-le dans « Jours ouverts », ou videz ses horaires."
 END_AFTER_START = "La fin doit suivre le début."
 AFTERNOON_AFTER_MORNING = "L'après-midi commence après la fin du matin."
+TOO_LONG = "{length} {when}, {most} au plus\u00a0: vérifiez les heures."
 NOT_SET = "non renseignés"
+# À droite de chaque jour (E-F5, D-428) : ce qu'il suit quand il n'a pas ses propres horaires.
+USUAL_DAY = "Horaires habituels"
+DAY_OFF = "Fermé"
 YES_NO = {True: "oui", False: "non"}
 
 
@@ -47,6 +63,29 @@ def company_hours() -> list[WorkingDay]:
 def absences_tracked() -> bool:
     """Vrai quand la Direction a confirmé que les absences de l'équipe sont saisies."""
     return SiteSettings.objects.filter(pk=1, absences_tracked=True).exists()
+
+
+# Recette P50-1 (D-788) : « Heures suivies depuis le ». L'application des heures donne au
+# démarrage sa plus ancienne journée notée (``register_first_day``) : la date proposée ne la
+# dépasse jamais, et le cœur ne lit pas ses tables (tests/test_boundaries.py).
+_first_days: list[Callable[[], date | None]] = []
+
+
+def register_first_day(reader: Callable[[], date | None]) -> None:
+    if reader not in _first_days:
+        _first_days.append(reader)
+
+
+def hours_since() -> date | None:
+    """Premier jour suivi, choisi dans « Horaires » ; vide sinon : tout compte dès l'entrée."""
+    return SiteSettings.objects.filter(pk=1).values_list("hours_since", flat=True).first()
+
+
+def proposed_since(today: date) -> date:
+    """Proposé tant que rien n'est choisi : le premier du mois, ou celui de la plus ancienne
+    journée déjà notée (rien ne disparaît)."""
+    days = [found.replace(day=1) for reader in _first_days if (found := reader()) is not None]
+    return min([today.replace(day=1), *days])
 
 
 def _ranges(day) -> list[str]:
@@ -63,15 +102,49 @@ def compact(days) -> str:
     )
 
 
+def _hours_of(day) -> tuple:
+    return tuple(getattr(day, part) for part in PARTS)
+
+
+def day_minutes(hours) -> int:
+    """Minutes ouvertes d'un jour, d'après ses quatre heures : la pause ne compte pas."""
+    return sum(
+        (end.hour - start.hour) * 60 + end.minute - start.minute
+        for start, end in _pairs(hours)
+        if start and end
+    )
+
+
+def _length(minutes: int) -> str:
+    """« 8 h 30 », jamais coupé au bout d'une ligne."""
+    return duration_label(minutes).replace(" ", "\u00a0")
+
+
+def total_text(days) -> str:
+    """« 8 h par jour, 41 h par semaine » : la journée la plus fréquente (à égalité, la première
+    de la semaine) et la semaine entière ; vide sans jour ouvert."""
+    lengths = [minutes for day in days if (minutes := day_minutes(_hours_of(day)))]
+    if not lengths:
+        return ""
+    usual, _ = Counter(lengths).most_common(1)[0]
+    return f"{_length(usual)} par jour, {_length(sum(lengths))} par semaine"
+
+
 def initial_values() -> dict:
     """Le formulaire tiré des sept jours enregistrés.
 
     Les horaires les plus fréquents parmi les jours ouverts deviennent les horaires habituels (à
     égalité, ceux du premier de ces jours dans la semaine) ; les autres jours ouverts gardent
-    les leurs. Enregistrer la page telle qu'elle s'affiche ne change donc rien.
+    les leurs. Enregistrer la page telle qu'elle s'affiche ne change donc rien, sinon la date
+    proposée de « Heures suivies depuis le », enregistrée la première fois.
     """
-    initial = {"absences_tracked": absences_tracked()}
-    hours = {day.weekday: tuple(getattr(day, part) for part in PARTS) for day in company_hours()}
+    since = hours_since()
+    initial = {
+        "absences_tracked": absences_tracked(),
+        # Recette P50-1 (D-788) : la date choisie, sinon celle qu'on propose.
+        "hours_since": since or proposed_since(timezone.localdate()),
+    }
+    hours = {day.weekday: _hours_of(day) for day in company_hours()}
     open_days = [weekday for weekday in sorted(hours) if any(hours[weekday])]
     if not open_days:
         return initial
@@ -98,6 +171,11 @@ def _time_field(part: str) -> forms.TimeField:
     )
 
 
+def _pairs(four) -> list[tuple]:
+    """Quatre valeurs dans l'ordre de ``PARTS`` : (début, fin) du matin, puis de l'après-midi."""
+    return [(four[0], four[1]), (four[2], four[3])]
+
+
 def _shown(field) -> str:
     """La valeur affichée d'un champ d'heure : saisie telle quelle, ou heure enregistrée."""
     value = field.value()
@@ -106,7 +184,7 @@ def _shown(field) -> str:
     return (value or "").strip()
 
 
-class WorkingHoursForm(forms.Form):
+class WorkingHoursForm(SeenMixin, forms.Form):
     """Jours ouverts, horaires habituels, autres horaires d'un jour, confirmation des absences."""
 
     days = forms.TypedMultipleChoiceField(
@@ -120,9 +198,19 @@ class WorkingHoursForm(forms.Form):
         label="Les absences de l'équipe sont saisies dans Fildeau",
         required=False,
         help_text=(
-            "Cochez seulement si chaque congé est saisi dans « Congés / Vacances » et chaque "
-            "formation dans « Absences » : "
-            "le planning peut alors dire qui est disponible, et quand."
+            "Cochez seulement si chaque congé est saisi dans «\u00a0Congés / Vacances\u00a0» et "
+            "chaque formation dans «\u00a0Absences\u00a0»\u00a0: le planning peut alors dire "
+            "qui est disponible, et quand."
+        ),
+    )
+    hours_since = forms.DateField(
+        label="Heures suivies depuis le",
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        help_text=(
+            "Avant ce jour, aucune heure n'est attendue et aucune semaine n'est à valider, même "
+            "pour une personne entrée plus tôt. Proposé au premier du mois, jamais après une "
+            "journée déjà notée."
         ),
     )
 
@@ -134,29 +222,43 @@ class WorkingHoursForm(forms.Form):
             for part in PARTS:
                 self.fields[f"{weekday}-{part}"] = _time_field(part)
 
+    def _marks(self) -> dict[str, str]:
+        """La date seulement proposée change d'un mois à l'autre sans que personne ne la corrige :
+        elle ne vaut que « pas encore choisie »."""
+        marks = super()._marks()
+        if hours_since() is None:
+            marks["hours_since"] = ""
+        return marks
+
     def day_options(self) -> list[tuple]:
         """Pour le gabarit : chaque case de « Jours ouverts » et son nom court (« Lun »)."""
         return list(zip(self["days"], CHIPS, strict=True))
 
-    def usual_fields(self) -> list:
-        return [self[part] for part in PARTS]
+    def usual_pairs(self) -> list[tuple]:
+        """Pour le gabarit : le début et la fin du matin, puis de l'après-midi."""
+        return _pairs([self[part] for part in PARTS])
 
     def other_days(self) -> list[dict]:
-        """Pour le gabarit : chaque jour, ses quatre champs et ses horaires s'il en a d'autres.
+        """Pour le gabarit : chaque jour, ses quatre heures par paires et ce qu'il suit : ses
+        horaires s'il en a d'autres, sinon « Horaires habituels » ou « Fermé » (rien avant le
+        premier choix).
 
         Un jour s'affiche déplié s'il a d'autres horaires ou une erreur ; replié sinon, pour
         que la page reste courte au téléphone.
         """
+        opened = {str(value) for value in self["days"].value() or ()}
         rows = []
         for weekday, name in enumerate(DAYS):
             fields = [self[f"{weekday}-{part}"] for part in PARTS]
             shown = [_shown(field) for field in fields]
-            pairs = ((shown[0], shown[1]), (shown[2], shown[3]))
+            state = ", ".join(f"{start}–{end}" for start, end in _pairs(shown) if start and end)
+            if opened and not any(shown):
+                state = USUAL_DAY if str(weekday) in opened else DAY_OFF
             rows.append(
                 {
                     "name": name,
-                    "fields": fields,
-                    "hours": ", ".join(f"{start}–{end}" for start, end in pairs if start and end),
+                    "pairs": _pairs(fields),
+                    "state": state,
                     "open": any(shown) or any(field.errors for field in fields),
                 }
             )
@@ -190,6 +292,22 @@ class WorkingHoursForm(forms.Form):
             valid = False
         return values if valid else None
 
+    def _refuse_long_days(self, week: list[tuple], own_hours: list[bool]) -> None:
+        """Une journée de plus de 12 h : l'erreur est sous sa dernière heure, une seule fois pour
+        les horaires habituels."""
+        usual_seen = False
+        for weekday, hours in enumerate(week):
+            minutes = day_minutes(hours)
+            if minutes <= LONGEST_DAY or (usual_seen and not own_hours[weekday]):
+                continue
+            last = "afternoon_end" if hours[3] else "morning_end"
+            if own_hours[weekday]:
+                name, when = f"{weekday}-{last}", f"le {DAYS[weekday].lower()}"
+            else:
+                name, when, usual_seen = last, "par jour", True
+            text = TOO_LONG.format(length=_length(minutes), when=when, most=_length(LONGEST_DAY))
+            self.add_error(name, text)
+
     def clean(self):
         cleaned = super().clean()
         usual = self._checked_ranges(PARTS)
@@ -219,24 +337,32 @@ class WorkingHoursForm(forms.Form):
         if needs_usual and usual is not None and not any(usual):
             self.add_error("morning_start", NO_USUAL)
         if not self.errors:
+            own_hours = [any(other) for other in others]
             cleaned["week"] = [
-                (others[weekday] if any(others[weekday]) else usual)
+                (others[weekday] if own_hours[weekday] else usual)
                 if weekday in open_days
                 else CLOSED
                 for weekday in range(7)
             ]
+            self._refuse_long_days(cleaned["week"], own_hours)
         return cleaned
 
 
 @transaction.atomic
+def lock_settings() -> SiteSettings:
+    """La ligne des réglages, créée au besoin, verrouillée jusqu'à la fin de la transaction : deux
+    enregistrements simultanés passent l'un après l'autre (D-661)."""
+    SiteSettings.objects.get_or_create(pk=1, defaults={"company_name": ""})
+    return SiteSettings.objects.select_for_update().get(pk=1)
+
+
 def save_working_hours(data: dict, *, actor) -> bool:
     """Enregistre les sept jours et la confirmation ; vrai si quelque chose a changé.
 
     ``data["week"]`` donne, du lundi au dimanche, les quatre heures de chaque jour (aucune : jour
     fermé). La ligne des réglages, verrouillée, sérialise deux enregistrements simultanés.
     """
-    SiteSettings.objects.get_or_create(pk=1, defaults={"company_name": ""})
-    current = SiteSettings.objects.select_for_update().get(pk=1)
+    current = lock_settings()
     changed = False
     before = company_hours()
     wanted = [
@@ -259,7 +385,17 @@ def save_working_hours(data: dict, *, actor) -> bool:
         current.absences_tracked = tracked
         current.save(update_fields=["absences_tracked"])
         changed = True
+    since = data.get("hours_since")
+    if since != current.hours_since:
+        _journal("hours_since", _day(current.hours_since), _day(since), actor=actor)
+        current.hours_since = since
+        current.save(update_fields=["hours_since"])
+        changed = True
     return changed
+
+
+def _day(value: date | None) -> str:
+    return value.strftime("%d.%m.%Y") if value else ""
 
 
 def _journal(field: str, old_value: str, new_value: str, *, actor) -> None:

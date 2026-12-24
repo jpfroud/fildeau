@@ -12,7 +12,9 @@ Parcours de connexion::
        │                                           └─ non ──► attente (nouvelle clé de
        │                                                      session, 10 min) ──► /connexion/code/
        ├─ bureau sans application ── date limite vide ? ──► fixée (+7 jours, journal)
-       │        ├─ date passée ──► refus (journal), aucune session
+       │        ├─ date passée ──► refus (journal), aucune session ; pour la Direction dont
+       │        │                  personne d'autre ne peut réinitialiser la double
+       │        │                  authentification : login() limité à l'activation (D-720)
        │        └─ sinon ──► login() + repère « délai » + rappel
        └─ technicien sans application ──► login() (comme avant)
 
@@ -179,7 +181,7 @@ class State:
             "active": "activée",
             "overdue": "délai dépassé",
             "not_asked": "pas encore demandée",
-        }.get(self.kind, "facultative")
+        }.get(self.kind, "pas activée (facultative)")
 
     @property
     def css(self) -> str:
@@ -252,9 +254,26 @@ def password_step(request, user) -> Step:
         if user.role == Role.SOUS_TRAITANT:
             # Jamais refusé : date limite déjà passée, session limitée à l'activation (D-307).
             return Step("login", deadline=deadline)
+        if user.role == Role.DIRECTION and not _another_can_reset(user):
+            # Personne à qui le demander : l'activation après le mot de passe, dans la même session
+            # limitée, et rien d'autre avant elle (D-720).
+            record("auth.2fa_late_setup", object_type="account", object_id=user.pk)
+            return Step("login", deadline=deadline)
         record("auth.2fa_refused", object_type="account", object_id=user.pk)
         return Step("refused", deadline=deadline)
     return Step("login", deadline=deadline)
+
+
+def _another_can_reset(user) -> bool:
+    """Une autre personne de la Direction peut-elle réinitialiser cette double authentification
+    (D-166) ? Il faut qu'elle entre elle-même : compte actif, mot de passe encore valable
+    (``User.refusal``), sa propre double authentification active ou encore dans son délai."""
+    others = (
+        User.objects.filter(role=Role.DIRECTION, is_active=True)
+        .exclude(pk=user.pk)
+        .select_related("two_factor")
+    )
+    return any(not other.refusal() and state(other).kind != "overdue" for other in others)
 
 
 def _ensure_deadline(user, now: datetime) -> datetime | None:
@@ -399,22 +418,23 @@ def local_datetime(value: datetime) -> str:
 
 
 def reminder_text(deadline: datetime):
-    """Rappel du délai, avec le lien vers l'activation (connexion et rappel quotidien)."""
+    """Rappel du délai, avec le lien vers l'activation : à l'accueil, et une fois par jour
+    ailleurs."""
     return format_html(
-        "Activez la double authentification avant le {} : après cette date, la connexion "
-        'sera refusée sans elle. <a href="{}">L\'activer maintenant</a>',
+        "Activez la double authentification avant le {}&nbsp;: après cette date, Fildeau ne "
+        "s'ouvre plus sans elle. <a href=\"{}\">L'activer maintenant</a>",
         local_datetime(deadline),
         reverse("accounts:two_factor"),
     )
 
 
 def mark_deadline(session, deadline: datetime | None) -> None:
-    """Repère posé à la connexion : la date limite (rappel du jour déjà fait par la connexion),
-    ou ``None`` quand rien n'est à demander. Sans repère, la session est réglée à sa première
-    requête (``_settle``)."""
+    """Repère posé à la connexion : la date limite, que la page suivante rappelle
+    (``session_policy``), ou ``None`` quand rien n'est à demander. Sans repère, la session est
+    réglée à sa première requête (``_settle``)."""
     session[_SESSION_DEADLINE] = {
         "deadline": deadline.timestamp() if deadline is not None else None,
-        "reminded": timezone.localdate().isoformat() if deadline is not None else "",
+        "reminded": "",
     }
 
 
@@ -432,11 +452,14 @@ def _settle(request) -> dict:
     return data
 
 
-def session_policy(request, *, can_remind: bool) -> tuple[str, datetime | None]:
+def session_policy(
+    request, *, can_remind: bool, always: bool = False
+) -> tuple[str, datetime | None]:
     """``ok``, ``remind`` (rappel à afficher, noté pour aujourd'hui) ou ``restrict``.
 
-    Ne lit que la session, sauf la première fois pour une session sans repère, avant le rappel
-    du jour et quand la date limite est passée (une lecture de la base).
+    ``always`` : à l'accueil, le rappel reste jusqu'à l'activation (D-720) ; ailleurs, une fois
+    par jour. Ne lit que la session, sauf la première fois pour une session sans repère, avant un
+    rappel et quand la date limite est passée (une lecture de la base).
     """
     data = request.session.get(_SESSION_DEADLINE)
     if not isinstance(data, dict):
@@ -450,16 +473,18 @@ def session_policy(request, *, can_remind: bool) -> tuple[str, datetime | None]:
         return "ok", None
     before = timezone.now() < deadline
     today = timezone.localdate().isoformat()
-    if before and not (can_remind and data.get("reminded") != today):
+    first_today = data.get("reminded") != today
+    if before and not (can_remind and (always or first_today)):
         return "ok", deadline
-    # Rappel du jour ou date passée : l'application a pu être activée dans une autre session
-    # (autre appareil), ou le rôle ne plus l'exiger.
+    # Rappel ou date passée : l'application a pu être activée dans une autre session (autre
+    # appareil), ou le rôle ne plus l'exiger.
     user = User.objects.filter(pk=request.user.pk).select_related("two_factor").first()
     if user is None or not is_required(user) or state(user).active:
         mark_deadline(request.session, None)
         return "ok", None
     if before:
-        request.session[_SESSION_DEADLINE] = {**data, "reminded": today}
+        if first_today:
+            request.session[_SESSION_DEADLINE] = {**data, "reminded": today}
         return "remind", deadline
     return "restrict", deadline
 
@@ -761,15 +786,15 @@ def enroll_demo(user, secret: str) -> None:
 
 
 def reset(user, actor) -> None:
-    """Efface la double authentification du compte et ferme ses sessions (D-166).
+    """Efface la double authentification du compte, ferme ses sessions (D-166) et retire ses
+    appareils des notifications (D-541).
 
     ``actor`` vide : commande du serveur. La date limite repart à la connexion suivante.
     """
     with transaction.atomic():
         TwoFactor.objects.filter(user=user).delete()
         RecoveryCode.objects.filter(user=user).delete()
-        user.sessions_revoked_at = timezone.now()
-        user.save(update_fields=["sessions_revoked_at"])
+        user.close_sessions()
         record(
             "account.2fa_reset",
             actor=actor,

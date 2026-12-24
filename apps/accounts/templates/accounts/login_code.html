@@ -2,12 +2,12 @@
 {% block title %}Code de vérification{% endblock %}
 {% block content %}
   <h1>Code de vérification</h1>
-  <p>Ouvrez l'application d'authentification de votre téléphone et saisissez le code à 6 chiffres qu'elle affiche.</p>
+  <p>Ouvrez l'application d'authentification de votre téléphone et saisissez le code à 6&nbsp;chiffres qu'elle affiche.</p>
   <form method="post" class="stack" novalidate>
     {% csrf_token %}
     {% include "core/form.html" %}
     <button type="submit" class="cta i-check">Valider</button>
   </form>
-  <p class="who">Sans votre téléphone : <a href="{% url 'accounts:login_recovery' %}">utiliser un code de secours</a>.</p>
+  <p class="who">Sans votre téléphone&nbsp;: <a href="{% url 'accounts:login_recovery' %}">utiliser un code de secours</a>.</p>
   <p class="who"><a href="{% url 'accounts:login' %}">Recommencer la connexion</a></p>
 {% endblock %}

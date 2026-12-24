@@ -47,8 +47,9 @@ def test_pdf_without_opening_password_is_read():
 
 
 def test_pdf_with_opening_password_is_unreadable():
+    """Illisible comme un PDF abîmé, et la page dit pourquoi (R01-20, D-755)."""
     result = reading.read_pdf(samples.locked_pdf("mot-de-passe-fictif"))
-    assert result == reading.NOT_READ
+    assert result == reading.PdfText(reading.UNREADABLE, protected=True)
 
 
 @pytest.mark.parametrize(

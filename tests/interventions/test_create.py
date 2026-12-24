@@ -63,8 +63,10 @@ def _created(response) -> Intervention:
 
 def test_the_form_is_a_single_screen(office):
     page = office.get(URL).content.decode()
-    for legend in ("Demandeur", "Lieu", "Demande", "Facture"):
+    for legend in ("Demandeur", "Lieu", "Demande"):
         assert f"<legend>{legend}</legend>" in page
+    # La facture, repliée sous son titre (D-468) : par défaut, elle va au demandeur.
+    assert "<summary>Facturer à quelqu'un d'autre</summary>" in page
     # Partie facultative : « (facultatif) » invariable après sa légende (D-364).
     assert '<legend>Contact sur place <span class="optional">(facultatif)</span></legend>' in page
     # La demande seule dans le contenu ; la recherche et la déconnexion sont dans l'enveloppe.
@@ -222,7 +224,7 @@ def test_existing_occupant_is_never_replaced_by_a_call(office, bureau):
     _created(response)
     assert logement.occupancies.get().person == occupant
     follow = office.get(response.url).content.decode()
-    assert "Nouvel occupant" in follow
+    assert "Autre Personne y habite maintenant" in follow  # la question est au bureau (D-782)
 
 
 def test_existing_building_is_not_changed_by_a_request(office):
@@ -252,10 +254,10 @@ def test_missing_information_is_explained_in_french(office):
         "Indiquez la rue.",
         "Indiquez le NPA.",
         "Indiquez la localité.",
-        "Indiquez l&#x27;étage ou le logement",
         "Décrivez la demande.",
     ):
         assert message in page, message
+    assert "Indiquez l&#x27;étage" not in page  # facultatif (D-737)
     assert not Intervention.objects.exists()
 
 
@@ -306,9 +308,14 @@ def test_concierge_of_the_building_is_reused_for_its_other_places(office):
             contact_role="concierge",
         )
     )
-    elsewhere = _created(_post(office, contact_name="Concierge Fictif", contact_role="concierge"))
     assert second.onsite_contact == first.onsite_contact
-    assert elsewhere.onsite_contact != first.onsite_contact
+    # Dans un autre immeuble : le même numéro, la même personne (R09-5) ; un autre, un homonyme.
+    concierge = {"contact_name": "Concierge Fictif", "contact_role": "concierge"}
+    elsewhere = _created(_post(office, **concierge))
+    assert elsewhere.onsite_contact == first.onsite_contact
+    away = {"street": "Rue des Homonymes", "contact_phone": "000 000 00 98"}
+    namesake = _created(_post(office, **concierge, **away))
+    assert namesake.onsite_contact != first.onsite_contact
 
 
 def test_longest_entries_are_recognised_the_second_time(office):
@@ -333,4 +340,38 @@ def test_longest_entries_are_recognised_the_second_time(office):
 def test_odd_identifiers_are_refused_without_server_error(office, odd):
     response = _post(office, building_id=odd, location_id=odd, contact_id=odd, requester_id=odd)
     assert response.status_code == 200
+    assert not Intervention.objects.exists()
+
+
+def test_the_sheet_it_comes_from_chooses_the_agency_or_the_address(office):
+    """Depuis la fiche d'une régie, d'un immeuble ou d'un logement (C-G7, D-597)."""
+    regie = factories.requester()
+    building = factories.building()
+    dwelling = factories.location(building)
+    url = URL
+
+    page = office.get(f"{url}?demandeur={regie.pk}").content.decode()
+    assert f'name="requester_id" value="{regie.pk}"' in page
+    assert 'name="building_id" value=""' in page
+
+    page = office.get(f"{url}?immeuble={building.pk}").content.decode()
+    assert f'name="building_id" value="{building.pk}"' in page
+    assert re.search(r'name="requester_id" value=""', page)
+
+    # Le logement amène son immeuble.
+    page = office.get(f"{url}?logement={dwelling.pk}").content.decode()
+    assert f'name="building_id" value="{building.pk}"' in page
+    assert f'name="location_id" value="{dwelling.pk}"' in page
+
+
+@pytest.mark.parametrize(
+    "query", ["demandeur=999999", "immeuble=abc", "immeuble=1e3", "logement=-1", "logement=999999"]
+)
+def test_a_sheet_that_is_not_found_chooses_nothing(office, query):
+    """Seul un objet trouvé est repris (TM-097) ; rien n'est écrit."""
+    response = office.get(f"{URL}?{query}")
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert re.search(r'name="requester_id" value=""', page)
+    assert 'name="building_id" value=""' in page
     assert not Intervention.objects.exists()

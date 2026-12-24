@@ -14,7 +14,7 @@ from django.middleware.csrf import get_token
 from django.template.loader import render_to_string
 from django.utils.safestring import SafeString
 
-from apps.interventions.models import MaterialLine, Status
+from apps.interventions.models import MaterialLine, Status, duration_label
 from apps.worksites.finance import chf
 from apps.worksites.models import Deposit
 
@@ -41,7 +41,11 @@ DEPOSIT_TEXTS = {
 NOTHING = SafeString("")
 
 
-HEADER_PROBLEMS = (DraftProblem.STATUS_DIFFERS, DraftProblem.REFERENCE_DUPLICATE)
+HEADER_PROBLEMS = (
+    DraftProblem.STATUS_DIFFERS,
+    DraftProblem.REFERENCE_DUPLICATE,
+    DraftProblem.MODIFIED,
+)
 
 
 @dataclass
@@ -99,15 +103,56 @@ def _material(board: Board) -> dict:
     return board.material
 
 
-def intervention_note(request, intervention):
-    """Note d'une ligne d'« À facturer » (FR-024, FR-025) : « Préparer », ou le brouillon."""
+def _hours_gap(draft: Draft, now: dict) -> str:
+    """« Facturée 1 h 23, durée à facturer 2 h » : l'écart des heures, en clair (R21-3)."""
+    sent, today = (draft.sent or {}).get("minutes") or 0, now["minutes"]
+    if sent == today:
+        return ""
+    said = [duration_label(minutes) if minutes else "sans heures" for minutes in (sent, today)]
+    return f"Facturée {said[0]}, durée à facturer {said[1]}"
+
+
+def _sheet_note(request, intervention, connection):
+    """La fiche et « Facturer » connaissent bexio comme la liste (R21-1) : « Préparer », le
+    brouillon et ce qui a changé ; une fois facturée, l'écart que le bureau n'a pas vu."""
+    draft = Draft.objects.filter(intervention=intervention).select_related("prepared_by").last()
+    finished = intervention.status == Status.TERMINEE
+    gap = draft is not None and draft.problem == DraftProblem.MODIFIED
+    if not finished and not gap:
+        return NOTHING
+    changed, hours = [], ""
+    if draft is not None and (gap or draft.state == DraftState.DRAFT):
+        now = drafts.intervention_plan(intervention).sent
+        changed, hours = drafts.changes(draft, now), _hours_gap(draft, now)
+    context = {
+        "intervention": intervention,
+        "draft": draft,
+        "gap": gap,
+        "changed": changed,
+        "hours": hours,
+        "others": [name for name in changed if name != drafts.HOURS],
+        "usable": bexio_connection.usable(connection),
+        "csrf_token": get_token(request),
+    }
+    return render_to_string("bexio/_sheet_note.html", context)
+
+
+def intervention_note(request, intervention, part="below"):
+    """Note d'une ligne d'« À facturer » (FR-024, FR-025) : « Préparer » à côté de « Facturer »
+    (« action »), le brouillon et ses signaux dessous (« below ») ; ou celle de la fiche."""
     connection = bexio_connection.current(request)
     if connection is None:
         return NOTHING
+    if part == "sheet":
+        return _sheet_note(request, intervention, connection)
     board = _board(request)
     draft = board.drafts.get(intervention.pk)
+    # Un brouillon, ou ce qu'il est devenu dans bexio, a sa ligne ; « Préparer », jamais seul.
+    told = draft is not None and draft.state != DraftState.PENDING
+    if part == "below" and not told:
+        return NOTHING
     changed = []
-    if draft is not None and draft.state == DraftState.DRAFT:
+    if part == "below" and draft.state == DraftState.DRAFT:
         kept = getattr(intervention, "kept_hours", None)
         if kept is None:
             kept = [entry for entry in intervention.time_entries.all() if entry.removed_at is None]
@@ -121,7 +166,9 @@ def intervention_note(request, intervention):
         "changed": changed,
         "usable": bexio_connection.usable(connection),
     }
-    return render_to_string("bexio/_intervention_note.html", context)
+    name = "_intervention_action" if part == "action" else "_intervention_note"
+    note = render_to_string(f"bexio/{name}.html", context)
+    return note if note.strip() else NOTHING
 
 
 def invoice_header(request):

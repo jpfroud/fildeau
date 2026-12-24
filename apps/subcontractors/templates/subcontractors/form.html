@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{% if person %}Modifier {{ person.display_name }}{% else %}Ajouter un sous-traitant{% endif %}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -7,13 +8,36 @@
   </div>
   {# Ajout et modification (FR-003, FR-004) : l'entreprise se choisit dans le répertoire ou se tape (nom et métier) ; une entreprise déjà connue sous ce nom est reprise (D-305). Identifiant et mot de passe provisoire à l'ajout seulement. #}
   {% if not person %}<p class="hint">La personne ajoutée changera le mot de passe provisoire à sa première connexion, puis activera la double authentification.</p>{% endif %}
-  <form method="post" class="stack card sub-form" novalidate>
+  <form method="post" class="stack sub-form" novalidate>
     {% csrf_token %}
     {% if form.errors %}<div class="errors" role="alert"><p>{% if person %}La fiche n'est pas enregistrée{% else %}Le sous-traitant n'est pas ajouté{% endif %} : corrigez les éléments signalés.</p></div>{% endif %}
-    {% include "core/form.html" %}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+    {# Trois cartes (C-F11) ; dans chacune, les rangées de « Nouveau chantier » (relecture iPad R-122, D-539) : prénom et nom, téléphone et e-mail, nom et métier d'une nouvelle entreprise, les deux mots de passe, côte à côte dès que la place suffit ; l'un sous l'autre au téléphone. #}
+    <section class="card sub-form-card" aria-labelledby="sub-form-person">
+      <h2 id="sub-form-person" class="card-title i-user">Personne</h2>
+      <div class="field-row">{% include "core/_field.html" with field=form.prenom %}{% include "core/_field.html" with field=form.nom %}</div>
+      {% if form.identifiant %}{% include "core/_field.html" with field=form.identifiant %}{% endif %}
+      <div class="field-row">{% include "core/_field.html" with field=form.telephone %}{% include "core/_field.html" with field=form.email %}</div>
+    </section>
+    {# Deux ronds : l'entreprise du répertoire, ou une nouvelle (nom et métier) ; le rond coché montre sa partie, le serveur ne lit qu'elle. #}
+    <section class="card sub-form-card" aria-labelledby="sub-form-company">
+      <h2 id="sub-form-company" class="card-title i-building">Entreprise</h2>
+      {% include "core/_field.html" with field=form.entreprise_choix %}
+      {% include "core/_field.html" with field=form.entreprise %}
+      <div class="field-row">{% include "core/_field.html" with field=form.nouvelle_entreprise %}{% include "core/_field.html" with field=form.metier %}</div>
+    </section>
+    <section class="card sub-form-card" aria-labelledby="sub-form-access">
+      <h2 id="sub-form-access" class="card-title i-lock">Accès</h2>
+      {% include "core/_field.html" with field=form.fin_acces narrow=True %}
+      {% if form.mot_de_passe1 %}
+        <div class="field-row">{% include "core/_field.html" with field=form.mot_de_passe1 %}{% include "core/_field.html" with field=form.mot_de_passe2 %}</div>
+      {% endif %}
+    </section>
     <div class="actions">
       <button type="submit" class="cta {% if person %}i-check{% else %}i-plus{% endif %}">{% if person %}Enregistrer{% else %}Ajouter le sous-traitant{% endif %}</button>
       <a class="button secondary" href="{% if person %}{% url 'subcontractors:detail' person.pk %}{% else %}{% url 'subcontractors:list' %}{% endif %}">Annuler</a>
     </div>
   </form>
+  {% if form.identifiant %}<script src="{% static 'accounts/propose_username.js' %}" defer></script>{% endif %}
 {% endblock %}

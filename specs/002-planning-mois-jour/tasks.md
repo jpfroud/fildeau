@@ -100,6 +100,17 @@ JP, à l'essai au téléphone : la page des horaires répète la même saisie po
 - [X] T034 Tests : `tests/core/test_working_hours.py` (aller-retour de la page sans modification, horaires les plus fréquents, nouvelles erreurs, page d'avant la mise à jour refusée sans rien enregistrer) ; E2E `tests/e2e/test_planning_month.py` (cases cochées, horaires habituels, samedi à part ; hauteur au téléphone)
 - [X] T035 QA dans le navigateur, téléphone d'abord ; contrôles complets ; revue GStack du diff ; PR, CI verte, fusion ; déploiement par le bouton ; contrôle de l'extérieur ; relevé dans `current.md` ; compte rendu pour JP
 
+
+## Lot L4b : rangs 3, 13 et 15 du plan des demandes manquantes (22.12.2026)
+
+- [X] T036 [FR-026] Bouton « Nouvelle intervention » de la barre du planning (`planning/_bar.html`, semaine, mois et jour, le jour montré prérempli) ; `tests/interventions/test_planning_entries.py`
+- [X] T037 [FR-026] Demi-journées vides de la semaine (`ol.slots`, matin et après-midi, personne), « + » des personnes libres du jour (`availability.Line.free`, première plage libre), « + » au survol d'un jour du mois ; rien au tableau de bord ni au téléphone ; essais du même fichier
+- [X] T038 [FR-027] Absences en barre grise en pointillé à la semaine et au tableau de bord (`planning.Away`, `_bars(absences=)`, une lecture), sans motif ni lien, sans rallonge ; `tests/interventions/test_planning_away.py`
+- [X] T039 Rang 15 : planning d'un seul employé (mois, semaine, jour) filtré sur une personne, avec sa légende ; la tuile « Planning » de sa fiche l'ouvre ; essais (droits, valeur fausse ignorée)
+- [X] T041 [FR-029] I-21 : noms entiers et pastilles d'initiales qui tiennent au mois (`month.html`, `site.css`), barre du rendez-vous du jour sur deux lignes au téléphone (nature et numéro, puis la rue à 1rem), numéros sans coupure ; `tests/interventions/test_planning_readable.py`, `tests/e2e/test_planning_l4b.py` (pire cas à 320 px) Ajout du 22.12.2026 : numéros de « Qui est disponible » à 44 px au téléphone (E2E).
+- [X] T042 [FR-003, FR-004, FR-007, FR-015, FR-030] Relecture du vrai Safari d'iPhone du groupe 2 : jours d'une étape dans sa barre de la semaine (R-12, `planning.Bar.days`) ; chiffres des personnes prises et des absents au mois du téléphone, casque du repère « sur chantier » (R-13, D-521) ; ordre du jour, état et intervenants sur une rangée (R-32, D-522) ; liste des absences d'abord, saisie repliée (R-33) ; aide de l'heure de début d'une urgence (R-34, spécification 004) ; jours du mois sans soulignement (R-36) ; titre de semaine au téléphone (R-37) ; `tests/interventions/test_planning_iphone.py`, `tests/e2e/test_planning_l4b.py`. Les noms des modes d'une urgence restent ceux de D-204 (R-34) ; R-35 (initiales en double hors du planning) est à L6.
+- [ ] T040 E2E des rangs 3, 13 et 15 à 390 et 1280 px dans les polices de la CI ; captures à 390, 820, 1180, 1280 et 1440 px regardées une à une ; revue GStack ; PR en brouillon — fait le 22.12.2026 : E2E `tests/e2e/test_planning_l4b.py` (7 essais, rangs 3, 13, 15, N-G1 et I-21, pire cas à 320 et 440 px) et 34 E2E des écrans touchés verts dans les polices de la CI ; captures regardées ; revue GStack en ligne (un constat mineur corrigé). Reste la PR : le lot de l'aspect prend `l4b-planning` dans le groupe 3.
+
 ## Dependencies & Execution Order
 
 - Phase 2 bloque tout : T003 et T004 avant T005 ; T002 et T007 en parallèle ; T006 après T003 (vues à venir) mais peut pointer vers des vues minimales.

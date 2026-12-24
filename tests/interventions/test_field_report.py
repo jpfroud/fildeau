@@ -24,7 +24,17 @@ from tests import factories, files, pages
 pytestmark = pytest.mark.django_db
 
 # Jamais au téléphone : facturation, prix, tiers payeur, référence du bon, teinte « facturée ».
-BILLING = ("factur", "Factur", "prix", "Prix", "CHF", "status--off", "Régie Facture SA", "BT-4521")
+BILLING = (
+    "factur",
+    "Factur",
+    "prix",
+    "Prix",
+    "CHF",
+    "status--off",
+    "status--due",
+    "Régie Facture SA",
+    "BT-4521",
+)
 SUBJECT = escape("Chasse d'eau bloquée")
 # Texte du gabarit, pas une donnée : écrit tel quel, sans échappement.
 REPORT_TITLE = "Rapport d'intervention"
@@ -107,7 +117,10 @@ def test_fiche_names_the_colleagues_only(field, bureau, technicien, technicien_b
 
 def test_fiche_shows_field_photos_as_thumbnails(field, bureau, technicien, mine):
     photo = _photo(mine, technicien)
-    plan = attachments.add_attachment(mine, files.image("plan.png"), kind="document", actor=bureau)
+    # Plan montré au technicien par le bureau (D-643).
+    plan = attachments.add_attachment(
+        mine, files.image("plan.png"), kind="document", actor=bureau, shown=True
+    )
     page = _page(field, _url("detail", mine))
     thumb = reverse("attachments:thumb", args=[photo.pk])
     assert f'<img src="{thumb}" alt="Photo evier.jpg" loading="lazy" decoding="async">' in page
@@ -134,14 +147,18 @@ def test_report_reads_like_the_mockup(field, technicien, mine):
     assert f'<p class="recap-title">{SUBJECT}</p>' in page
     assert ">Travaux effectués</h2>" in page  # comme s1-09, ce que lit le client (D-404)
     assert "Joint changé." in page
-    assert f'<a class="report-edit i-pen" href="{_url("report", mine)}?retour=fin">' in page
+    edit = (
+        f'<a class="report-edit i-pen" href="{_url("report", mine)}?retour=fin" data-worker-only>'
+    )
+    assert edit in page  # caché pendant que le client signe (recette R13-4)
     material = _url("material", mine)
     assert f'href="{material}?retour=fin">Joint × 2<span' in page
     assert f'href="{material}?retour=fin">Tube cuivre × 2,5 m<span' in page
     assert f'href="{_url("photos", mine)}?retour=fin">Ajouter une photo</a>' in page
     assert "Signature du client" in page
     assert "Le client signe dans le cadre, au doigt." in page
-    assert ">Terminer et envoyer le rapport</button>" in page
+    # Le texte montré suit l'issue (recette R12-5, D-811) : essais du navigateur.
+    assert ">Terminer et envoyer le rapport</span>" in page and ">Envoyer le rapport</span>" in page
     # « À poursuivre » est l'autre issue du même envoi (F1, D-194).
     assert 'name="outcome" value="a_poursuivre"' in page
     # Le retour du rapport mène à la fiche.
@@ -216,6 +233,17 @@ def test_edits_opened_from_the_report_come_back_to_it(field, mine):
     assert field.post(_url("material", mine), sent).url == _url("detail", mine)
 
 
+def test_the_report_has_one_drawing_everywhere(field, mine):
+    """Une icône par sens (T-A23, look-c n° 14) : le compte rendu garde la plume de son entrée du
+    menu, sur sa page et dans le rapport ; le rapport garde le document coché."""
+    page = _page(field, _url("report", mine))
+    assert '<h1 class="i-pen">Compte rendu</h1>' in page
+    visit = _page(field, _url("visit", mine))
+    # « Travaux effectués » (D-404) avec le dessin du compte rendu (D-598).
+    assert '<h2 id="travaux" class="card-title i-pen">Travaux effectués</h2>' in visit
+    assert f'<h1 class="i-report">{REPORT_TITLE}</h1>' in visit
+
+
 def test_dictation_goes_through_the_phone_keyboard(field, mine):
     """T-A5 : « Dicter » est un libellé du texte (le curseur s'y place, le clavier s'ouvre), en
     bouton, avec une seule consigne ; « Enregistrer » dans la barre collée en bas de l'écran."""
@@ -244,4 +272,4 @@ def test_no_phone_screen_shows_billing(field, mine, status):
         pages.assert_absent(_page(field, url), BILLING, url)
     if status in ("terminee", "facturee", "non_facturable"):
         detail = _page(field, _url("detail", mine))
-        assert '<span class="status status--ok">Terminée</span>' in detail
+        assert '<span class="status status--ok status--check">Terminée</span>' in detail

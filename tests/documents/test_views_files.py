@@ -7,6 +7,8 @@ téléchargement, HEAD, chaque plage) ; le droit se perd dès la requête suivan
 du fichier ; un libellé ou un nom piégé reste du texte.
 """
 
+import re
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
@@ -14,10 +16,8 @@ from django.utils import timezone
 from apps.documents import services as document_services
 from apps.interventions import services
 from apps.interventions.planning import Appointment
-from tests import factories
+from tests import factories, videos
 from tests.worksites import make
-
-from . import videos
 
 pytestmark = pytest.mark.django_db
 CONTENT = b"%PDF-1.4\n% document fictif\n" + b"0123456789" * 10 + b"\n%%EOF\n"
@@ -175,6 +175,22 @@ def test_the_office_page_shows_its_gestures_and_the_worker_page_does_not(
     assert reverse("interventions:detail", args=[mine.number]) in office_page
     assert reverse("field:detail", args=[mine.number]) in field_page
     assert reverse("interventions:detail", args=[mine.number]) not in field_page
+
+
+def test_the_sheet_has_its_gestures_on_top_and_its_facts_in_one_card(office, bureau):
+    """C-G13, point 1 de f4 dans « décidé contre fait » : les gestes (ouvrir, télécharger,
+    modifier, retirer) dans la grande carte du haut ; rattachement, ajout et fichier dans une
+    seule carte à trois colonnes ; « Aperçu » seulement pour une image ou une vidéo."""
+    pdf = factories.document(bureau)
+    sheet = office.get(reverse("documents:detail", args=[pdf.pk])).content.decode()
+    facts = sheet.index('<dl class="ws-facts">')
+    for gesture in ("Ouvrir le PDF", ">Télécharger</a>", ">Modifier</a>", ">Retirer</a>"):
+        assert sheet.index(gesture) < facts, gesture
+    labels = re.findall(r"<dt>([^<]+)</dt>", sheet[facts:])
+    assert labels == ["Rattaché à", "Ajouté", "Fichier"]
+    assert "info-card" not in sheet and "Aperçu" not in sheet
+    image = factories.document(bureau, name="photo.png", content_type="image/png")
+    assert "Aperçu" in office.get(reverse("documents:detail", args=[image.pk])).content.decode()
 
 
 def test_the_preview_follows_the_nature(office, bureau):

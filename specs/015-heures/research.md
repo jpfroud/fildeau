@@ -176,7 +176,7 @@ Absences, congés, jours fériés, fermetures, horaires et jours de travail ne l
 - refus si l'intervention est « Facturée » ;
 - journal `intervention.counted`, avec l'ancienne et la nouvelle valeur. Une valeur vide efface.
 
-La saisie accepte « 2 h 30 », « 2:30 » ou « 2.5 », comme la durée des heures, arrondi refusé hors des multiples de 5 min.
+La saisie se fait en deux cases, « h » et « min » (D-545, 22.12.2026) ; « 2.5 » et « 2 h 30 » restent acceptés dans la première. Hors des multiples de 5 min, elle est refusée.
 
 **Calcul.** `apps/interventions/counted.py` : `billable(entries, counted) -> Billable(entered, counted, billable, overrun)`.
 

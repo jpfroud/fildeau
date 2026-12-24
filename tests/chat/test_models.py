@@ -40,9 +40,12 @@ def test_a_group_has_a_name(bureau):
     refused(model=Group, name="", created_by=bureau)
 
 
-def test_an_archived_group_says_who_archived_it(bureau, direction):
-    refused(model=Group, name="Sans auteur", created_by=bureau, archived_at=timezone.now())
+def test_a_person_archives_only_an_archived_group(bureau, direction):
+    """Une personne qui archive, toujours avec la date ; la nuit archive sans personne (groupe
+    d'une entreprise dont plus aucun accès ne court, lot L7, D-513)."""
     refused(model=Group, name="Sans date", created_by=bureau, archived_by=direction)
+    night = Group.objects.create(name="La nuit", created_by=bureau, archived_at=timezone.now())
+    assert night.archived_by is None
 
 
 def test_a_person_is_member_once(bureau, technicien):

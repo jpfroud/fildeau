@@ -21,10 +21,11 @@ from django.utils import timezone
 from PIL import Image, ImageFilter
 from pypdf import PdfReader
 
+from apps.core import decoding, logo
 from apps.core.models import AuditEntry, SiteSettings
 from apps.directory.models import Occupancy
 from apps.exports import pdf, report
-from apps.interventions import corrections, photos, visits
+from apps.interventions import corrections, fieldwork, photos, visits
 from apps.interventions.models import (
     Assignment,
     Attachment,
@@ -215,12 +216,21 @@ def test_the_report_holds_what_the_field_sees(done, company):
     assert (data.company, data.status) == ("Sanitaires Fictifs Sàrl", "Terminée")
     assert data.requester == "Régie Zürich & Fils"
     assert data.building == "Rue de Neuchâtel 3, 1000 Exempleville"
-    assert data.place == "Logement App. 21, étage 2e"
+    assert data.place == "App. 21, étage 2"
     assert data.work_order_ref == "BT-100"
     assert data.appointment == ("du lundi 14.12.2026 au mardi 15.12.2026, le matin chaque jour")
     assert data.workers == ("Lou Lavabo", "Tom Terrain")
     assert data.description == "Fuite sous l’évier de la cuisine."
     assert data.report == "Joint changé, essai d’étanchéité concluant."
+
+
+def test_the_unit_agrees_with_its_quantity(done, bureau):
+    """R51-6, D-690 : « 3 boîtes », jamais « 3 boîte », sur le rapport du client."""
+    corrections.add_material(
+        done, version=done.version, quantity="3", unit="boîte", label="Colliers", actor=bureau
+    )
+    rows = report.build(done, produced_at=PRODUCED).material
+    assert ("3", "boîtes", "Colliers") in {(row.quantity, row.unit, row.label) for row in rows}
 
 
 def test_hours_are_active_lines_per_day_and_worker(done, company):
@@ -243,6 +253,27 @@ def test_hours_stay_with_a_worker_no_longer_assigned(done, company, technicien_b
     data = report.build(done, produced_at=PRODUCED)
     assert data.workers == ("Tom Terrain",)
     assert pdf.Total("Lou Lavabo", "1 h 30") in data.hour_totals
+
+
+def test_a_counted_duration_is_the_only_duration_of_the_report(done, company):
+    # Cahier de recette, V4 : la régie lit la durée de la facture, pas deux durées.
+    Intervention.objects.filter(pk=done.pk).update(counted_minutes=150)
+    done.refresh_from_db()
+    data = report.build(done, produced_at=PRODUCED)
+    assert (data.counted, data.counted_workers) == ("2 h 30", ("Lou Lavabo", "Tom Terrain"))
+    text = _text(PdfReader(io.BytesIO(pdf.render(data))))
+    assert "Intervenants : Lou Lavabo, Tom Terrain" in text
+    assert "Durée : 2 h 30, trajet compris" in text
+    assert "Total :" not in text
+    assert "Total Tom Terrain" not in text
+
+
+def test_without_a_counted_duration_the_hours_stay(done, company):
+    data = report.build(done, produced_at=PRODUCED)
+    assert data.counted == ""
+    text = _text(PdfReader(io.BytesIO(pdf.render(data))))
+    assert "Total : 6 h" in text
+    assert "trajet compris" not in text
 
 
 def test_only_photos_shown_to_the_field_are_in_the_report(done, company):
@@ -357,7 +388,7 @@ def test_the_logo_is_decoded_once_per_process(done, company):
     second = report.build(done, produced_at=PRODUCED).logo
     assert first is not None
     assert second == first
-    info = report._logo.cache_info()
+    info = logo.for_paper.cache_info()
     assert (info.misses, info.hits) == (1, 1)
 
 
@@ -387,15 +418,15 @@ def test_a_broken_logo_is_not_kept_in_memory(done, company):
 def test_the_logo_takes_the_decoding_turn_of_the_photos(done, company, monkeypatch):
     """Un décodage à la fois dans le conteneur, logo du rapport compris (D-065, T1 D-157)."""
     turns = []
-    real = photos.decoding_turn
+    real = logo.decoding_turn
 
     @contextlib.contextmanager
-    def watched(name):
-        with real(name):
+    def watched(name, wait=None):
+        with real(name, wait):
             turns.append(name)
             yield
 
-    monkeypatch.setattr(photos, "decoding_turn", watched)
+    monkeypatch.setattr(logo, "decoding_turn", watched)
     assert report.build(done, produced_at=PRODUCED).logo is not None
     assert turns == ["logo"]
 
@@ -406,14 +437,14 @@ def test_a_busy_server_gives_the_report_without_logo_this_time(
     """Tour pas venu en DECODING_WAIT secondes : le rapport sort sans logo, rien n'est gardé ;
     le rapport suivant a son logo."""
     lock = tmp_path / "decodage.lock"
-    monkeypatch.setattr(photos, "DECODING_LOCK", lock)
-    monkeypatch.setattr(photos, "DECODING_WAIT", 0.1)
+    monkeypatch.setattr(decoding, "DECODING_LOCK", lock)
+    monkeypatch.setattr(decoding, "DECODING_WAIT", 0.1)
     with open(lock, "a", encoding="utf-8") as other:
         fcntl.flock(other, fcntl.LOCK_EX)  # un autre processus de l'application décode
         data = report.build(done, produced_at=PRODUCED)
     assert (data.company, data.logo) == ("Sanitaires Fictifs Sàrl", None)
     assert "serveur occupé, logo laissé de côté" in caplog.text
-    assert report._logo.cache_info().currsize == 0
+    assert logo.for_paper.cache_info().currsize == 0
     assert report.build(done, produced_at=PRODUCED).logo is not None
 
 
@@ -502,13 +533,15 @@ def test_many_time_ranges_on_one_day_still_give_the_report(office, bureau, techn
         assert expected in content, expected
 
 
-def test_the_report_keeps_the_entered_hours_whatever_the_counted_duration(office, done, company):
-    """Lot F6 (FR-019) : le rapport garde les heures saisies ; la durée comptée, les heures
-    facturables et le dépassement restent au bureau."""
+def test_a_counted_duration_replaces_the_entered_hours_in_the_report(office, done, company):
+    """Lot F6 (FR-019), précisé par le cahier de recette (V4, 22.12.2026) : une durée comptée
+    est la seule durée du rapport, trajet compris ; les heures facturables et le dépassement
+    restent au bureau."""
     Intervention.objects.filter(pk=done.pk).update(counted_minutes=150)
     content = _text(_pdf(office.get(_url(done))))
-    assert "Total : 6 h" in content
-    for hidden in ("Durée comptée", "2 h 30", "facturable", "Dépassement"):
+    assert "Durée : 2 h 30, trajet compris" in content
+    assert "Total : 6 h" not in content
+    for hidden in ("Durée comptée", "facturable", "Dépassement", "Durée à facturer"):
         assert hidden not in content, hidden
 
 
@@ -551,7 +584,10 @@ def test_the_detail_page_offers_the_report(office, done):
     page = office.get(f"/interventions/{done.number}/").content.decode()
     # Un lien ordinaire : le serveur demande le téléchargement (Content-Disposition) ; si la
     # session a pris fin, le navigateur affiche la connexion au lieu d'en faire un fichier.
-    assert f'<a class="button secondary" href="/interventions/{done.number}/rapport.pdf">' in page
+    assert (
+        f'<a class="button secondary" href="/interventions/{done.number}/rapport.pdf" data-export>'
+        in page
+    )
     assert "Rapport PDF" in page
     assert "seules les photos visibles par le technicien" in page
 
@@ -612,7 +648,8 @@ def test_the_report_shows_the_visits_never_their_remarks_or_reasons(office, bure
     assert (signed.width, signed.height) == visits.IMAGE_SIZE
     assert signed.correction.startswith("Corrigé par le bureau après la signature, le ")
     assert (absent.mention, absent.signature, absent.correction) == ("Client absent", None, "")
-    assert [row.added_after for row in data.material] == [True]
+    (mark,) = (row.added_after for row in data.material)
+    assert mark.startswith("Ajouté après le dernier passage par le bureau, le ")
     assert "Remarque secrète" not in repr(data) and "Motif secret" not in repr(data)
     content = _text(_pdf(office.get(_url(planned))))
     assert "Passages et signatures" in content and f"Signé par {SIGNER}" in content
@@ -641,10 +678,45 @@ def test_hours_added_after_the_last_visit_get_their_own_row(bureau, technicien):
     _hours(planned, technicien, MONDAY, "13:00", "14:00")
     data = report.build(planned, produced_at=PRODUCED)
     assert [(row.spans, row.added_after) for row in data.hours] == [
-        ("08:00–09:00", False),
-        ("13:00–14:00", True),
+        ("08:00–09:00", ""),
+        ("13:00–14:00", "Ajouté après le dernier passage"),
     ]
     assert data.hours_total == "2 h"
+
+
+def test_material_and_photos_forgotten_at_the_signature_say_it(office, bureau, technicien):
+    """Recette R60-1 (D-809) : la ligne et la photo d'après la signature, avec leur auteur et leur
+    heure ; celles que le client a signées ne changent pas."""
+    planned = factories.planned(bureau, [technicien], MONDAY)
+    for label in ("Joint", "Siphon"):
+        if label == "Siphon":
+            planned.refresh_from_db()
+            field_ends.finish(
+                planned,
+                actor=technicien,
+                token=uuid.uuid4(),
+                proof=VisitProof.SIGNATURE,
+                signer_name=SIGNER,
+                strokes=_strokes(200),
+            )
+        fieldwork.add_material(
+            planned, actor=technicien, token=uuid.uuid4(), quantity="1", unit="pce", label=label
+        )
+        photo = photos.reduce(files.image(f"{label}.jpg", "JPEG", (64, 48)))
+        fieldwork.add_photos(planned, [photo], actor=technicien, token=uuid.uuid4())
+    line = planned.material_lines.get(label="Siphon")
+    late = planned.attachments.order_by("pk").last()
+    by = f"après la signature par {technicien.display_name}, le"
+
+    data = report.build(planned, produced_at=PRODUCED)
+
+    at = f"{timezone.localtime(line.created_at):%d.%m.%Y à %H:%M}"
+    assert [row.added_after for row in data.material] == ["", f"Ajouté {by} {at}"]
+    first, second = (photo.caption for photo in data.photos)
+    assert "après la signature" not in first
+    at = f"{timezone.localtime(late.uploaded_at):%d.%m.%Y à %H:%M}"
+    assert second == f"Photo 2 · ajoutée {by} {at}"
+    assert "Ajouté après la signature par" in _text(_pdf(office.get(_url(planned))))
 
 
 def test_without_visits_nothing_is_marked(done):

@@ -3,6 +3,8 @@
 US3, FR-012 à FR-015, FR-021, R3, R6, R7, SC-005, SC-006. Données fictives.
 """
 
+import html
+import re
 import threading
 from datetime import date, time, timedelta
 
@@ -174,9 +176,9 @@ def test_planning_an_absent_worker_gives_an_alert(bureau, technicien, technicien
         version=item.version,
         actor=bureau,
     )
+    # Le motif (« formation ») ne sort pas d'« Absences » (constat R05-3, D-771).
     assert result.absences == [
-        "Attention : absence de Tom Terrain (formation) "
-        "du lundi 14.12.2026 au mardi 15.12.2026 (après-midi)."
+        "Attention : absence de Tom Terrain du lundi 14.12.2026 au mardi 15.12.2026 (après-midi)."
     ]
 
 
@@ -281,8 +283,10 @@ def test_the_form_offers_active_field_workers_only(office, technicien, make_user
     page = office.get(reverse("planning:absences")).content.decode()
     assert "Tom Terrain" in page
     assert "Parti Ailleurs" not in page and "Assis Bureau" not in page
-    for reason in ("Congé (pas déduit des vacances)", "Formation", "Autre"):
-        assert reason in page
+    # D-394 : mots courts dans le formulaire, une seule ligne au téléphone ; l'aide dit la règle.
+    reasons = re.findall(r'<label for="id_reason_\d">.*?>\s*([^<>]+?)\s*</label>', page, re.S)
+    assert reasons == ["Congé", "Formation", "Autre"]
+    assert "Un congé noté ici n'est pas déduit des vacances." in html.unescape(page)
     assert "maladie" not in page.lower() and "santé" in page  # le rappel, jamais un motif
     # E-B1 (D-394) : le Bureau ne saisit pas de congé ; il sait à qui le demander.
     assert "Des vacances ? Demandez à la Direction de les saisir dans « Congés / Vacances »" in page
@@ -300,10 +304,33 @@ def test_adding_from_the_page(office, technicien, bureau):
     assert response.status_code == 302 and response.url == reverse("planning:absences")
     page = office.get(response.url).content.decode()
     assert "Absence enregistrée." in page
-    warning = f"Attention : Tom Terrain a l&#x27;intervention {work.number} le lundi 14.12.2026"
-    assert warning in page
+    # Un avis, puis chaque travail sous l'absence avec son lien, son lieu et son client, tant
+    # qu'il n'est pas déplacé (constats R28-13, R28-14, D-842).
+    text = html.unescape(page).replace("\xa0", " ")
+    assert "Attention : Tom Terrain a un travail prévu ces jours-là, à déplacer" in text
+    listed = html.unescape(office.get(response.url).content.decode())
+    assert f'<span class="nobr">{work.number}</span>,</span></a>' in listed
+    assert f"{work.location.building.street} {work.location.building.number}" in listed
+    assert work.requester.name in listed and "le lundi 14.12.2026" in listed
+    work.refresh_from_db()
+    services.plan_intervention(
+        work,
+        appointment=Appointment(DAY + timedelta(days=9), DAY + timedelta(days=9), "journee"),
+        workers=[technicien],
+        version=work.version,
+        actor=bureau,
+    )
+    assert "À déplacer" not in office.get(response.url).content.decode()
     absence = Absence.objects.get()
     assert (absence.start_date, absence.end_date) == (DAY, DAY + timedelta(days=1))
+
+
+def test_without_anyone_in_the_field_the_page_leads_to_the_employees(office):
+    """Constat R28-19 (D-842) : pas de formulaire à remplir pour rien."""
+    page = html.unescape(office.get(reverse("planning:absences")).content.decode())
+    assert "Personne n'intervient encore sur le terrain" in page
+    assert 'name="start_date"' not in page and "Ajouter une absence" not in page
+    assert f'href="{reverse("staff:list")}">Voir « Employés »' in page
 
 
 def test_an_empty_last_day_means_one_day(office, technicien):
@@ -391,7 +418,8 @@ def test_planning_page_shows_the_absence_alert(office, bureau, technicien):
     )
     assert response.status_code == 302
     page = office.get(response.url).content.decode()
-    assert "Attention : absence de Tom Terrain (autre) le lundi 14.12.2026 (journée)." in page
+    # Sans le motif (constat R05-3, D-771).
+    assert "Attention : absence de Tom Terrain le lundi 14.12.2026 (journée)." in page
 
 
 # Écrans du terrain (FR-021, SC-005) --------------------------------------------------------------

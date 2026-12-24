@@ -216,7 +216,7 @@ def test_the_office_hides_it_and_the_team_no_longer_sees_it(office, field, site,
     _post(field, site, step)
     document = Document.objects.get()
     edit = reverse("worksites:document_edit", args=[site.number, document.pk])
-    data = {"kind": "document", "label": document.label, "has_prices": "on"}
+    data = {"label": document.label, "has_prices": "on", "visibility": "bureau"}
     assert office.post(edit, data).status_code == 302
     document.refresh_from_db()
     assert (document.has_prices, document.team_visible) == (True, False)
@@ -228,7 +228,7 @@ def test_the_office_hides_it_and_the_team_no_longer_sees_it(office, field, site,
 
 def test_the_field_never_uses_the_office_route(field, site, step):
     url = reverse("worksites:document_add", args=[site.number])
-    data = {"file": test_files.pdf("releve.pdf"), "kind": "document", "has_prices": "on"}
+    data = {"uploads": test_files.pdf("releve.pdf"), "has_prices": "on"}
     assert field.post(url, data).status_code == 403
     assert not Document.objects.exists()
 

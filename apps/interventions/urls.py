@@ -12,7 +12,10 @@ urlpatterns = [
     path("nouvelle/", views.create, name="create"),
     path(f"{ONE}/", views.detail, name="detail"),
     path(f"{ONE}/modifier/", views.update, name="update"),
+    # « Le répertoire note encore … dans ce logement » (R09-1, R09-3, D-782).
+    path(f"{ONE}/occupant/", views.occupant, name="occupant"),
     path(f"{ONE}/planifier/", views_planning.plan, name="plan"),
+    path("intervenants-du-jour/", views_planning.workers_day, name="workers_day"),
     path(f"{ONE}/pieces-jointes/", views_attachments.add, name="attachments_add"),
     # Contrôle et facturation (L4, contracts/routes.md) : bureau seulement.
     path(f"{ONE}/statut/", views_billing.status, name="status"),

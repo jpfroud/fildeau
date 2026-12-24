@@ -19,6 +19,7 @@ from apps.documents import services as document_services
 from apps.intake import services as intake_services
 from apps.intake.models import Source
 from apps.interventions import attachments
+from apps.staff import documents as staff_documents
 from apps.staff import photos as staff_photos
 from apps.worksites import files as worksite_files
 from tests import factories
@@ -72,6 +73,10 @@ def _attachment(direction, bureau):
     attachments.add_attachment(intervention, _picture(), kind="document", actor=bureau)
 
 
+def _employee_document(direction, bureau):
+    staff_documents.add(bureau, kind="permis", uploaded=_picture(), actor=direction)
+
+
 def _employee_photo(direction, bureau):
     staff_photos.set_photo(bureau, staff_photos.reduce(_picture()), actor=direction)
 
@@ -89,6 +94,7 @@ ENTRIES = {
     "documents/services.py": (_document, 1),
     "intake/services.py": (_received_order, 1),
     "interventions/attachments.py": (_attachment, 1),
+    "staff/documents.py": (_employee_document, 1),
     "staff/photos.py": (_employee_photo, 1),
     "worksites/files.py": (_worksite, 2),
 }

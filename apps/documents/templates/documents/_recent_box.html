@@ -1,4 +1,5 @@
-{# « Documents récents » du tableau de bord (s1-13, lot F8) : les trois derniers documents rangés que la personne peut ouvrir, l'icône de leur sorte de fichier (PDF rouge, image bleue, comme s1-13), leur nom et « Ajouté aujourd'hui – 10:14 », « hier » ou la date ; « Voir tout » vers la vue « Documents ». #}
+{# « Documents récents » du tableau de bord (s1-13, lot F8) : les trois derniers documents rangés que la personne peut ouvrir, l'icône de leur sorte de fichier (PDF rouge, image bleue, comme s1-13), leur nom, le chantier ou la rue, et le moment de l'ajout (N-F4 et R23-3 de la recette finale ; « Entreprise » pour un document de l'entreprise, « Chantier » lu seulement) ; « Voir tout » vers la vue « Documents ». #}
+{% load shell %}
 <section class="card doc-recent" aria-labelledby="documents-recents">
   <div class="card-head">
     <h2 id="documents-recents" class="card-title i-file dash-title"><span class="dash-title-words">Documents récents</span></h2>
@@ -7,18 +8,19 @@
   {% if box.context.lines %}
     <ul class="doc-recent-rows">
       {% for line in box.context.lines %}
-        <li>
+        <li{% if forloop.counter > box.context.shown %} class="dash-more"{% endif %}>
           <a class="doc-recent-row" href="{{ line.row.url }}">
             {% with kind=line.row.file_kind %}<span class="doc-recent-icon doc-recent-icon--{{ kind }}{% if kind == 'image' %} i-image{% elif kind == 'video' %} i-video{% elif kind == 'sheet' %} i-file{% endif %}" aria-hidden="true">{% if kind == 'pdf' %}PDF{% endif %}</span>{% endwith %}
             <span class="doc-recent-text">
               <span class="doc-recent-title"><span class="visually-hidden">{{ line.row.nature_label }} : </span>{{ line.row.title }}</span>
-              <span class="doc-recent-when">{{ line.added }}</span>
+              <span class="doc-recent-sub"><span class="doc-recent-place">{% if line.row.on_worksite %}<span class="visually-hidden">Chantier </span>{% endif %}{{ line.row.place }}</span> <time class="doc-recent-when" datetime="{{ line.row.at|date:'c' }}"><span class="doc-recent-added">Ajouté </span>{{ line.row.at|day_and_time }}</time></span>
             </span>
           </a>
         </li>
       {% endfor %}
     </ul>
   {% else %}
-    <p class="hint">Aucun document rangé pour l'instant.</p>
+    {# Écran vide (cahier de recette, partie 5.3 ; D-535) : d'où viendront les lignes. #}
+    <p class="hint">Aucun document pour l'instant. Les fichiers et les photos ajoutés aux interventions, aux chantiers ou dans « Documents » s'afficheront ici.</p>
   {% endif %}
 </section>

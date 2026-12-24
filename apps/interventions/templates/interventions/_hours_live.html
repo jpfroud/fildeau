@@ -1,0 +1,6 @@
+{% load intervention_ui %}{# Recettes R10-6 et R10-7 : la pause de midi de l'entreprise comprise dans la plage, dite, avec « Retirer la pause » coché d'avance, puis la durée qui sera enregistrée, lue pendant la saisie (interventions/hours.js ; le serveur refait le calcul). Sans script, la case reste cachée et décochée : rien n'est retiré sans être montré. Jamais « Durée comptée », mot du bureau (FR-021). #}
+<div class="hours-break" data-break="{% break_data %}" data-break-auto="{% if field.form.is_bound %}0{% else %}1{% endif %}" hidden>
+  <p class="hours-break-text" data-break-text></p>
+  <div class="field"><div class="check-line">{{ field }}<label for="{{ field.id_for_label }}"><span>Retirer la pause (<span data-break-length></span>)</span></label></div></div>
+</div>
+<p class="hours-total" data-hours-total aria-live="polite"></p>

@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from apps.directory import history
 from apps.interventions import history as intervention_history
+from apps.interventions.appointments import AppointmentSlot
 from apps.interventions.models import Intervention
 from apps.worksites import services as worksite_services
 from apps.worksites.models import Worksite
@@ -80,7 +81,7 @@ def test_the_requester_sheet_lists_its_interventions_newest_first(office, bureau
     Intervention.objects.filter(pk=older.pk).update(created_at=MOMENT - timedelta(days=3))
     other = factories.intervention(bureau, requester_=factories.requester(name="Sacha Exemple"))
     page = _requester_page(office, regie)
-    block = page[page.index('id="requester-interventions-title"') :]
+    block = page[page.index('id="history-title"') :]
     assert "Interventions (2)" in block
     assert block.index(newer.number) < block.index(older.number)
     assert "Robinet fictif qui goutte" in block and "Fuite fictive au 2e" in block
@@ -102,7 +103,7 @@ def test_only_the_latest_are_listed_with_the_count_and_the_tracking_link(
     for days, item in enumerate(reversed(made)):
         Intervention.objects.filter(pk=item.pk).update(created_at=MOMENT - timedelta(days=days))
     page = _requester_page(office, regie)
-    block = page[page.index('id="requester-interventions-title"') :]
+    block = page[page.index('id="history-title"') :]
     assert "Interventions (3)" in block and "Les 2 plus récentes." in block
     assert made[0].number not in block
     url = reverse("billing:tracking") + "?etat=toutes&amp;demandeur=Exemple+G%C3%A9rance+SA"
@@ -122,15 +123,23 @@ def test_a_building_sheet_shows_its_latest_requests_then_all_of_them(office, bur
     ]
     _received(made)
     block = _history(_building_page(office, building))
-    assert "Historique des demandes (3)" in block and "Les 2 plus récentes." in block
+    assert "Interventions (3)" in block and "Les 2 plus récentes." in block
     assert block.index(made[2].number) < block.index(made[1].number)
     assert made[0].number not in block
     assert '<table class="row-table">' in block and '<th scope="col">Lieu</th>' in block
     assert "Partie commune : Cave" in block and "Reçue le 15.12.2026" in block
+    # Une demande planifiée dit la date de son rendez-vous (R-59, D-539).
+    day = date(2026, 12, 18)
+    Intervention.objects.filter(pk=made[2].pk).update(
+        appointment_start_date=day,
+        appointment_end_date=day,
+        appointment_slot=AppointmentSlot.JOURNEE,
+    )
+    assert "Rendez-vous le 18.12.2026" in _history(_building_page(office, building))
     url = f"{reverse('billing:tracking')}?etat=toutes&amp;immeuble={building.pk}"
     assert (
         f'<a class="see-all" href="{url}">Voir toutes<span class="visually-hidden"> les 3 '
-        "demandes de cet immeuble</span></a>"
+        "interventions de cet immeuble</span></a>"
     ) in block
 
 
@@ -139,7 +148,7 @@ def test_a_place_sheet_links_to_its_own_requests(office, bureau, monkeypatch):
     location = factories.location(designation="21")
     _received([factories.intervention(bureau, location_=location) for _ in range(2)])
     block = _history(_place_page(office, location))
-    assert "Historique des demandes (2)" in block
+    assert "Interventions (2)" in block
     assert '<th scope="col">Lieu</th>' not in block
     assert f"?etat=toutes&amp;lieu={location.pk}" in block and "de ce lieu" in block
 
@@ -148,10 +157,10 @@ def test_a_short_history_shows_everything_without_link(office, bureau):
     location = factories.location()
     factories.intervention(bureau, location_=location)
     block = _history(_place_page(office, location))
-    assert "Historique des demandes (1)" in block
+    assert "Interventions (1)" in block
     assert "Voir toutes" not in block and "plus récentes" not in block
     empty = _history(_place_page(office, factories.location()))
-    assert "Historique des demandes (0)" in empty and "Aucune demande pour ce lieu." in empty
+    assert "Interventions (0)" in empty and "Aucune intervention pour ce lieu." in empty
 
 
 def test_the_building_sheet_lists_its_worksites_with_their_state(office, bureau):
@@ -179,6 +188,25 @@ def test_a_place_sheet_has_no_worksite_block(office):
     location = factories.location()
     page = office.get(reverse("directory:location", args=[location.pk])).content.decode()
     assert 'id="building-worksites-title"' not in page
+
+
+def test_the_long_history_comes_after_the_other_blocks(office, bureau):
+    """A-G3, point 4 de f4 dans « décidé contre fait » : au téléphone, « Entretiens »,
+    « Documents » et « Chantiers » venaient après les vingt cartes d'interventions ; l'historique
+    passe maintenant après les autres blocs, sur la fiche d'un lieu comme d'un immeuble."""
+    location = factories.location()
+    factories.intervention(bureau, location_=location)
+    factories.maintenance_rule(bureau, location)
+    factories.document(bureau, location=location)
+    factories.document(bureau, name="plan-fictif.pdf", building=location.building)
+    page = office.get(reverse("directory:location", args=[location.pk])).content.decode()
+    history_at = page.index('id="history-title"')
+    assert page.index('id="entretiens-lieu"') < history_at
+    assert page.index('id="doc-box-title"') < history_at
+    page = _building_page(office, location.building)
+    history_at = page.index('id="history-title"')
+    assert page.index('id="building-worksites-title"') < history_at
+    assert page.index('id="doc-box-title"') < history_at
 
 
 def test_the_field_never_opens_the_directory(field, bureau):

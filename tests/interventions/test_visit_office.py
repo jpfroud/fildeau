@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from apps.interventions import billing, corrections, fieldwork
 from apps.interventions.models import ContinueReason, Status, Visit, VisitProof
-from tests import factories, field_ends
+from tests import factories, field_ends, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -87,7 +87,7 @@ def _fiche(client, intervention) -> str:
 
 
 def _section(page) -> str:
-    found = re.search(r'<section aria-labelledby="passages">.*?</section>', page, re.S)
+    found = re.search(r'<section[^>]*aria-labelledby="passages"[^>]*>.*?</section>', page, re.S)
     return found.group(0) if found else ""
 
 
@@ -102,7 +102,7 @@ def test_the_fiche_lists_each_visit_in_order_with_its_proof(
     )
     first, second = Visit.objects.order_by("recorded_at", "pk")
 
-    section = _section(_fiche(office, planned))
+    section = _section(pages.as_read(_fiche(office, planned)))
 
     assert section.index("À poursuivre ·") < section.index("Intervention terminée ·")
     assert f"enregistré par {technicien.display_name}" in section

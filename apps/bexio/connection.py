@@ -59,6 +59,12 @@ def current(request) -> Connection | None:
     return cached
 
 
+def reread(request) -> Connection | None:
+    """La connexion relue après un refus de bexio, qui a pu la mettre « À renouveler »."""
+    request._bexio_connection = load()
+    return request._bexio_connection
+
+
 def load() -> Connection | None:
     return Connection.objects.select_related("connected_by").first()
 

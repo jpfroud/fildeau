@@ -22,10 +22,17 @@ urlpatterns = [
         views_conversation.retract,
         name="retract",
     ),
+    path(
+        "<int:pk>/messages/<int:message_id>/pouce/",
+        views_conversation.thumbs_up,
+        name="thumbs_up",
+    ),
     path("<int:pk>/membres/", views.members, name="members"),
+    path("<int:pk>/membres/<int:user_id>/retirer/", views.take_out, name="take_out"),
     path("<int:pk>/rejoindre/", views.join, name="join"),
     path("<int:pk>/archiver/", views.archive, name="archive"),
     path("<int:pk>/reactiver/", views.reactivate, name="reactivate"),
     path("fichiers/<int:pk>/", views_conversation.file, name="file"),
+    path("fichiers/<int:pk>/voir/", views_conversation.photo_open, name="photo_open"),
     path("fichiers/<int:pk>/vignette/", views_conversation.thumb, name="thumb"),
 ]

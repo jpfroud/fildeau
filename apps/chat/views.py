@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db.models import F
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,9 +16,10 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.seen import locked
 from apps.interventions.colors import short_name
 
-from . import display, services, unread
+from . import display, links, services, unread
 from .access import can_manage, can_see_members, group_or_404, membership_of
 from .forms import AddMembersForm, GroupForm, RenameForm
 from .models import Group, Membership
@@ -69,7 +70,8 @@ def _rows(user) -> tuple[list[Row], list[Row]]:
 def groups(request):
     """« Groupes de discussion » : ses groupes actifs, puis « Groupes archivés »."""
     active, archived = _rows(request.user)
-    context = {"active": active, "archived": archived}
+    # R-5 : la Direction voit « Tous les groupes » ; une liste vide l'y renvoie.
+    context = {"active": active, "archived": archived, "sees_all": request.user.allows("direction")}
     return render(request, "chat/list.html", context)
 
 
@@ -123,22 +125,38 @@ def _members_page(request, group, membership, *, status=200, **forms):
     memberships = list(
         group.memberships.select_related("user__company", "added_by").order_by("added_at", "id")
     )
+    # « Accès terminé » (R40-3, D-704) : un compte fermé, pour tous les membres, comme avant ; la
+    # fin d'accès d'un sous-traitant, pour le bureau seul (les autres la verraient sans raison).
+    office = request.user.is_office
+    for item in memberships:
+        item.ended = display.access_ended(item.user) if office else not item.user.is_active
     context = {
         "group": group,
         "membership": membership,
         "memberships": memberships,
         "manager": manager,
+        # R-67 : pourquoi un sous-traitant entre et sort tout seul, dit au gestionnaire seul.
+        "member_reason": links.member_reason(group) if manager else "",
         "rename_form": forms.get("rename_form") or RenameForm(initial={"name": group.name}),
         "add_form": forms.get("add_form") or AddMembersForm(group=group),
     }
     return render(request, "chat/members.html", context, status=status)
 
 
+def _not_yet_members(chosen: list[str], group) -> list[str]:
+    """Les personnes choisies sans celles déjà membres, qu'une autre page vient peut-être
+    d'ajouter : la liste refusait alors tout l'envoi (« Sélectionnez un choix valide »)."""
+    present = {str(pk) for pk in group.memberships.values_list("user_id", flat=True)}
+    return [value for value in chosen if value not in present]
+
+
 @authenticated
 @require_http_methods(["GET", "HEAD", "POST"])
 def members(request, pk):
     """Membres d'un groupe (FR-002, FR-002a, FR-020) : visibles des membres et de la
-    Direction ; changés par le bureau du groupe ou la Direction, groupe actif seulement."""
+    Direction ; changés par le bureau du groupe ou la Direction, groupe actif seulement. Deux
+    personnes à la fois : le nom de l'une n'efface pas celui de l'autre, et une personne déjà
+    ajoutée n'arrête pas les autres (D-710)."""
     group = group_or_404(pk)
     membership = membership_of(request.user, group)
     if not can_see_members(request.user, membership):
@@ -150,13 +168,23 @@ def members(request, pk):
     action = request.POST.get("action")
     try:
         if action == "add":
-            form = AddMembersForm(request.POST, group=group)
-            if not form.is_valid():
-                return _members_page(request, group, membership, status=400, add_form=form)
-            added = services.add_members(
-                group, actor=request.user, users=form.cleaned_data["members"]
-            )
-            messages.success(request, "Membres ajoutés." if len(added) > 1 else "Membre ajouté.")
+            chosen = request.POST.getlist("members")
+            missing = _not_yet_members(chosen, group)
+            added = []
+            if missing or not chosen:
+                data = request.POST.copy()
+                data.setlist("members", missing)
+                form = AddMembersForm(data, group=group)
+                if not form.is_valid():
+                    return _members_page(request, group, membership, status=400, add_form=form)
+                people = form.cleaned_data["members"]
+                added = services.add_members(group, actor=request.user, users=people)
+            if added:
+                text = "Membres ajoutés." if len(added) > 1 else "Membre ajouté."
+                messages.success(request, text)
+            else:
+                who = "Cette personne fait" if len(chosen) == 1 else "Ces personnes font"
+                messages.info(request, f"{who} déjà partie du groupe.")
         elif action == "remove":
             user_id = request.POST.get("user", "")
             if not user_id.isdecimal() or len(user_id) > 18:  # aucun identifiant n'est plus long
@@ -168,11 +196,18 @@ def members(request, pk):
                 return redirect("chat:groups")
             messages.success(request, f"{short_name(person)} ne fait plus partie du groupe.")
         elif action == "rename":
-            form = RenameForm(request.POST)
+            group = locked(request, Group.objects.all(), pk=pk)
+            if not group.is_active:
+                raise services.Archived
+            form = RenameForm(request.POST, initial={"name": group.name})
             if not form.is_valid():
-                return _members_page(request, group, membership, status=400, rename_form=form)
+                status = 200 if form.has_error(NON_FIELD_ERRORS, "stale") else 400
+                return _members_page(request, group, membership, status=status, rename_form=form)
             services.rename(group, actor=request.user, name=form.cleaned_data["name"])
             messages.success(request, "Groupe renommé.")
+            # Le formulaire part avec « #renommer », pour qu'un refus se lise sur sa carte ; le
+            # message, lui, est en haut de la page.
+            return redirect(f"{reverse('chat:members', args=[group.pk])}#contenu")
         else:
             return HttpResponseBadRequest()
     except services.Archived:
@@ -181,7 +216,7 @@ def members(request, pk):
     except ValidationError as error:
         rename_form = None
         if action == "rename":
-            rename_form = RenameForm(request.POST)
+            rename_form = RenameForm(request.POST, initial={"name": group.name})
             rename_form.is_valid()
             rename_form.add_error("name", error)
         else:
@@ -189,6 +224,26 @@ def members(request, pk):
                 messages.error(request, text)
         return _members_page(request, group, membership, status=400, rename_form=rename_form)
     return redirect("chat:members", group.pk)
+
+
+@direction
+@require_POST
+def take_out(request, pk, user_id):
+    """« Retirer » depuis le compte d'une personne qui change de rôle ou qui part (FR-031) : d'un
+    groupe archivé aussi, puis retour à la liste de ses groupes. Un sous-traitant quitte un groupe
+    par les étapes de ses chantiers : 404 ici."""
+    group = group_or_404(pk)
+    person = get_object_or_404(get_user_model().objects.staff(), pk=user_id)
+    try:
+        services.remove_member(group, actor=request.user, user=person, even_archived=True)
+    except ValidationError as error:
+        for text in error.messages:
+            messages.error(request, text)
+    else:
+        messages.success(
+            request, f"{person.display_name} ne fait plus partie du groupe « {group.name} »."
+        )
+    return redirect("accounts:open_work", pk=person.pk)
 
 
 @direction

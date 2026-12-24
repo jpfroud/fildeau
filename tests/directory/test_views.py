@@ -100,6 +100,14 @@ def test_building_address_correction_is_journaled_with_values(office, bureau):
     )
 
 
+def test_the_building_form_reads_like_a_new_intervention(office):
+    """« N° » sur la même ligne que « Rue », même au téléphone (constat R09-17)."""
+    url = reverse("directory:building_update", args=[factories.building().pk])
+    page = office.get(url).content.decode()
+    assert '<label for="id_number">N°' in page
+    assert "Numéro" not in page and page.count('class="field-row pair"') == 3
+
+
 def test_building_corrected_to_a_known_address_is_refused(office):
     factories.building(street="Rue des Essais", number="4")
     typo = factories.building(street="Rue des Esais", number="4")
@@ -123,8 +131,58 @@ def test_location_correction(office):
     assert (logement.floor, logement.designation) == ("3", "31")
 
 
+def test_the_person_sheet_is_in_cards_with_modify_on_its_page(office, bureau):
+    """C-G7, point 12 de f4 dans « décidé contre fait » : la fiche d'une personne a le dessin de
+    celle d'une régie : coordonnées et remarques en cartes, « Modifier » sur sa page, ses
+    logements en rangées ; le formulaire n'est plus sur la fiche."""
+    person = factories.person(
+        phone="000 000 00 01", email="essai@exemple.test", notes="Clé chez le concierge"
+    )
+    logement = factories.location(floor="2", designation="21")
+    services.record_occupant(
+        location=logement, person=person, start_date=date(2026, 1, 1), actor=bureau
+    )
+    sheet = office.get(reverse("directory:person", args=[person.pk])).content.decode()
+    update = reverse("directory:person_update", args=[person.pk])
+    contact = sheet.split('<section class="info-card i-phone" aria-labelledby="person-contact">')
+    assert (
+        len(contact) == 2 and "000 000 00 01" in contact[1] and "essai@exemple.test" in contact[1]
+    )
+    assert '<section class="info-card i-file" aria-labelledby="person-notes">' in sheet
+    assert f'<a class="button secondary i-edit" href="{update}">Modifier</a>' in sheet
+    homes = sheet.split('<section class="dir-block" aria-labelledby="person-homes">')
+    assert len(homes) == 2
+    location = reverse("directory:location", args=[logement.pk])
+    assert f'<a class="row-card" href="{location}">' in homes[1]
+    assert 'name="phone"' not in sheet and 'name="notes"' not in sheet
+    page = office.get(update).content.decode()
+    for name in ("name", "phone", "email", "notes"):
+        assert f'name="{name}"' in page, name
+    data = {"name": person.name, "phone": "000 999 99 99", "email": "", "notes": ""}
+    response = office.post(update, data)
+    assert response.status_code == 302 and response["Location"] == reverse(
+        "directory:person", args=[person.pk]
+    )
+    person.refresh_from_db()
+    assert person.phone == "000 999 99 99"
+
+
+@pytest.mark.parametrize(
+    ("kind", "label"),
+    [("logement", "N° ou nom du logement"), ("partie_commune", "Emplacement")],
+)
+def test_location_page_says_the_short_label_of_its_kind(office, kind, label):
+    """Le libellé court de la nature du lieu, comme dans « Nouvelle intervention » (D-468)."""
+    place = factories.location(kind=kind, designation="Buanderie")
+    page = office.get(reverse("directory:location_update", args=[place.pk])).content.decode()
+    assert f'<label for="id_designation">{label}</label>' in page
+    assert "N° ou désignation du logement" not in page
+
+
 def test_person_details_correction_is_journaled_without_values(office, bureau):
     person = factories.person(phone="000 000 00 00")
+    # Adresse de la fiche : une page ouverte avant le déploiement y envoie encore son formulaire
+    # (D-071) ; il est reçu comme sur « Modifier ».
     response = office.post(
         reverse("directory:person", args=[person.pk]),
         {"name": person.name, "phone": "000 999 99 99", "email": "", "notes": ""},
@@ -218,7 +276,7 @@ def test_location_corrected_to_an_existing_place_is_refused(office):
         reverse("directory:location_update", args=[other.pk]), {"floor": "2e", "designation": "21"}
     )
     assert response.status_code == 200
-    assert "Ce lieu existe déjà dans cet immeuble." in response.content.decode()
+    assert "Ce lieu existe déjà dans cet immeuble : " in response.content.decode()
     other.refresh_from_db()
     assert other.designation == "22"
 
@@ -282,4 +340,4 @@ def test_the_search_lists_only_the_groups_it_found(office):
     short = office.get(reverse("directory:index"), {"q": "z"}).content.decode()
     assert "Tapez au moins deux lettres." in short
     sheet = office.get(reverse("directory:building", args=[building.pk])).content.decode()
-    assert "Modifier l'adresse ou la régie" in sheet and "Corriger" not in sheet
+    assert "Modifier l'immeuble" in sheet and "Corriger" not in sheet

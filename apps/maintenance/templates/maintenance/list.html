@@ -7,23 +7,23 @@
   {# Entretiens périodiques (spec 014, D-256) : onglet de la rubrique « Bons régie / Demandes », #}
   {# « Nouvel entretien » en tête ; filtre par état en contrôle segmenté ; une rangée par #}
   {# entretien au style de la liste « Employés » (s1-16), triée par prochaine échéance (FR-014). #}
+  <div class="list-bar">{% section_tabs %}</div>
+  {# TAB-F8 (D-439) : le bouton sur la rangée des états, jamais seul sur une rangée de plus. #}
   <div class="list-bar">
-    {% section_tabs %}
+    <nav class="filter-links rule-states" aria-label="État des entretiens">
+      {% for key, label, count, selected in filters %}<a href="{% url 'maintenance:list' %}{% if key != 'actifs' %}?etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count|count_text }})</a>{% endfor %}
+    </nav>
     <a class="button i-plus" href="{% url 'maintenance:create' %}">Nouvel entretien</a>
   </div>
-  <nav class="filter-links rule-states" aria-label="État des entretiens">
-    {% for key, label, count, selected in filters %}<a href="{% url 'maintenance:list' %}{% if key != 'actifs' %}?etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
-  </nav>
   {% if rows %}
-    {% if state == "actifs" %}<p class="hint">Les prochaines échéances d'abord. La demande de chaque échéance arrive dans « À planifier » le jour indiqué.</p>{% endif %}
+    {% if state == "actifs" %}<p class="hint rule-hint">Les prochaines échéances d'abord. La demande de chaque échéance arrive dans « À planifier » le jour où elle est prévue, avant la date à faire.</p>{% endif %}
     <ul class="staff-list rule-list">
       {% for row in rows %}<li>{% include "maintenance/_row.html" %}</li>{% endfor %}
     </ul>
+  {# Liste vide (B-F13) : une carte, le calendrier des entretiens, une phrase, puis l'action suivante. #}
   {% elif state == "actifs" %}
-    <p>Aucun entretien. Ajoutez-en un ici, ou depuis la fiche d'un lieu du répertoire.</p>
-  {% elif state == "suspendus" %}
-    <p>Aucun entretien suspendu.</p>
+    <div class="card empty-state"><span class="row-icon i-calendar" aria-hidden="true"></span><p>Aucun entretien. Ajoutez-en un ici, ou depuis la fiche d'un lieu du répertoire.</p><a class="button secondary" href="{% url 'maintenance:create' %}">Nouvel entretien</a></div>
   {% else %}
-    <p>Aucun entretien arrêté.</p>
+    <div class="card empty-state"><span class="row-icon i-calendar" aria-hidden="true"></span><p>{% if state == "suspendus" %}Aucun entretien suspendu.{% else %}Aucun entretien arrêté ni terminé.{% endif %}</p><a class="button secondary" href="{% url 'maintenance:list' %}">Voir les entretiens actifs</a></div>
   {% endif %}
 {% endblock %}

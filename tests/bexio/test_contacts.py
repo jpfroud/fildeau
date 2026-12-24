@@ -1,6 +1,7 @@
 """US3 : relier le répertoire aux contacts bexio (FR-010 à FR-014), sans choix automatique."""
 
 import time
+from html import unescape
 
 import pytest
 
@@ -48,6 +49,39 @@ def test_search_shows_homonyms_and_links_nothing_by_itself(
     assert "Aucun contact bexio" in search_page(client, requester, "Inconnu Fictif")
 
 
+def test_the_contact_search_says_what_happened(linked, bexio_fake, login_client, bureau, requester):
+    """Constat R21-6 : la recherche suit la frappe et garde « Chercher » ; une panne n'est jamais
+    « aucun contact », et une seule lettre ne demande rien à bexio."""
+    client = login_client(bureau)
+
+    def found(text: str) -> str:
+        page = unescape(search_page(client, requester, text))
+        assert '<button type="submit" class="secondary">Chercher</button>' in page
+        return page[page.index('id="bx-found"') : page.index("</main>")]
+
+    assert found("Gérance").count('name="contact"') == 2
+    sent = len(bexio_fake.requests)
+    assert "Aucun contact" not in found("G")
+    assert len(bexio_fake.requests) == sent
+    bexio_fake.mode = "down"
+    failed = found("Gérance")
+    assert "bexio ne répond pas pour l'instant." in failed and "Aucun contact" not in failed
+
+
+def test_typing_after_a_lost_access_goes_back_to_the_requester(
+    linked, bexio_fake, login_client, bureau, requester
+):
+    client = login_client(bureau)
+    url = f"/bexio/demandeurs/{requester.pk}/contact/"
+    bexio_fake.mode = "unauthorized"
+    typing = {"HX-Request": "true"}
+    assert "à reconnecter par la Direction" in unescape(
+        client.get(url, {"q": "Gérance"}, headers=typing).content.decode()
+    )
+    answer = client.get(url, {"q": "Gérance SA"}, headers=typing)
+    assert answer.headers["HX-Redirect"] == f"/repertoire/demandeurs/{requester.pk}/"
+
+
 def test_link_only_after_an_explicit_choice_read_again(
     linked, bexio_fake, login_client, bureau, requester
 ):
@@ -74,7 +108,7 @@ def test_the_contact_box_comes_right_after_the_contact_details(
     client.post(f"/bexio/demandeurs/{requester.pk}/contact/", {"contact": first["id"]})
     page = client.get(f"/repertoire/demandeurs/{requester.pk}/").content.decode()
     contact = page.index('class="bx-requester"')
-    assert contact < page.index('id="requester-interventions-title"')
+    assert contact < page.index('id="history-title"')
     box = page[contact : page.index("</section>", contact)]
     assert box.index('<details class="remove">') < box.index('class="danger">Défaire le lien')
     assert f'href="/repertoire/demandeurs/{requester.pk}/"' in box  # « Annuler » : la même fiche

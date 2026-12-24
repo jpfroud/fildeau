@@ -9,14 +9,16 @@ tournent hors de la transaction de la requête : un appel à bexio ne garde aucu
 import secrets
 import time
 from functools import wraps
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django_htmx.http import HttpResponseClientRedirect
 
 from apps.core.middleware import content_security_policy
 from apps.core.policies import access_policy
@@ -68,7 +70,7 @@ def _chosen(request, name: str) -> int | None:
     return client.read_id({"id": request.POST.get(name, "")})
 
 
-def _settings_page(request, *, articles=None, query=""):
+def _settings_page(request, *, articles=None, query="", refusal=""):
     connection = bexio_connection.current(request)
     context = {
         "connection": connection,
@@ -79,6 +81,7 @@ def _settings_page(request, *, articles=None, query=""):
         "old": sync.last_sync_is_old(connection),
         "articles": articles,
         "query": query,
+        "refusal": refusal,
     }
     response = render(request, "bexio/settings.html", context)
     response.headers["Content-Security-Policy"] = content_security_policy(
@@ -177,35 +180,44 @@ def disconnect(request):
     return redirect("bexio:settings")
 
 
+def _find_articles(connection, query: str) -> list[dict]:
+    """Articles dont le nom ou le code contient le texte, chacun une fois (vingt au plus)."""
+    api, found = bexio_connection.Api(connection), {}
+    for field in ("intern_name", "intern_code"):
+        rows = api.post(
+            f"/2.0/article/search?limit={ARTICLES_MAX}",
+            [{"field": field, "value": query, "criteria": "like"}],
+            expect=list,
+        )
+        for row in rows:
+            identifier = client.read_id(row)
+            if identifier is not None and identifier not in found:
+                found[identifier] = {
+                    "id": identifier,
+                    "code": str(row.get("intern_code", "")),
+                    "name": str(row.get("intern_name", "")),
+                }
+    return list(found.values())[:ARTICLES_MAX]
+
+
 @bexio_view("direction")
 @require_GET
 def articles(request):
-    """Articles de bexio dont le code ou le nom contient le texte cherché (FR-008)."""
+    """Articles de bexio dont le code ou le nom contient le texte cherché (FR-008), pendant la
+    frappe ou par « Chercher » (constat R57-12). Un refus de bexio se lit à leur place, jamais
+    « aucun article » ; un accès retiré pendant la frappe rouvre l'onglet, qui le dit."""
     query = request.GET.get("q", "").strip()[:100]
     connection = bexio_connection.current(request)
-    found = []
+    found, refusal = None, ""
     if len(query) >= 2 and bexio_connection.usable(connection):
-        api = bexio_connection.Api(connection)
         try:
-            for field in ("intern_name", "intern_code"):
-                rows = api.post(
-                    f"/2.0/article/search?limit={ARTICLES_MAX}",
-                    [{"field": field, "value": query, "criteria": "like"}],
-                    expect=list,
-                )
-                for row in rows:
-                    identifier = client.read_id(row)
-                    if identifier is not None and identifier not in {item["id"] for item in found}:
-                        found.append(
-                            {
-                                "id": identifier,
-                                "code": str(row.get("intern_code", "")),
-                                "name": str(row.get("intern_name", "")),
-                            }
-                        )
+            found = _find_articles(connection, query)
         except BexioError as error:
-            messages.error(request, error.message)
-    return _settings_page(request, articles=found[:ARTICLES_MAX], query=query)
+            refusal = error.message
+            connection = bexio_connection.reread(request)
+    if request.htmx and not bexio_connection.usable(connection):
+        return HttpResponseClientRedirect(reverse("bexio:settings"))
+    return _settings_page(request, articles=found, query=query, refusal=refusal)
 
 
 @bexio_view("direction")
@@ -235,12 +247,26 @@ def article(request):
 # --- Contacts (US3, FR-010 à FR-014) ----------------------------------------------------------
 
 
+def _after(request, requester) -> tuple[str, str]:
+    """``(pour, adresse)`` : la préparation de facture d'où l'on vient (« ?pour=2026-0315 »), où
+    l'on revient une fois le contact relié (R21-2) ; sinon la fiche du demandeur."""
+    asked = request.GET.get("pour", "")
+    for name in ("bexio:intervention_draft", "bexio:worksite_draft"):
+        try:
+            return asked, reverse(name, args=[asked])
+        except NoReverseMatch:
+            continue
+    return "", reverse("directory:requester", args=[requester.pk])
+
+
 def _usable_or_back(request, requester):
     connection = bexio_connection.current(request)
     if bexio_connection.usable(connection):
         return connection, None
     messages.error(request, client.MESSAGES[Problem.RENEW])
-    return None, redirect("directory:requester", pk=requester.pk)
+    _asked, back = _after(request, requester)
+    # Pendant la frappe (constat R21-6), la page entière revient à la fiche, qui dit pourquoi.
+    return None, HttpResponseClientRedirect(back) if request.htmx else redirect(back)
 
 
 def _contact_search(request, pk):
@@ -250,15 +276,19 @@ def _contact_search(request, pk):
     if back:
         return back
     query = request.GET.get("q", requester.name).strip()[:100]
-    found = None
+    found, refusal = None, ""
     if len(query) >= 2:
         try:
             found = contacts.search(connection, query)
         except BexioError as error:
-            messages.error(request, error.message)
+            refusal = error.message  # à la place des contacts, jamais « aucun contact »
+    asked, after = _after(request, requester)
     context = {
         "requester": requester,
+        "asked": asked,
+        "after": after,
         "query": query,
+        "refusal": refusal,
         "contacts": found,
         "homonyms": bool(found) and any(item.homonym for item in found),
     }
@@ -274,7 +304,11 @@ def _contact_link(request, pk):
     chosen = _chosen(request, "contact")
     if chosen is None:
         messages.error(request, "Choisissez un contact dans la liste.")
-        return redirect("bexio:contact_search", pk=requester.pk)
+        asked, _back = _after(request, requester)
+        kept = {"q": request.GET.get("q", ""), "pour": asked}
+        query = urlencode({name: value for name, value in kept.items() if value})
+        page = reverse("bexio:contact_search", args=[requester.pk])
+        return redirect(f"{page}?{query}" if query else page)
     try:
         contact = contacts.read(connection, chosen)
     except BexioError as error:
@@ -282,10 +316,10 @@ def _contact_link(request, pk):
             messages.error(request, "Ce contact n'existe plus dans bexio : rien n'a été relié.")
         else:
             messages.error(request, error.message)
-        return redirect("directory:requester", pk=requester.pk)
+        return redirect(_after(request, requester)[1])
     contacts.link(requester, contact, connection=connection, actor=request.user)
     messages.success(request, f"Relié au contact bexio n° {contact.nr} ({contact.name}).")
-    return redirect("directory:requester", pk=requester.pk)
+    return redirect(_after(request, requester)[1])
 
 
 @bexio_view("office")
@@ -316,10 +350,12 @@ def contact_create(request, pk):
     connection, back = _usable_or_back(request, requester)
     if back:
         return back
+    asked, after = _after(request, requester)
+    context = {"requester": requester, "asked": asked, "after": after}
     if request.method != "POST":
         form = ContactCreateForm(initial=contacts.prefill(requester))
         form.offer_confirm(None)
-        return render(request, "bexio/contact_create.html", {"requester": requester, "form": form})
+        return render(request, "bexio/contact_create.html", context | {"form": form})
     form = ContactCreateForm(request.POST)
     homonyms = []
     if form.is_valid():
@@ -332,11 +368,11 @@ def contact_create(request, pk):
                 messages.success(
                     request, f"Contact créé dans bexio (n° {link.contact_nr}) et relié."
                 )
-                return redirect("directory:requester", pk=requester.pk)
+                return redirect(after)
         except BexioError as error:
             form.add_error(None, f"Rien n'a été créé. {error.message}")
     form.offer_confirm(homonyms)
-    context = {"requester": requester, "form": form, "homonyms": homonyms}
+    context |= {"form": form, "homonyms": homonyms}
     return render(request, "bexio/contact_create.html", context)
 
 
@@ -380,6 +416,16 @@ def intervention_draft(request, number):
     if request.method != "POST":
         return _draft_page(request, plan, connection)
     return _prepare(request, plan, connection, f"#i-{item.number}", "bexio:intervention_draft")
+
+
+@bexio_view("office")
+@require_POST
+def intervention_seen(request, number):
+    """« C'est vu » : l'écart entre le brouillon et la facture est réglé ou voulu (R21-3)."""
+    item = get_object_or_404(interventions_visible_to(request.user), number=number)
+    if drafts.mark_seen(item, actor=request.user):
+        messages.success(request, "C'est noté : plus rien à vérifier pour cette facture.")
+    return redirect("interventions:detail", number=item.number)
 
 
 @bexio_view("office")
@@ -464,7 +510,7 @@ def refresh(request):
         messages.error(request, f"Relecture interrompue. {result.message}")
     else:
         parts = (
-            _count(result.read, "brouillon relu", "brouillons relus", "aucun brouillon à relire"),
+            _count(result.drafts, "brouillon relu", "brouillons relus", "aucun brouillon à relire"),
             _count(
                 result.invoiced,
                 "facture passée « Facturée »",

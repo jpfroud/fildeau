@@ -13,8 +13,11 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.seen import locked_row, reopen, sentences
 from apps.interventions.access import interventions_assigned_to
-from apps.interventions.models import Intervention, duration_label
+from apps.interventions.forms_field import StartForm
+from apps.interventions.models import Intervention, Status, duration_label
+from apps.interventions.planning import name_order
 from apps.interventions.services import URGENT_STATUS, NotPlannableError, StaleVersionError
 from apps.interventions.views_field import route_url
 
@@ -26,9 +29,9 @@ authenticated = access_policy("authenticated")
 office = access_policy("office")
 direction = access_policy("direction")
 
-STALE_DISPATCH = (
-    "Cette demande a été modifiée par quelqu'un d'autre entre-temps : l'urgence n'est pas "
-    "envoyée. Rechargez la page pour voir la dernière version, puis envoyez-la de nouveau."
+STALE_DISPATCH = reopen(
+    "Cette intervention a été modifiée par quelqu'un d'autre entre-temps : l'urgence n'est pas "
+    "envoyée. Envoyez-la de nouveau depuis sa dernière version."
 )
 NO_LONGER_CURRENT = "Cette urgence n'est plus en cours."
 
@@ -55,6 +58,7 @@ def dispatch(request, number):
     current_dispatch = urgent.open_dispatch(intervention)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
+        alerts = []
         try:
             if data["mode"] == Mode.DESIGNATED:
                 sent = urgent.send_designated(
@@ -67,8 +71,9 @@ def dispatch(request, number):
                     actor=request.user,
                 )
                 done = _designated_message(sent.dispatch, request.user)
-                for alert in [*sent.conflicts, *sent.absences]:
-                    messages.warning(request, str(alert))
+                # Une phrase pour chaque alerte, comme le planning (constat R16-1).
+                alerts = [conflict.message() for conflict in sent.conflicts]
+                alerts += [*sent.absences, urgent.unreached_text([data["worker"]])]
             else:
                 proposal = urgent.propose_to_team(
                     intervention,
@@ -78,6 +83,9 @@ def dispatch(request, number):
                     actor=request.user,
                 )
                 count = proposal.recipients.count()
+                # Qui ne sera pas averti, et lequel (constat R16-2).
+                people = proposal.recipients.order_by("last_name", "first_name", "pk")
+                alerts = [urgent.unreached_text(people)]
                 done = (
                     f"Urgence {intervention.number} proposée à {count} intervenant"
                     f"{'s' if count > 1 else ''} : le premier qui répond la prend."
@@ -85,20 +93,46 @@ def dispatch(request, number):
         except StaleVersionError:
             form.add_error(None, STALE_DISPATCH)
         except NotPlannableError as error:
-            form.add_error(None, str(error))
+            # Le texte seul, jamais la liste entre crochets (recette R28-10, D-631).
+            for text in _errors(error):
+                form.add_error(None, text)
         except ValidationError as error:
             for text in _errors(error):
                 form.add_error(None, text)
         else:
+            # L'envoi d'abord, puis ce qu'il faut savoir : une alerte avant la confirmation se lit
+            # comme un envoi raté (recette R15-1, D-812).
             messages.success(request, done)
+            for alert in filter(None, alerts):
+                messages.warning(request, alert)
             return redirect("interventions:detail", number)
     context = {
         "intervention": intervention,
         "form": form,
         "worker_rows": form.worker_rows(),
         "replaces": current_dispatch,
+        "replaced": _replaced(intervention),
+        "alert_delay": NotificationSettings.load().alert_delay,
+        # « Toute l'équipe » : qui ne sera pas averti, avant l'envoi (constat R16-2).
+        "team_unreached": urgent.unreached_text(
+            urgent.available_workers(timezone.now(), exclude=request.user)
+        ),
     }
     return render(request, "notifications/dispatch.html", context)
+
+
+def _replaced(intervention) -> str:
+    """Le rendez-vous et les personnes que l'envoi à un intervenant remplace (FR-015), dits avant
+    d'envoyer ; vide quand il n'y en a pas."""
+    workers = sorted(
+        (a.worker for a in intervention.assignments.select_related("worker")), key=name_order
+    )
+    names = [worker.display_name for worker in workers]
+    names = " et ".join(filter(None, [", ".join(names[:-1]), *names[-1:]]))
+    if intervention.appointment:
+        people = f", avec {names}" if names else ""
+        return f"Son rendez-vous actuel ({intervention.appointment.label()}{people}) est remplacé."
+    return f"Les personnes prévues ({names}) sont remplacées." if names else ""
 
 
 def _designated_message(dispatch, actor) -> str:
@@ -126,7 +160,7 @@ def resend(request, pk):
     try:
         urgent.resend(found.pk, actor=request.user)
     except ValidationError as error:
-        messages.error(request, " ".join(_errors(error)))
+        messages.error(request, sentences(_errors(error)))
     else:
         messages.success(request, f"Urgence {found.intervention.number} renvoyée.")
     return redirect("interventions:detail", found.intervention.number)
@@ -139,7 +173,7 @@ def withdraw(request, pk):
     try:
         urgent.withdraw(found.pk, actor=request.user)
     except ValidationError as error:
-        messages.error(request, " ".join(_errors(error)))
+        messages.error(request, sentences(_errors(error)))
     else:
         messages.success(
             request,
@@ -154,7 +188,7 @@ def _received(request, pk) -> UrgentDispatch:
     found = (
         UrgentDispatch.objects.filter(pk=pk, recipients=request.user)
         .select_related(
-            "intervention__location__building",
+            "intervention__location__building__concierge",
             "intervention__onsite_contact",
             "worker",
             "sent_by",
@@ -224,7 +258,21 @@ def card(request, pk):
         "slot_spoken": slot_spoken,
         "route": route_url(found.intervention),
         "show_contact": current and found.intervention.onsite_contact_id is not None,
+        # Le concierge de l'immeuble, seulement sans contact sur place (spéc. 023, FR-026).
+        "show_concierge": (
+            current
+            and found.intervention.onsite_contact_id is None
+            and found.intervention.location.building.concierge_id is not None
+        ),
         "answer_form": AnswerForm(),
+        # La suite en grand une fois l'urgence prise, comme sur la fiche (constat R16-5).
+        "start_form": (
+            StartForm()
+            if current
+            and found.state in (State.ACKNOWLEDGED, State.TAKEN)
+            and found.intervention.status == Status.PLANIFIEE
+            else None
+        ),
     }
     return render(request, "notifications/card.html", context)
 
@@ -273,13 +321,13 @@ def take(request, pk):
 @require_http_methods(["GET", "POST"])
 def alert_settings(request):
     """Délai d'alerte au bureau (FR-021, D-219), de 5 à 60 minutes."""
-    current_settings = NotificationSettings.load()
-    form = AlertDelayForm(
-        request.POST or None, initial={"alert_delay": current_settings.alert_delay}
-    )
+    saved = locked_row(request, NotificationSettings)
+    form = AlertDelayForm(request.POST or None, initial={"alert_delay": saved.alert_delay})
     if request.method == "POST" and form.is_valid():
-        urgent.set_alert_delay(form.cleaned_data["alert_delay"], actor=request.user)
-        messages.success(request, "Délai d'alerte enregistré.")
+        if urgent.set_alert_delay(form.cleaned_data["alert_delay"], actor=request.user):
+            messages.success(request, "Délai d'alerte enregistré.")
+        else:
+            messages.info(request, "Aucune modification.")
         return redirect("notifications:settings")
     context = {"form": form, "tab": "notifications"}
     return render(request, "notifications/settings.html", context)

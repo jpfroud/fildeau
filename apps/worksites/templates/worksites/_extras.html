@@ -1,34 +1,36 @@
-{# Travaux supplémentaires du chantier (spec 020, FR-001 à FR-008), du plus récent au plus ancien : description, auteur, moment, étape, photos ; « Retirer » quand le retrait passe. Au bureau seulement : l'état écrit, « Noté après la facture » et le classement (D-330, D-331). La vue du terrain n'a aucun de ces champs (research.md R3) ; les classes « fin- » sont celles du bureau. #}
+{% load texts %}{# Travaux supplémentaires du chantier (spec 020, FR-001 à FR-008), du plus récent au plus ancien : description, auteur, moment, étape, photos ; « Retirer » quand le retrait passe. Au bureau seulement : l'état écrit (« Compris dans la facture … » sur un chantier facturé), « Noté après la facture » et le classement, avec un verbe (D-330, D-331, D-673). La vue du terrain n'a aucun de ces champs (research.md R3) ; les classes « fin- » sont celles du bureau. #}
 <section class="ws-extras" aria-labelledby="ws-extras-title">
   <h3 id="ws-extras-title" class="ws-sub">Travaux supplémentaires ({{ sheet.extras|length }})</h3>
   {% if sheet.extras_frozen %}<p class="hint fin-frozen">{{ sheet.extras_frozen }}</p>{% endif %}
   <ul class="ws-notes ws-extras-list">
     {% for work in sheet.extras %}
-      <li class="ws-note ws-extra">
-        {% if office %}<p class="fin-extra-state"><span class="status status--{{ work.tone }}">{{ work.state_label }}</span>{% if work.after_invoice %}<span class="status status--late">Noté après la facture</span>{% endif %}</p>{% endif %}
+      <li class="ws-note ws-extra" id="travail-{{ work.pk }}">
+        {% if office %}<p class="fin-extra-state"><span class="status status--{{ work.tone }}">{% if work.reference %}<span>{{ work.state_label }} <span class="doc-ref">{{ work.reference }}</span></span>{% else %}{{ work.state_label }}{% endif %}</span>{% if work.note %}<span class="status status--late">{{ work.note }}</span>{% endif %}</p>{% endif %}
         <p class="ws-note-text">{{ work.text|linebreaksbr }}</p>
-        <p class="hint">{{ work.author }} · {{ work.at|date:"d.m.Y à H:i" }}{% if work.step_label %} · étape « {{ work.step_label }} »{% endif %}</p>
+        <p class="hint">{{ work.author }}{% dot %}{{ work.at|date:"d.m.Y à H:i" }}{% if work.step_label %}{% dot %}étape «&nbsp;{{ work.step_label }}&nbsp;»{% endif %}</p>
         {% if work.photos %}
           <ul class="ws-note-photos">
-            {% for photo in work.photos %}<li><a class="ws-thumb ws-thumb--small" href="{{ photo.url }}"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async"></a></li>{% endfor %}
+            {% for photo in work.photos %}<li><a class="ws-thumb ws-thumb--small" href="{{ photo.url }}?dans=travail"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async"></a></li>{% endfor %}
           </ul>
         {% endif %}
         {% if office and work.choices or work.can_remove %}
           <div class="ws-extra-actions">
             {% if office %}{% for choice in work.choices %}
-              <form method="post" action="{{ work.classify_url }}">{% csrf_token %}<input type="hidden" name="state" value="{{ choice.value }}"><button type="submit" class="secondary fin-classify"><span class="visually-hidden">Classer « </span>{{ choice.label }}<span class="visually-hidden"> » : {{ work.excerpt }}</span></button></form>
+              <form method="post" action="{{ work.classify_url }}">{% csrf_token %}<input type="hidden" name="seen" value="{{ work.seen }}"><input type="hidden" name="state" value="{{ choice.value }}"><button type="submit" class="secondary fin-classify">{{ choice.label }}<span class="visually-hidden"> : {{ work.excerpt }}</span></button></form>
             {% endfor %}{% endif %}
             {% if work.can_remove %}
               <details class="remove">
                 <summary class="link-button">Retirer<span class="visually-hidden"> le travail du {{ work.at|date:"d.m.Y à H:i" }}</span></summary>
                 <form method="post" action="{{ work.remove_url }}">
-                  {% csrf_token %}
+                  {% csrf_token %}{% if office %}<input type="hidden" name="seen" value="{{ work.seen }}">{% endif %}
                   <p>Retirer le travail supplémentaire du {{ work.at|date:"d.m.Y à H:i" }} ? Ses photos restent sur le chantier ; le travail serait à ressaisir.</p>
                   <div class="actions"><button type="submit" class="danger">Retirer le travail</button>{% include "core/_cancel.html" %}</div>
                 </form>
               </details>
             {% endif %}
           </div>
+        {% elif work.ask_office %}
+          <p class="hint ws-line-note ws-ask-office">Demandez au bureau pour le retirer.</p>
         {% endif %}
       </li>
     {% endfor %}

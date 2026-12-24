@@ -24,28 +24,32 @@ MEMBER_ONLY = {
     "away": "post",
     "mute": "post",
     "retract": "post",
+    "thumbs_up": "post",
     "file": "get",
+    "photo_open": "get",
     "thumb": "get",
 }
 # Direction seulement (politique de la vue), membre du groupe ou non.
 DIRECTION_ONLY = {"join", "archive", "reactivate"}
 LISTS = {"groups", "all", "create"}
 MEMBERS = "members"
+# « Retirer » depuis le compte d'une personne (FR-031) : tests/accounts/test_role_change.py.
+FROM_AN_ACCOUNT = {"take_out"}
 UNKNOWN = 10_000
 
 
 @pytest.fixture
 def photo(group, technicien):
-    """Photo d'un message du groupe : l'adresse du fichier, de sa vignette et du retrait."""
+    """Photo d'un message du groupe : l'adresse du fichier, en grand, de sa vignette, du retrait."""
     message = factories.chat_message(group, technicien, text="Photo du compteur")
     return factories.chat_file(message, name="compteur.jpg", content=image_bytes("JPEG"))
 
 
 def _url(name, group_id, photo, *, file_id=None) -> str:
-    if name in ("file", "thumb"):
+    if name in ("file", "photo_open", "thumb"):
         return reverse(f"chat:{name}", args=[file_id or photo.pk])
-    if name == "retract":
-        return reverse("chat:retract", args=[group_id, photo.message_id])
+    if name in ("retract", "thumbs_up"):
+        return reverse(f"chat:{name}", args=[group_id, photo.message_id])
     return reverse(f"chat:{name}", args=[group_id])
 
 
@@ -55,7 +59,7 @@ def _call(client, name, group_id, photo, **extra):
 
 def test_every_route_of_the_groups_is_classified():
     names = {pattern.name for pattern in urls.urlpatterns if isinstance(pattern, URLPattern)}
-    assert names == set(MEMBER_ONLY) | DIRECTION_ONLY | LISTS | {MEMBERS}
+    assert names == set(MEMBER_ONLY) | DIRECTION_ONLY | LISTS | {MEMBERS} | FROM_AN_ACCOUNT
 
 
 @pytest.mark.parametrize("name", sorted(MEMBER_ONLY))

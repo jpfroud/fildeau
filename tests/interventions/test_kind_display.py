@@ -7,6 +7,7 @@ répétition, mot toujours écrit) au planning, au tableau de bord, à l'accueil
 """
 
 import datetime
+import re
 
 import pytest
 from django.urls import reverse
@@ -65,12 +66,24 @@ def test_the_week_and_the_dashboard_read_the_kind_of_each_request(
         assert page.count("bar--maintenance") == 1
 
 
+def test_a_long_street_is_marked_to_shorten_early(login_client, bureau, technicien, day):
+    # Plus de 20 caractères (D-452) : la feuille l'abrège dès 14 rem, son numéro reste lisible.
+    place = _place("Chemin des Deux-Fontaines", "14")
+    factories.planned(bureau, [technicien], day, location_=place)
+    page = login_client(bureau).get(reverse("home")).content.decode()
+    assert '<span class="bar-street bar-street--long">Chemin des Deux-Fontaines 14</span>' in page
+    assert '<span class="bar-short" aria-hidden="true">Deux-Fontaines 14</span>' in page
+
+
 def test_the_day_view_writes_entretien(login_client, bureau, maintenance, repair, day):
     page = login_client(bureau).get(reverse("planning:day"), {"jour": day.isoformat()})
     content = page.content.decode()
     assert '<span class="bar visit-bar bar--maintenance"><a class="bar-link i-refresh"' in content
-    assert "Entretien – </span>Rue Courte 7" in content
-    assert "Dépannage – </span>Rue Longue 3" in content
+    # I-21 (D-520) : la nature, puis la rue entière, chacune dans son morceau de la barre.
+    kind = r'<span class="bar-kind">{}<span class="bar-dash"> – </span></span>'
+    street = r'<span class="bar-street">{}\s{}</span>'
+    assert re.search(kind.format("Entretien") + street.format("Rue Courte", 7), content)
+    assert re.search(kind.format("Dépannage") + street.format("Rue Longue", 3), content)
 
 
 def test_the_phone_home_shows_the_pill_and_no_price(login_client, technicien, maintenance, repair):
@@ -93,13 +106,14 @@ def test_the_phone_home_shows_the_pill_and_no_price(login_client, technicien, ma
 def test_to_plan_shows_the_pill_and_the_due_date(login_client, bureau, rule):
     occurrence = factories.occurrence(rule, datetime.date(2027, 8, 31))
     repair = factories.intervention(bureau)
-    page = login_client(bureau).get(reverse("planning:to_plan")).content.decode()
+    page = login_client(bureau).get(reverse("interventions:list")).content.decode()
     # La pastille et la date passent sur deux lignes quand la place manque (1024 px) : la date
     # reste d'un seul tenant.
     assert f'{PILL} <span class="due-date">Échéance le 31.08.2027</span>' in page
     assert '<span class="hint due-hint">' in page
     assert occurrence.intervention.number in page and repair.number in page
-    assert page.count("job-kind--maintenance") == 1
+    # La carte (téléphone, tablette) et la rangée du bureau (R-131) : l'entretien seulement.
+    assert page.count("job-kind--maintenance") == 2
 
 
 def test_the_office_list_and_detail_show_the_pill(login_client, bureau, rule):
@@ -107,7 +121,7 @@ def test_the_office_list_and_detail_show_the_pill(login_client, bureau, rule):
     repair = factories.intervention(bureau)
     office = login_client(bureau)
     listing = office.get(reverse("interventions:list")).content.decode()
-    assert listing.count("job-kind--maintenance") == 1
+    assert listing.count("job-kind--maintenance") == 2  # la carte et la rangée (R-131)
     detail = office.get(
         reverse("interventions:detail", args=[occurrence.intervention.number])
     ).content.decode()

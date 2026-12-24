@@ -1,14 +1,14 @@
-"""Rue d'une barre étroite du planning (G7, D-362) : sans son type de voie ni son article."""
+"""Rue d'une barre étroite du planning (G7, D-362, D-452) : sans son type de voie ni son article."""
 
 import pytest
 
-from apps.interventions.planning import short_street
+from apps.interventions.planning import Bar, short_street
 
 
 @pytest.mark.parametrize(
     ("line", "short"),
     [
-        ("Rue de Lausanne 42", "Lausanne 42"),
+        ("Rue de Modèleville 42", "Modèleville 42"),
         ("Rue du Rhône 12", "Rhône 12"),
         ("Rue des Fontaines 3", "Fontaines 3"),
         ("Rue de l'Exemple 12", "Exemple 12"),
@@ -50,3 +50,15 @@ def test_a_narrow_bar_drops_the_road_type_and_its_article(line, short):
 )
 def test_a_line_without_a_road_type_stays_whole(line):
     assert short_street(line) == line
+
+
+@pytest.mark.parametrize(
+    ("street", "long"),
+    [
+        ("Rue de l'Exemple 100", False),  # 20 caractères : tient dans une barre de 9,75 rem
+        ("Rue de l'Exemple 1000", True),  # 21 : elle s'abrège plus tôt, son numéro se lit
+    ],
+)
+def test_a_street_of_more_than_twenty_letters_shortens_early(street, long):
+    bar = Bar(entry=None, start=1, span=2, before=False, after=False, place=street)
+    assert bar.is_long_place is long

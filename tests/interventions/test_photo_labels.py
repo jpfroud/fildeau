@@ -18,7 +18,7 @@ from apps.core.models import AuditEntry
 from apps.exports import report
 from apps.interventions import attachments
 from apps.interventions.models import Attachment, AttachmentKind, PhotoLabel, Status
-from tests import factories, files
+from tests import factories, files, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -92,9 +92,9 @@ def test_any_assigned_worker_changes_the_label_and_it_is_journalised(
     entry = AuditEntry.objects.get(action="attachment.label")
     assert (entry.object_type, entry.object_id) == ("intervention", str(planned.pk))
     assert (entry.old_value, entry.new_value, entry.actor) == ("Aucune", "Après", technicien_b)
-    page = colleague.get(response.url).content.decode()
+    page = pages.as_read(colleague.get(response.url).content.decode())
     assert "Étiquette enregistrée." in page
-    assert "Après · ajoutée par" in page
+    assert '<summary class="i-pen"><span>Après</span>' in page
     # Retour à « aucune », journalisé lui aussi.
     colleague.post(_label_url(planned, photo), {"label": ""})
     photo.refresh_from_db()
@@ -139,7 +139,7 @@ def test_the_office_changes_a_label_at_any_status(office, field, planned, bureau
     assert response.url == reverse("interventions:detail", args=[planned.number])
     photo.refresh_from_db()
     assert photo.label == PhotoLabel.PENDANT
-    page = office.get(response.url).content.decode()
+    page = pages.as_read(office.get(response.url).content.decode())
     assert "Photo · Pendant · ajoutée par" in page
     journal = office.get(reverse("interventions:journal", args=[planned.number]))
     assert "Étiquette d&#x27;une photo" in journal.content.decode()

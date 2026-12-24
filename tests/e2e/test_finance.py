@@ -50,7 +50,10 @@ OFFICE_ONLY = (
     "À facturer",
     "Non facturable",
     "À classer",
+    "À décider",
     "Noté après la facture",
+    "ompris dans la facture",
+    "Classer",
     "Acompte",
     "Budget",
     "Rentabilité",
@@ -71,11 +74,40 @@ def _photos(names: tuple[str, ...]) -> list[dict]:
     ]
 
 
+MICRO = "Le micro du clavier permet de la dicter."
+
+
+def _touch_keeps(page: Page) -> None:
+    """La même page sur un téléphone (écran tactile, sans souris) : la tuile « Prendre une photo »
+    et l'aide du micro restent (C-F8, point 4 de D-581, revue GStack du lot f4)."""
+    touch = page.context.browser.new_context(
+        storage_state=page.context.storage_state(),
+        has_touch=True,
+        is_mobile=True,
+        viewport={"width": 390, "height": 844},
+    )
+    try:
+        phone = touch.new_page()
+        phone.goto(page.url)
+        expect(phone.locator(".file-pair > .touch-only")).to_be_visible()
+        expect(phone.get_by_text(MICRO)).to_be_visible()
+    finally:
+        touch.close()
+
+
 def _note_work(page: Page, sheet: str, text: str, step: str, photos: tuple[str, ...] = ()) -> None:
     """La tuile « Travaux supplémentaires » de la fiche, puis le formulaire (FR-001)."""
     page.goto(f"{BASE_URL}{sheet}")
-    page.locator("a.ws-action--extra").click()
-    expect(page.get_by_role("heading", name="Travaux supplémentaires", exact=True)).to_be_visible()
+    page.locator("a.ws-action--extra:visible").click()
+    expect(
+        page.get_by_role("heading", name="Ajouter un travail supplémentaire", exact=True)
+    ).to_be_visible()  # C-F10, point 20 de f4
+    # C-F8 (point 19 de f4) : avec une souris, ni « Prendre une photo » ni l'aide du micro ; elles
+    # sont bien dans la page (revue GStack : `to_be_hidden` passe aussi quand rien n'est trouvé).
+    for hidden in (page.get_by_text(MICRO), page.locator(".file-pair > .touch-only")):
+        expect(hidden).to_have_count(1)
+        expect(hidden).to_be_hidden()
+    _touch_keeps(page)
     page.get_by_label(_label("Description du travail")).fill(text)
     page.get_by_label(_label("Étape")).select_option(label=step)
     if photos:
@@ -86,7 +118,32 @@ def _note_work(page: Page, sheet: str, text: str, step: str, photos: tuple[str, 
 
 def _tiles(page: Page, sheet: str) -> int:
     page.goto(f"{BASE_URL}{sheet}")
-    return page.locator(".ws-action").count()
+    return page.locator(".ws-action:visible").count()
+
+
+def _tiles_follow_the_width(page: Page, sheet: str) -> None:
+    """Constat 1 des captures iPad (D-610, s1-10) : plus étroit que 1024 px, la fiche du bureau
+    prend toute la largeur et sa rangée des ajouts vient sous les étapes, sur une seule ligne à la
+    tablette ; dès 1024 px, en tête de la colonne de droite. Jamais les deux à la fois."""
+    before = page.viewport_size
+    page.goto(f"{BASE_URL}{sheet}")
+    for width, place in (
+        (440, ".ws-main"),
+        (820, ".ws-main"),
+        (1023, ".ws-main"),
+        (1024, ".ws-side"),
+    ):
+        page.set_viewport_size({"width": width, "height": 1000})
+        expect(page.locator(".ws-action:visible")).to_have_count(4)
+        expect(page.locator(f"{place} .ws-action:visible")).to_have_count(4)
+        card, sheet_box = (page.locator(s).bounding_box() for s in (".ws-card", ".ws-layout"))
+        assert (abs(card["width"] - sheet_box["width"]) < 1) == (width < 1024), width
+    page.set_viewport_size({"width": 820, "height": 1180})
+    lines = page.locator(".ws-action:visible").evaluate_all(
+        "tiles => new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().top))).size"
+    )
+    assert lines == 1
+    page.set_viewport_size(before)
 
 
 def _field_safe(page: Page) -> None:
@@ -96,13 +153,12 @@ def _field_safe(page: Page) -> None:
     assert "fin-" not in page.content(), page.url
 
 
-def _classify(page: Page, sheet: str, text: str, label: str = "À facturer") -> None:
+def _classify(page: Page, sheet: str, text: str) -> None:
     page.goto(f"{BASE_URL}{sheet}?onglet=etapes")
-    button = page.get_by_role(
-        "button", name=re.compile(rf"^Classer « {label} » : {re.escape(text)}")
-    )
-    button.click()
-    expect(page.get_by_text(re.compile(rf"classé « {label} »"))).to_be_visible()
+    page.get_by_role(
+        "button", name=re.compile(rf"^Classer à facturer\s: {re.escape(text)}")
+    ).click()
+    expect(page.get_by_text(re.compile(r"classé «\sÀ facturer\s»"))).to_be_visible()
 
 
 def _deposit(page: Page, sheet: str, amount: str, reference: str) -> None:
@@ -112,7 +168,7 @@ def _deposit(page: Page, sheet: str, amount: str, reference: str) -> None:
     page.get_by_label(_label("Montant (CHF)")).fill(amount)
     page.get_by_label(_label("Référence bexio (facultatif)")).fill(reference)
     page.get_by_role("button", name="Enregistrer l'acompte").click()
-    expect(page.get_by_text(re.compile(r"^Acompte de CHF .+ enregistré\.$"))).to_be_visible()
+    expect(page.get_by_text(re.compile(r"^Acompte de CHF\s.+ enregistré\.$"))).to_be_visible()
 
 
 def _budget(page: Page, sheet: str, hours: str) -> None:
@@ -127,15 +183,26 @@ def _set_rate(page: Page, amount: str) -> None:
     section_tab(page, "Paramètres", "Coût horaire", heading="Paramètres")
     page.get_by_label(_label("Coût horaire moyen (CHF de l'heure)")).fill(amount)
     page.get_by_role("button", name="Enregistrer").click()
+    # La réponse, pas l'historique : il est déjà à l'écran quand ce coût était déjà réglé. Un autre
+    # montant pose d'abord la question (R37-3).
+    answer = page.get_by_text(re.compile(r"^(Coût horaire enregistré|Aucune modification)"))
+    question = page.get_by_role("heading", name="Changer le coût horaire ?")
+    expect(answer.or_(question)).to_be_visible()
+    if question.is_visible():
+        page.get_by_role("button", name="Enregistrer").click()
+    expect(answer).to_be_visible()
     expect(page.locator(".fin-cost-changes")).to_contain_text("de l'heure")
 
 
 def _finish(page: Page, sheet: str, rank: int) -> None:
     """« Terminer l'étape n » ; le rappel sans photo, s'il vient, est confirmé (FR-012)."""
     page.goto(f"{BASE_URL}{sheet}")
-    page.get_by_role("button", name=f"Terminer l'étape {rank}").click()
+    finish = page.get_by_role("button", name=f"Terminer l'étape {rank}")
+    if not finish.is_visible():  # une étape à venir : dans « ⋯ » (D-803)
+        page.locator(".ws-step").nth(rank - 1).locator(".ws-gestures > summary").click()
+    finish.click()
     reminder = page.get_by_role("button", name="Terminer quand même")
-    finished = page.get_by_text(re.compile(r"^Étape « .+ » terminée\.$"))
+    finished = page.get_by_text(re.compile(r"^Étape «\s.+\s» terminée\.$"))
     expect(reminder.or_(finished)).to_be_visible()
     if reminder.is_visible():
         reminder.click()
@@ -184,12 +251,13 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     # Au bureau : quatre tuiles, classement, acompte en saisie suisse, budget d'heures.
     _login(page, "bureau.demo")
     assert _tiles(page, sheet) == 4
+    _tiles_follow_the_width(page, sheet)
     _classify(page, sheet, work)
     _deposit(page, sheet, "3'000.50", f"AC-{token}")
     card = page.locator("#suivi-financier")
     expect(card).to_contain_text(f"réf. AC-{token}")
-    expect(card).to_contain_text(re.compile(r"Total des acomptes\s*CHF 3'000\.50"))
-    expect(card).to_contain_text(re.compile(r"Reste à facturer sur le devis\s*CHF 41'999\.50"))
+    expect(card).to_contain_text(re.compile(r"Acomptes\s*CHF\s3'000\.50"))
+    expect(card).to_contain_text(re.compile(r"Reste à facturer\s*CHF\s41'999\.50"))
     expect(card).to_contain_text("En plus du devis : 1 travail supplémentaire à facturer")
     expect(card).not_to_contain_text("Rentabilité")
     _budget(page, sheet, "80")
@@ -205,7 +273,7 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     page.goto(f"{BASE_URL}{sheet}")
     profit = page.locator(".fin-profit")
     expect(profit).to_contain_text("Rentabilité")
-    expect(profit).to_contain_text("Main-d'œuvre à CHF 65.00 de l'heure")
+    expect(profit).to_contain_text("Main-d'œuvre CHF 65.00 de l'heure")
     # Décision 20 (lot L5, C-B2) : chantier en cours, la réserve avant le montant.
     expect(profit).to_contain_text("Rentabilité à ce jour")
     expect(profit).to_contain_text("Sans le matériel ni les heures à venir.")

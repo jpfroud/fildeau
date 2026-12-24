@@ -21,6 +21,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.seen import SeenMixin
 from apps.interventions.text import squeeze
 
 from .models import CANTONS, NAME_LENGTH, TRACKER_LENGTH, TRACKER_PATTERN, Vehicle
@@ -53,13 +54,36 @@ def _date_input():
     return forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
 
+class NextDueForm(forms.Form):
+    """« Service fait » ou « Expertise passée » (G4) : la prochaine date seule, après
+    aujourd'hui."""
+
+    due = forms.DateField(
+        widget=_date_input(),
+        error_messages={
+            "required": "Indiquez la prochaine date.",
+            "invalid": "Indiquez une date valide.",
+        },
+    )
+
+    def __init__(self, *args, label: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["due"].label = label
+
+    def clean_due(self):
+        due = self.cleaned_data["due"]
+        if due <= timezone.localdate():
+            raise ValidationError("Indiquez une date après aujourd'hui.")
+        return due
+
+
 class DriverField(forms.ModelChoiceField):
     def label_from_instance(self, user):
         name = user.display_name
         return name if user.is_active else f"{name} ({INACTIVE})"
 
 
-class VehicleForm(forms.Form):
+class VehicleForm(SeenMixin, forms.Form):
     optional_fields = ("driver", "service_due", "inspection_due", "tracker_id")
     name = forms.CharField(
         label="Nom",
@@ -172,7 +196,7 @@ class ReceptionForm(forms.Form):
     informed_on = forms.DateField(
         label="Employés informés par écrit le",
         widget=_date_input(),
-        help_text="Date à laquelle chaque employé a reçu l'information écrite (runbook).",
+        help_text="Date à laquelle chaque employé a reçu l'information écrite.",
         error_messages={
             "required": "Indiquez la date de l'information écrite des employés.",
             "invalid": "Indiquez une date valide.",

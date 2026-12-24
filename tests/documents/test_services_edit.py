@@ -12,6 +12,7 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.storage import default_storage
 
+from apps.core import office_files
 from apps.core.models import AuditEntry
 from apps.documents import services
 from apps.documents.models import Document
@@ -79,14 +80,14 @@ def test_prices_with_the_team_are_refused(bureau):
 
 
 def test_a_video_is_never_a_plan(bureau):
-    from . import videos
+    from tests import videos
 
     clip = factories.document(
         bureau, name="essai.mp4", content=videos.mp4(), content_type="video/mp4"
     )
     with pytest.raises(ValidationError) as refused:
         services.update(clip, actor=bureau, target=None, is_plan=True)
-    assert refused.value.messages == [services.VIDEO_NOT_PLAN]
+    assert refused.value.messages == [office_files.VIDEO_NOT_PLAN]
 
 
 def test_a_target_that_no_longer_exists_is_refused(bureau):
@@ -129,7 +130,7 @@ def test_removal_keeps_the_row_and_the_journal_and_erases_the_file(
     document.refresh_from_db()
     assert document.is_removed and document.removed_by == bureau
     assert not default_storage.exists(name)
-    assert _journal("document.remove") == [("Entreprise", "Ancien plan", "")]
+    assert _journal("document.remove") == [("Notre entreprise", "Ancien plan", "")]
     with pytest.raises(ValidationError) as again:
         services.remove(document, actor=bureau)
     assert again.value.messages == [services.ALREADY_REMOVED]

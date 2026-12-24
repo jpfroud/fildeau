@@ -18,9 +18,9 @@ Application `timesheets` (`app_name = "timesheets"`), incluse dans `config/urls.
 | Méthode | Adresse | Nom | Politique | Rôle |
 |---|---|---|---|---|
 | GET | `/heures/` | `timesheets:week` | office | semaine de tous ; semaine passée par défaut ; pour la Direction, boutons « Valider » et « Valider la semaine pour tous (n) » |
-| POST | `/heures/valider/` | `timesheets:validate_all` | direction | champ `semaine` ; valide chaque personne de la semaine pas encore validée ; message récapitulatif (validées, refusées avec leur raison) |
+| POST | `/heures/valider/` | `timesheets:validate_all` | direction | champ `semaine` ; valide chaque personne de la semaine pas encore validée, sauf avant son entrée ou après son départ (D-611) ; message récapitulatif (validées, refusées avec leur raison) |
 | GET | `/heures/<id>/` | `timesheets:person` | office + objet | fiche des heures d'une personne suivie ou qui l'a été (sinon 404) ; `?semaine=` (passée par défaut), `?mois=` (carte et export) ; historique de la semaine (validations et réouvertures) |
-| POST | `/heures/<id>/valider/` | `timesheets:validate` | direction + objet | champ `semaine` ; refus avec la raison (pas terminée, horaires, canton, compte désactivé ou hors du terrain) ; déjà validée : information |
+| POST | `/heures/<id>/valider/` | `timesheets:validate` | direction + objet | champ `semaine` ; refus avec la raison (pas terminée, horaires, canton, compte désactivé ou hors du terrain) ; déjà validée, avant l'entrée ou après le départ (D-611) : information |
 | POST | `/heures/<id>/rouvrir/` | `timesheets:reopen` | direction + objet | champ `semaine` ; seulement une semaine validée ; refus pour un compte désactivé ou hors du terrain |
 | GET, POST | `/heures/<id>/supplementaires/` | `timesheets:overtime_add` | office + objet | jour, durée, chantier facultatif, remarque |
 | POST | `/heures/supplementaires/<pk>/retirer/` | `timesheets:overtime_remove` | office | heure supplémentaire gardée ; refus si sa semaine est validée |
@@ -28,7 +28,7 @@ Application `timesheets` (`app_name = "timesheets"`), incluse dans `config/urls.
 | GET | `/heures/<id>/mois.csv` | `timesheets:month_csv` | office + objet | `?mois=` ; fichier `heures-AAAA-MM.csv` ; journal `export.hours` |
 | GET | `/heures/demandes/` | `timesheets:requests` | office | en attente d'abord, puis traitées et retirées (50 par page) |
 | GET, POST | `/heures/demandes/<pk>/repondre/` | `timesheets:request_answer` | direction | GET : 403 pour le Bureau ; demande en attente seulement (sinon message et retour à la liste) |
-| GET | `/profil/heures/` | `timesheets:mine` | field | « Mes heures » : semaine (en cours par défaut), mois en cours, jours de travail, ses demandes |
+| GET | `/profil/heures/` | `timesheets:mine` | field | « Mes heures » : semaine (en cours par défaut), `?mois=` (mois en cours par défaut), jours de travail, ses demandes |
 | GET, POST | `/profil/heures/supplementaires/` | `timesheets:my_overtime_add` | field | pour soi seulement ; chantier parmi les siens |
 | POST | `/profil/heures/supplementaires/<pk>/retirer/` | `timesheets:my_overtime_remove` | field + objet | ce qu'il a noté lui-même (sinon 404) |
 | GET, POST | `/profil/heures/correction/` | `timesheets:my_request_new` | field | `?jour=` préremplit le jour ; message de 1 à 500 caractères ; au plus cinq demandes envoyées par jour |
@@ -65,7 +65,7 @@ Dans `interventions` :
 | `/employes/` | `staff:list` | tuile « Heures » → `timesheets:week` ; état « Ne travaille pas » |
 | `/employes/<id>/` | `staff:detail` | tuile « Heures » → `timesheets:person` ; carte « Heures – <mois> » ; lien « Jours de travail » (Direction) |
 | `/profil/` | `accounts:profile` | « Mes heures » pour une personne suivie |
-| `/notifications/` | `notifications:list` | types `hours_request` et `hours_answer`, et leurs liens |
+| `/notifications/` | `notifications:list` | types `hours_request` et `hours_answer`, et leurs liens ; depuis le lot L6, `hours_changed` ouvre « Mes heures » sur la semaine changée |
 | `/heures/` | `soon:heures` | route « Bientôt » retirée, comme celle des chantiers au lot F5 : l'adresse sert désormais `timesheets:week` |
 
 Les noms exacts des routes existantes sont relus dans `apps/*/urls*.py` à l'implémentation ; ce tableau dit seulement ce qui change.

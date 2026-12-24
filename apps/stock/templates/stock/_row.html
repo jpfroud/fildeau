@@ -4,8 +4,9 @@
   <span class="person-avatar stock-icon i-box" aria-hidden="true"></span>
   <span class="person-name">
     <span class="person-title">{{ item.name }}</span>
-    <span class="person-role">{{ item.family.name }}{% if item.location %} · {{ item.location }}{% endif %}</span>
+    {# La famille est le titre du groupe : sous le nom, l'emplacement seul (F7). #}
+    {% if item.location %}<span class="person-role">{{ item.location }}</span>{% endif %}
   </span>
-  <span class="stock-qty{% if item.is_negative %} is-negative{% endif %}">{{ item.quantity|qty }} {{ item.unit }}</span>
+  <span class="stock-qty{% if item.is_negative %} is-negative{% endif %}">{{ item.quantity|amount:item.unit }}{% if item.threshold is not None %}<span class="stock-threshold">seuil {{ item.threshold|amount:item.unit }}</span>{% endif %}</span>
   {% if item.is_archived %}<span class="status status--off">Archivé</span>{% elif item.is_negative %}<span class="status status--late">Stock négatif</span>{% elif item.is_low %}<span class="status status--warn">À racheter</span>{% endif %}
 </a>

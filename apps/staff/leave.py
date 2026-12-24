@@ -21,10 +21,11 @@ from django.utils import timezone
 
 from apps.core.audit import record
 from apps.core.templatetags.texts import period_text
+from apps.core.working_hours import company_hours
 from apps.interventions import absences
-from apps.interventions.models import AbsenceReason
+from apps.interventions.models import AbsenceReason, AppointmentSlot
 
-from . import notify
+from . import balance, holidays, notify, schedules
 from .employees import check_direction
 from .models import KIND_LABELS, LeaveEntitlement, LeaveRequest, LeaveStatus
 
@@ -32,6 +33,7 @@ MAX_DAYS = 366
 ALREADY_DECIDED = "Cette demande est déjà décidée : rien n'a changé."
 NOT_ACCEPTED = "Ce congé n'est pas accepté : rien n'a changé."
 OVERLAP = "Ces jours chevauchent une autre demande en attente ou acceptée : {when}."
+NOT_WORKED = "Vous ne travaillez pas ces jours-là : ils sont déjà libres."
 PAST = "Le premier jour est déjà passé : choisissez aujourd'hui ou plus tard."
 INACTIVE = "Ce compte est désactivé : le congé ne peut pas être ajouté au planning."
 LINKED = (
@@ -39,6 +41,7 @@ LINKED = (
     "(la fiche de l'employé)."
 )
 TOO_LONG = f"Une demande couvre {MAX_DAYS} jours au plus : faites-en deux."
+CLOSURE_TOO_LONG = f"Une fermeture couvre {MAX_DAYS}\u00a0jours au plus\u00a0: faites-en deux."
 END_BEFORE_START = "Le dernier jour ne peut pas précéder le premier."
 
 
@@ -63,22 +66,72 @@ def when(leave: LeaveRequest) -> str:
     return period_text(leave.start_date, leave.end_date)
 
 
+def office_leaves(ids, start: date, end: date) -> list[tuple]:
+    """Congés acceptés des personnes qui n'interviennent pas sur le terrain (bureau, Direction)
+    et qui touchent ces jours : le planning n'a pas leur absence (relecture de f4 n° 7). Une
+    lecture."""
+    rows = (
+        LeaveRequest.objects.filter(
+            employee_id__in=ids,
+            employee__is_field_worker=False,
+            status=LeaveStatus.ACCEPTED,
+            start_date__lte=end,
+            end_date__gte=start,
+        )
+        .order_by("start_date", "pk")
+        .values_list("employee_id", "start_date", "end_date", "period", "kind")
+    )
+    return [(*row, KIND_LABELS[kind]) for *row, kind in rows]
+
+
 def is_field(user) -> bool:
     """Intervenant (au planning), que le compte soit actif ou non."""
     return bool(user.is_field_worker)
 
 
-def check_dates(start_date: date, end_date: date, *, today: date | None = None) -> None:
-    """Dates d'une demande ; ``today`` donné : le premier jour ne doit pas être passé."""
+def check_dates(
+    start_date: date, end_date: date, *, today: date | None = None, too_long: str = TOO_LONG
+) -> None:
+    """Dates d'une demande, ou d'une fermeture (``too_long`` dit laquelle) ; ``today`` donné : le
+    premier jour ne doit pas être passé."""
     errors = {}
     if end_date < start_date:
         errors["end_date"] = END_BEFORE_START
     elif (end_date - start_date).days + 1 > MAX_DAYS:
-        errors["end_date"] = TOO_LONG
+        errors["end_date"] = too_long
     if today is not None and start_date < today:
         errors["start_date"] = PAST
     if errors:
         raise ValidationError(errors)
+
+
+def check_worked(user, data: dict) -> None:
+    """Un congé demandé pour soi prend au moins une demi-journée travaillée (constat R46-11,
+    D-842) : un week-end, un jour fermé ou un jour non travaillé est déjà libre, et la demande
+    empêcherait d'en faire une autre."""
+    start, end, period = data["start_date"], data["end_date"], data["period"]
+    closed = holidays.closed_days(start, end).days
+    works = schedules.half_days([user.pk], start, end).works(user.pk)
+    opened = {
+        day.weekday: (
+            bool(day.morning_start and day.morning_end),
+            bool(day.afternoon_start and day.afternoon_end),
+        )
+        for day in company_hours()
+    }
+    day = start
+    while day <= end:
+        # Du lundi au vendredi comme le solde ; un samedi ou un dimanche si l'entreprise ouvre.
+        usual = day.weekday() <= balance.FRIDAY
+        morning, afternoon = (True, True) if usual else opened.get(day.weekday(), (False, False))
+        half = works(day)
+        if day not in closed and (
+            (morning and half.morning and period != AppointmentSlot.APRES_MIDI)
+            or (afternoon and half.afternoon and period != AppointmentSlot.MATIN)
+        ):
+            return
+        day += timedelta(days=1)
+    raise ValidationError(NOT_WORKED)
 
 
 def _lock_and_check_overlap(employee, start_date: date, end_date: date):
@@ -126,6 +179,7 @@ def request_leave(data: dict, *, actor) -> LeaveRequest:
     if not (actor is not None and actor.is_authenticated and actor.is_active):
         raise PermissionDenied
     check_dates(data["start_date"], data["end_date"], today=timezone.localdate())
+    check_worked(actor, data)
     employee = _lock_and_check_overlap(actor, data["start_date"], data["end_date"])
     leave = _new(employee, data, actor=actor, status=LeaveStatus.PENDING)
     leave.save()
@@ -253,15 +307,17 @@ def cancel(leave_id: int, *, actor) -> LeaveRequest:
 
 
 @transaction.atomic
-def withdraw(leave_id: int, *, actor) -> LeaveRequest:
-    """Retire un congé accepté (FR-009) ; son absence quitte le planning si elle y est encore.
+def withdraw(leave_id: int, *, actor, note: str = "") -> LeaveRequest:
+    """Retire un congé accepté (FR-009) ; son absence quitte le planning si elle y est encore. Un
+    motif facultatif, lu par la personne comme celui d'un refus, jamais au journal (constat
+    R46-6, D-641).
 
     L'état change d'abord : la garde du planning laisse alors retirer l'absence."""
     check_direction(actor)
     leave = _locked(leave_id)
     if leave.status != LeaveStatus.ACCEPTED:
         raise ValidationError(NOT_ACCEPTED)
-    _decide(leave, LeaveStatus.WITHDRAWN, actor=actor)
+    _decide(leave, LeaveStatus.WITHDRAWN, actor=actor, note=note.strip()[:200])
     if leave.absence_id:
         absences.remove_absence(leave.absence_id, actor=actor)
     record(
@@ -276,17 +332,23 @@ def withdraw(leave_id: int, *, actor) -> LeaveRequest:
 
 
 @transaction.atomic
-def save_entitlement(employee, year: int, days, carryover, *, actor) -> bool:
-    """Droit annuel et report d'une année (FR-017) ; faux si rien n'a changé. Le compte est
-    verrouillé : deux saisies simultanées de la même année ne créent pas deux lignes."""
+def save_entitlement(employee, year: int, days, carryover, before=0, *, actor) -> bool:
+    """Droit annuel, report et « Déjà pris avant Fildeau » d'une année (FR-017, recette P50-6) ;
+    faux si rien n'a changé. Le compte est verrouillé : deux saisies simultanées de la même
+    année ne créent pas deux lignes. Au journal « droit/report », puis « /avant » s'il y en a."""
     check_direction(actor)
     employee = get_user_model().objects.select_for_update().get(pk=employee.pk)
     row = LeaveEntitlement.objects.filter(employee=employee, year=year).first()
-    if row is not None and row.days == days and row.carryover == carryover:
+    if (
+        row is not None
+        and row.days == days
+        and row.carryover == carryover
+        and row.taken_before == before
+    ):
         return False
-    old = f"{row.days}/{row.carryover}" if row is not None else ""
+    old = _entitlement_text(row.days, row.carryover, row.taken_before) if row is not None else ""
     row = row or LeaveEntitlement(employee=employee, year=year)
-    row.days, row.carryover, row.updated_by = days, carryover, actor
+    row.days, row.carryover, row.taken_before, row.updated_by = days, carryover, before, actor
     row.full_clean()
     row.save()
     record(
@@ -296,9 +358,13 @@ def save_entitlement(employee, year: int, days, carryover, *, actor) -> bool:
         object_id=employee.pk,
         field=str(year),
         old_value=old,
-        new_value=f"{days}/{carryover}",
+        new_value=_entitlement_text(days, carryover, before),
     )
     return True
+
+
+def _entitlement_text(days, carryover, before) -> str:
+    return f"{days}/{carryover}" + (f"/{before}" if before else "")
 
 
 def absence_labels(absences) -> dict[int, str]:
@@ -322,6 +388,19 @@ def upcoming(today: date, *, days: int = 60):
             status=LeaveStatus.ACCEPTED,
             end_date__gte=today,
             start_date__lte=today + timedelta(days=days),
+        )
+        .select_related("employee")
+        .order_by("start_date", "employee__last_name", "employee__first_name", "pk")
+    )
+
+
+def of_year(year: int):
+    """Tous les congés acceptés d'une année (« Toute l'année », E-G8)."""
+    return (
+        LeaveRequest.objects.filter(
+            status=LeaveStatus.ACCEPTED,
+            start_date__lte=date(year, 12, 31),
+            end_date__gte=date(year, 1, 1),
         )
         .select_related("employee")
         .order_by("start_date", "employee__last_name", "employee__first_name", "pk")

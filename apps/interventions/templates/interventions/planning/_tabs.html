@@ -1,7 +1,8 @@
-{# Onglets du planning (FR-005) : liens vers le mois, la semaine et le jour de tab_day, et les absences. #}
+{# Onglets du planning (FR-005) : liens vers le mois, la semaine et le jour de tab_day, et les absences ; au planning d'une personne, sa « Liste » (R29-2) et ses absences (R29-3). #}
 <nav class="tabs" aria-label="Vues du planning">
-  <a href="{% url 'planning:month' %}?mois={{ tab_day|date:'Y-m' }}"{% if tab == "month" %} aria-current="page"{% endif %}>Mois</a>
-  <a href="{% url 'planning:week' %}?semaine={{ tab_day|date:'Y-m-d' }}"{% if tab == "week" %} aria-current="page"{% endif %}>Semaine</a>
-  <a href="{% url 'planning:day' %}?jour={{ tab_day|date:'Y-m-d' }}"{% if tab == "day" %} aria-current="page"{% endif %}>Jour</a>
-  <a href="{% url 'planning:absences' %}"{% if tab == "absences" %} aria-current="page"{% endif %}>Absences</a>
+  <a href="{% url 'planning:month' %}?mois={{ tab_day|date:'Y-m' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"{% if tab == "month" %} aria-current="page"{% endif %}>Mois</a>
+  <a href="{% url 'planning:week' %}?semaine={{ tab_day|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"{% if tab == "week" %} aria-current="page"{% endif %}>Semaine</a>
+  <a href="{% url 'planning:day' %}?jour={{ tab_day|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"{% if tab == "day" %} aria-current="page"{% endif %}>Jour</a>
+  {% if person %}<a href="{% url 'planning:person_list' %}?{{ person_keep }}"{% if tab == "list" %} aria-current="page"{% endif %}>Liste</a>{% endif %}
+  <a href="{% url 'planning:absences' %}{% if person_keep %}?{{ person_keep }}{% endif %}"{% if tab == "absences" %} aria-current="page"{% endif %}>Absences</a>
 </nav>

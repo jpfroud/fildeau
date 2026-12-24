@@ -6,14 +6,15 @@ fiche, choisi parmi les choix proposés ; un refus garde le formulaire, rien n'e
 
 import pytest
 from django.urls import reverse
+from django.utils.html import escape
 
-from apps.documents import views
+from apps.core.office_files import DOCUMENT_MAX_SIZE
+from apps.core.video import VIDEO_MAX_SIZE
+from apps.documents import targets, views
 from apps.documents.models import Document
-from tests import factories
+from tests import factories, videos
 from tests import files as test_files
 from tests.worksites import make
-
-from . import videos
 
 pytestmark = pytest.mark.django_db
 URL = reverse("documents:add")
@@ -37,22 +38,30 @@ def test_the_technician_is_refused_in_get_and_post(field, media):
     assert not Document.objects.exists()
 
 
-def test_from_the_rubric_company_or_an_intervention_number(office):
+def test_from_the_rubric_company_or_a_search(office):
     response = office.get(URL)
     assert response.status_code == 200
-    assert _choices(response) == ["entreprise", "intervention"]
+    assert _choices(response) == ["entreprise", "recherche"]
     page = response.content.decode()
     assert response.context["form"]["rattachement"].value() == "entreprise"
-    assert 'name="numero"' in page
+    assert 'name="recherche"' in page
     assert 'enctype="multipart/form-data"' in page
     assert "documents/upload.js" in page
+
+
+def test_the_page_gives_the_limit_of_each_file_to_the_script(office):
+    """Constat R52-1 : une vidéo de plus de 50 Mo, un autre fichier de plus de 20 Mo, dits dès
+    leur choix, avant l'envoi ; le serveur refait le contrôle."""
+    page = office.get(URL).content.decode()
+    assert f'data-max-video="{VIDEO_MAX_SIZE}"' in page
+    assert f'data-max-file="{DOCUMENT_MAX_SIZE}"' in page
 
 
 def test_from_a_building_the_building_is_already_chosen(office):
     building = factories.building()
     response = office.get(URL, {"immeuble": building.pk})
     assert _choices(response) == [f"immeuble-{building.pk}"]
-    assert 'name="numero"' not in response.content.decode()
+    assert 'name="recherche"' not in response.content.decode()
 
 
 def test_from_a_place_the_place_and_its_building(office):
@@ -77,6 +86,26 @@ def test_from_a_worksite_only_its_building(office, bureau):
     site = make.worksite(bureau)
     response = office.get(URL, {"chantier": site.number})
     assert _choices(response) == [f"immeuble-{site.building_id}"]
+
+
+@pytest.mark.parametrize("origin", ["immeuble", "chantier"])
+def test_a_single_place_is_a_sentence_not_a_lone_round(office, bureau, media, origin):
+    """A-F24, point 17 de f4 dans « décidé contre fait » : depuis une fiche qui n'offre qu'un
+    rattachement (un immeuble, ou l'immeuble d'un chantier), une phrase le dit au lieu d'un seul
+    rond déjà coché ; la valeur part quand même et le serveur la contrôle comme un choix."""
+    site = make.worksite(bureau)
+    building = site.building
+    query = {"immeuble": building.pk} if origin == "immeuble" else {"chantier": site.number}
+    page = office.get(URL, query).content.decode()
+    key = f"immeuble-{building.pk}"
+    assert f'<input type="hidden" name="rattachement" value="{key}"' in page
+    assert 'type="radio" name="rattachement"' not in page
+    assert f"Rattaché à : <strong>{escape(targets.label(building))}</strong>" in page
+    several = office.get(URL, {"lieu": factories.location().pk}).content.decode()
+    assert 'type="radio" name="rattachement"' in several and "Rattaché à : <strong>" not in several
+    response = _post(office, f"?immeuble={building.pk}", rattachement=key)
+    assert response.status_code == 302
+    assert Document.objects.filter(building=building).count() == 2
 
 
 @pytest.mark.parametrize(
@@ -113,8 +142,8 @@ def test_an_intervention_by_its_number_from_the_rubric(office, bureau, media):
     intervention = factories.intervention(bureau)
     response = _post(
         office,
-        rattachement="intervention",
-        numero=f" {intervention.number} ",
+        rattachement="recherche",
+        recherche=f" {intervention.number} ",
         fichiers=[videos.upload(videos.mp4(), "visite.mp4")],
         libelle="Visite du local",
     )
@@ -128,11 +157,12 @@ def test_an_intervention_by_its_number_from_the_rubric(office, bureau, media):
 
 def test_an_unknown_number_keeps_the_rest_of_the_form(office, media):
     response = _post(
-        office, rattachement="intervention", numero="2026-9999", libelle="Libellé gardé"
+        office, rattachement="recherche", recherche="2026-9999", libelle="Libellé gardé"
     )
     assert response.status_code == 200
     page = response.content.decode()
-    assert "Aucune intervention ne porte le numéro « 2026-9999 »." in page
+    assert "Aucune intervention, aucun chantier ni immeuble trouvé" in page
+    assert 'value="2026-9999"' in page
     assert 'value="Libellé gardé"' in page
     assert "Rien n'est rangé" in page
     assert not Document.objects.exists()
@@ -155,6 +185,11 @@ def test_a_choice_that_was_not_offered_is_refused(office, media):
     response = _post(office, f"?immeuble={building.pk}", rattachement=f"immeuble-{other.pk}")
     assert response.status_code == 200
     assert not Document.objects.exists()
+    # Le rattachement caché d'une fiche (A-F24) : son refus reste écrit sur la page.
+    assert (
+        "Rattaché à" in response.content.decode()
+        and response.context["form"].errors["rattachement"]
+    )
     response = _post(office, rattachement=f"immeuble-{other.pk}")
     assert response.status_code == 200
     assert not Document.objects.exists()

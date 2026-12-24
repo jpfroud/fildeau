@@ -4,16 +4,19 @@ Chacun porte un jeton d'envoi à usage unique (D-040) : un formulaire renvoyé a
 perdue n'enregistre rien deux fois. Les règles métier sont revérifiées par ``fieldwork``.
 """
 
-import re
 from decimal import Decimal, InvalidOperation
 
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
+from apps.core.durations import DurationField
+from apps.core.seen import reopen
 from apps.core.submissions import OnceForm
+from apps.core.uploads import size_attrs
 
 from . import attachments, photos
+from .counted import parse_minutes
 from .fieldwork import (
     MAX_QUANTITY,
     MAX_REASON,
@@ -27,6 +30,7 @@ from .fieldwork import (
 )
 from .forms import MultipleFileField, MultipleFileInput
 from .models import (
+    MAX_ATTACHMENT_SIZE,
     MAX_DAY_MINUTES,
     MAX_REMARK,
     MAX_SIGNER_NAME,
@@ -35,12 +39,13 @@ from .models import (
     VisitOutcome,
     VisitProof,
 )
+from .planning import short_date
 
 UNITS = ("pce", "m", "m²", "kg", "l", "boîte", "rouleau", "lot")
 # JPEG d'abord : l'iPhone convertit ses photos HEIC dans le premier type proposé (D-038).
 PHOTO_TYPES = "image/jpeg,image/png,image/webp"
-INCOMPLETE = "Ce formulaire est incomplet : rechargez la page, puis recommencez."
-DURATION = re.compile(r"(\d{1,2}):([0-5]\d)")
+INCOMPLETE = reopen("Ce formulaire est incomplet : recommencez depuis sa dernière version.")
+DURATION_RANGE = "Durée : entre 1 minute et 24 heures."
 CENTS = Decimal("0.01")
 
 
@@ -78,49 +83,33 @@ class HoursForm(forms.Form):
     """
 
     day = forms.DateField(
-        label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
-    )
-    start_time = forms.TimeField(label="Début", required=False, widget=_time_input())
-    end_time = forms.TimeField(label="Fin", required=False, widget=_time_input())
-    duration = forms.CharField(
-        label="Ou une durée",
-        required=False,
-        max_length=10,
-        help_text="En heures : par exemple 1:30 ou 1,5. Sans début ni fin.",
-        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
-    )
-    # Lot F6 (FR-004, D-260) : une durée seule ne compte en plus de la journée de base que si
-    # elle est marquée ainsi ; une intervention de nuit se note en une durée marquée, au jour
-    # de son début. Avec un début et une fin, la journée se compte seule : pas de marque.
-    outside_hours = forms.BooleanField(
-        label="En dehors des heures de travail",
-        required=False,
+        label="Jour",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        error_messages={"required": "Indiquez le jour."},
+        # Sous « Jour », dont elle parle : elle était sous « En dehors des heures de travail »
+        # (relecture du Safari d'iPhone, R-24).
         help_text=(
             "Si vous notez seulement une durée (par exemple une urgence de nuit), choisissez le "
             "jour où le travail a commencé."
         ),
     )
+    start_time = forms.TimeField(label="Début", required=False, widget=_time_input())
+    end_time = forms.TimeField(label="Fin", required=False, widget=_time_input())
+    duration = DurationField(
+        label="Ou une durée", required=False, help_text="Seulement sans début ni fin."
+    )
+    # Lot F6 (FR-004, D-260) : une durée seule ne compte en plus de la journée de base que si
+    # elle est marquée ainsi ; une intervention de nuit se note en une durée marquée, au jour
+    # de son début. Avec un début et une fin, la journée se compte seule : pas de marque.
+    outside_hours = forms.BooleanField(label="En dehors des heures de travail", required=False)
+    # Recette R10-6 : la pause de midi comprise dans la plage, retirée si la case est cochée ; la
+    # page la montre et la coche d'elle-même quand la plage contient toute la pause (hours.js).
+    remove_break = forms.BooleanField(label="Retirer la pause", required=False)
 
     def clean_duration(self) -> int | None:
-        text = self.cleaned_data["duration"].strip().replace(",", ".")
-        if not text:
-            return None
-        if match := DURATION.fullmatch(text):
-            minutes = int(match.group(1)) * 60 + int(match.group(2))
-        else:
-            try:
-                hours = Decimal(text)
-            except InvalidOperation:
-                hours = None
-            if hours is None or not hours.is_finite():
-                raise ValidationError("Durée : en heures, par exemple 1:30 ou 1,5.")
-            # Bornée avant tout calcul : « 1e999999 » ferait déborder le décimal (erreur 500).
-            if not 0 < hours <= MAX_DAY_MINUTES // 60:
-                raise ValidationError("Durée : entre 1 minute et 24 heures.")
-            minutes = int((hours * 60).to_integral_value())
-        if not 1 <= minutes <= MAX_DAY_MINUTES:
-            raise ValidationError("Durée : entre 1 minute et 24 heures.")
-        return minutes
+        return parse_minutes(
+            self.cleaned_data["duration"], maximum=MAX_DAY_MINUTES, step=1, invalid=DURATION_RANGE
+        )
 
     def clean(self):
         cleaned = super().clean()
@@ -153,6 +142,7 @@ class HoursForm(forms.Form):
             "end_time": data["end_time"],
             "duration_minutes": data["duration"],
             "outside_hours": data["outside_hours"],
+            "remove_break": data["remove_break"],
         }
 
 
@@ -168,6 +158,8 @@ class TimeEntryForm(FieldForm, HoursForm):
     from_timer = forms.BooleanField(required=False, widget=forms.HiddenInput)
     # Chronomètre commun (lot F6, R4) : l'affectation et l'heure du démarrage repris.
     timer = forms.CharField(required=False, max_length=80, widget=forms.HiddenInput)
+    # Ceux que la page disait déjà notés ce jour-là (T2c-1, D-854) : recochés, c'est voulu.
+    told = forms.CharField(required=False, max_length=400, widget=forms.HiddenInput)
 
     def __init__(self, *args, intervention, user, **kwargs):
         super().__init__(*args, **kwargs)
@@ -236,11 +228,13 @@ class MaterialFields(forms.Form):
         label="Article",
         max_length=200,
         widget=forms.TextInput(attrs={"list": "libelles", "autocomplete": "off"}),
+        error_messages={"required": "Indiquez l'article."},
     )
     quantity = forms.CharField(
         label="Quantité",
         max_length=12,
         widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+        error_messages={"required": "Indiquez la quantité."},
     )
     unit = forms.CharField(
         label="Unité",
@@ -257,20 +251,32 @@ class MaterialForm(FieldForm, MaterialFields):
     """Matériel noté sur le terrain."""
 
 
+# ``hx-preserve`` : quand la page revient avec un refus, HTMX y garde le champ et ses fichiers.
+PHOTO_ATTRS = {
+    "accept": PHOTO_TYPES,
+    "data-reduce": "",
+    **size_attrs(MAX_ATTACHMENT_SIZE, images_only=True),
+}
+_PHOTOS = {**PHOTO_ATTRS, "hx-preserve": "true"}
+
+
 class PhotoForm(FieldForm):
-    """Photos de l'appareil photo (une à la fois) ou de la galerie (plusieurs) (D-038)."""
+    """Photos de l'appareil photo (une à la fois) ou de la galerie (plusieurs) (D-038).
+
+    Comme celles d'un chantier (D-682, D-819), la page les montre avant l'envoi et les garde après
+    un refus (core/photo_pick.js) ; ``refused_photos`` : le rang des refusées dans l'envoi."""
+
+    refused_photos: tuple[int, ...] = ()
 
     camera = forms.FileField(
         label="Prendre une photo",
         required=False,
-        widget=forms.FileInput(
-            attrs={"accept": PHOTO_TYPES, "capture": "environment", "data-reduce": ""}
-        ),
+        widget=forms.FileInput(attrs={**_PHOTOS, "capture": "environment"}),
     )
     gallery = MultipleFileField(
         label="Choisir des photos",
         required=False,
-        widget=MultipleFileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
+        widget=MultipleFileInput(attrs=dict(_PHOTOS)),
     )
     # F1 (D-197, FR-023) : facultative, la même pour les photos de cet envoi.
     label = forms.ChoiceField(
@@ -293,10 +299,11 @@ class PhotoForm(FieldForm):
             return cleaned
         if len(uploads) > attachments.MAX_FILES:
             raise ValidationError(f"Envoyez {attachments.MAX_FILES} photos au plus à la fois.")
-        for name, uploaded in uploads:
+        for rank, (name, uploaded) in enumerate(uploads, 1):
             try:
                 photos.check(uploaded)  # contenu et en-tête seulement : rien n'est décodé
             except ValidationError as error:
+                self.refused_photos += (rank,)
                 self.add_error(name, error)
         cleaned["uploads"] = uploads
         return cleaned
@@ -309,21 +316,17 @@ class PhotoForm(FieldForm):
         occupé (un décodage à la fois, D-065) : les photos suivantes ne sont pas essayées.
         """
         reduced, errors = [], {}
-        for name, uploaded in self.cleaned_data["uploads"]:
+        for rank, (name, uploaded) in enumerate(self.cleaned_data["uploads"], 1):
             try:
                 reduced.append(photos.reduce(uploaded))
             except ValidationError as error:
                 errors.setdefault(name, []).extend(error.error_list)
                 if getattr(error, "code", None) == photos.BUSY:
                     break  # serveur occupé : chaque photo suivante attendrait autant
+                self.refused_photos += (rank,)
         if errors:
             raise ValidationError(errors)
         return reduced
-
-    @property
-    def sent_files(self) -> bool:
-        """Des photos ont été envoyées : le navigateur ne les garde pas si la page revient."""
-        return self.is_bound and bool(self.files)
 
 
 class ReportForm(FieldForm):
@@ -336,7 +339,8 @@ class ReportForm(FieldForm):
         strip=False,
         widget=forms.Textarea(attrs={"rows": 10}),
         # La dictée est dite à côté du bouton « Dicter » (T-A5), pas redite ici.
-        help_text="Commun aux intervenants de cette intervention.",
+        # Phrases simples (relecture du Safari d'iPhone, R-102).
+        help_text="Un seul texte pour toute l'équipe.",
     )
     base = forms.CharField(
         widget=forms.HiddenInput,
@@ -365,9 +369,26 @@ class VisitForm(FieldForm):
 
     optional_fields = ("photo", "remark")
 
+    # Bandeau d'un envoi refusé : chaque faute, avec un lien vers sa carte (relecture du Safari
+    # d'iPhone, R-97) ; le jeton et l'affichage gardent leurs lignes.
+    CARDS = (
+        ("heures-rapport", ("hours_start", "hours_end")),
+        ("resultat", ("outcome", "kind", "access", "reason", "photo")),
+        ("signature", ("proof", "strokes", "signer_name", "remark")),
+    )
+
+    def error_links(self) -> list[tuple[str, str, str]]:
+        """La carte où mène chaque faute, son champ (le lien part avec elle, R13-2), sa phrase."""
+        return [
+            (anchor, name, str(error))
+            for anchor, names in self.CARDS
+            for name in names
+            for error in self.errors.get(name, ())
+        ]
+
     outcome = forms.ChoiceField(
         label="Résultat",
-        choices=VisitOutcome.choices,
+        choices=[choice for choice in VisitOutcome.choices if choice[0] != VisitOutcome.CONTINUE],
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         error_messages={"required": OUTCOME_REQUIRED, "invalid_choice": OUTCOME_REQUIRED},
     )
@@ -389,14 +410,14 @@ class VisitForm(FieldForm):
         max_length=MAX_REASON,
         widget=forms.Textarea(attrs={"rows": 3}),
         help_text=(
-            "« Pièce manquante » : décrivez la pièce. Obligatoire aussi pour « Autre » et "
-            "« Autre raison » ; facultative sinon."
+            "« Pièce manquante » : décrivez la pièce. Obligatoire aussi pour un autre motif ; "
+            "facultative sinon."
         ),
     )
     photo = forms.FileField(
         label="Photo",
         required=False,
-        widget=forms.FileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
+        widget=forms.FileInput(attrs=dict(PHOTO_ATTRS)),
         help_text="Par exemple la pièce à commander, ou l'accès fermé.",
     )
     proof = forms.ChoiceField(
@@ -419,15 +440,55 @@ class VisitForm(FieldForm):
         help_text="Par exemple : avis laissé dans la boîte aux lettres.",
     )
     # Traits du doigt, normalisés par core/signature.js ; lus strictement par le serveur (R4).
-    strokes = forms.CharField(required=False, strip=False, widget=forms.HiddenInput)
+    # « data-kept » : la signature reste gardée sur l'appareil tant que l'onglet vit (R10-3, D-662).
+    strokes = forms.CharField(
+        required=False, strip=False, widget=forms.HiddenInput(attrs={"data-kept": ""})
+    )
     shown = forms.CharField(
         widget=forms.HiddenInput,
         max_length=64,
         error_messages={"required": INCOMPLETE, "max_length": INCOMPLETE},
     )
+    # Heures du travail encore en marche (recette R10-5) : déjà remplies depuis « Démarrer »,
+    # corrigeables, enregistrées avec le rapport. Le champ ``hours_timer`` ne vient que quand
+    # la page les montre ; alors le début et la fin sont obligatoires.
+    # Dans la carte « Heures » du récapitulatif, hors de la balise du formulaire : ``form``.
+    hours_timer = forms.CharField(
+        required=False, max_length=80, widget=forms.HiddenInput(attrs={"form": "rapport"})
+    )
+    hours_start = forms.TimeField(
+        label="Début",
+        required=False,
+        widget=forms.TimeInput(attrs={"type": "time", "form": "rapport"}, format="%H:%M"),
+    )
+    hours_end = forms.TimeField(
+        label="Fin",
+        required=False,
+        widget=forms.TimeInput(attrs={"type": "time", "form": "rapport"}, format="%H:%M"),
+    )
+    hours_break = forms.BooleanField(
+        label="Retirer la pause",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"form": "rapport"}),
+    )
+
+    def __init__(self, *args, next_day=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Travail prévu sur plusieurs jours, avant le dernier (recette R14-1, D-756) : premier
+        # choix, coché d'avance, « Continue mardi 05.01, comme prévu », sans motif demandé.
+        if next_day is not None:
+            self.fields["outcome"].choices = [
+                (VisitOutcome.CONTINUE, f"Continue {short_date(next_day)}, comme prévu"),
+                *self.fields["outcome"].choices,
+            ]
+            self.initial.setdefault("outcome", VisitOutcome.CONTINUE)
 
     def clean(self):
         cleaned = super().clean()
+        if cleaned.get("hours_timer"):
+            for field in ("hours_start", "hours_end"):
+                if cleaned.get(field) is None and field not in self.errors:
+                    self.add_error(field, "Indiquez l'heure, ou corrigez-la.")
         if cleaned.get("outcome") == VisitOutcome.A_POURSUIVRE:
             kind = cleaned.get("kind", "")
             if kind != ContinueReason.ACCES_IMPOSSIBLE:
@@ -443,6 +504,8 @@ class VisitForm(FieldForm):
                     photos.check(cleaned["photo"])  # contenu et en-tête seulement
                 except ValidationError as error:
                     self.add_error("photo", error)
+            if cleaned.get("access") == ContinueAccess.OCCUPANT_ABSENT:
+                self._occupant_absent(cleaned)
         if "proof" in cleaned:
             problems, _ = proof_problems(
                 cleaned["proof"],
@@ -455,6 +518,13 @@ class VisitForm(FieldForm):
                 if field not in self.errors:
                     self.add_error(field, message)
         return cleaned
+
+    def _occupant_absent(self, cleaned) -> None:
+        """« Occupant absent » vaut « Client absent » (recette R13-5, D-810) : la signature n'est
+        pas redemandée ; ce qui en restait à l'écran n'est pas enregistré."""
+        for field in ("proof", "signer_name", "strokes"):
+            self.errors.pop(field, None)
+        cleaned |= {"proof": VisitProof.ABSENT, "signer_name": "", "strokes": ""}
 
     def reduce(self) -> photos.ReducedPhoto | None:
         """Photo du motif réduite, ou None ; ValidationError sous le champ si elle est illisible

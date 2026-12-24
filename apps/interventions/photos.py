@@ -14,15 +14,10 @@ seul décodage à la fois dans tout le conteneur, et aucun décodage avant le je
 contrôle « intervention ouverte » (``fieldwork.add_photos_from``) (D-065).
 """
 
-import contextlib
 import hashlib
 import io
-import tempfile
-import threading
-import time
-from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
 from django.core.cache import caches
 from django.core.exceptions import ValidationError
@@ -30,14 +25,12 @@ from django.core.files.base import ContentFile
 from django.http import Http404, HttpResponse
 from PIL import Image
 
+from apps.core.decoding import BUSY, decoding_turn
 from apps.core.uploads import IMAGES, CheckedFile, check_file, image_type
 
 from .models import MAX_ATTACHMENT_SIZE
 
-try:
-    import fcntl  # Serveur, conteneurs et CI (Linux).
-except ImportError:  # pragma: no cover — poste Windows : verrou du processus seulement
-    fcntl = None
+__all__ = ["BUSY", "decoding_turn"]  # lus ici par la relève des bons et les envois du terrain
 
 LONGEST_SIDE = 2048
 QUALITY = 82
@@ -78,16 +71,6 @@ UPRIGHT = {
     7: Image.Transpose.TRANSVERSE,
     8: Image.Transpose.ROTATE_90,
 }
-# Un seul décodage à la fois dans le conteneur : les fils d'un processus attendent leur tour
-# (sémaphore), les processus se le passent par un verrou de fichier dans /tmp. La mémoire du
-# décodage ne dépend plus du nombre de processus ni d'envois simultanés.
-DECODING = threading.BoundedSemaphore(1)
-DECODING_LOCK = Path(tempfile.gettempdir()) / "fildeau-decodage.lock"
-# Attente de son tour au plus, en secondes : une photo se décode en moins d'une seconde
-# d'ordinaire. Au-delà, l'envoi est refusé avec un message, sans rien enregistrer.
-DECODING_WAIT = 30.0
-DECODING_POLL = 0.05
-BUSY = "busy"
 
 
 @dataclass(frozen=True)
@@ -132,14 +115,6 @@ def _too_large_jpeg(name: str) -> ValidationError:
     return ValidationError(
         f"La photo « {name} » est trop grande : prenez-la avec le réglage normal de l'appareil "
         "photo, ou envoyez-la en plus petit."
-    )
-
-
-def _busy(name: str) -> ValidationError:
-    return ValidationError(
-        f"La photo « {name} » n'a pas pu être traitée : le serveur traite d'autres photos en ce "
-        "moment. Réessayez dans une minute.",
-        code=BUSY,
     )
 
 
@@ -234,39 +209,6 @@ def check(uploaded) -> CheckedFile:
     return checked
 
 
-@contextlib.contextmanager
-def decoding_turn(name: str, wait: float | None = None) -> Iterator[None]:
-    """Tour de décodage : un seul à la fois dans le conteneur, et entre les conteneurs qui
-    partagent /tmp : photos, logo du rapport PDF (D-065, T1 D-157), lecture des bons PDF et
-    relève de la boîte des bons (spec 009, R2).
-
-    Après ``wait`` secondes d'attente (par défaut DECODING_WAIT, lu à chaque appel),
-    ValidationError de code BUSY : le serveur est occupé."""
-    wait = max(0.0, DECODING_WAIT if wait is None else wait)
-    deadline = time.monotonic() + wait
-    if not DECODING.acquire(timeout=wait):
-        raise _busy(name)
-    try:
-        if fcntl is None:
-            yield
-            return
-        with open(DECODING_LOCK, "a", encoding="utf-8") as lock:
-            while True:
-                try:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    if time.monotonic() >= deadline:
-                        raise _busy(name) from None
-                    time.sleep(DECODING_POLL)
-            try:
-                yield
-            finally:
-                fcntl.flock(lock, fcntl.LOCK_UN)
-    finally:
-        DECODING.release()
-
-
 def reduce(
     uploaded, *, longest_side: int = LONGEST_SIDE, wait: float | None = None
 ) -> ReducedPhoto:
@@ -310,6 +252,8 @@ def reduce(
 # Vignettes (D-147) : 480 px au plus sur le grand côté, assez pour une tuile de 125 px sur un
 # écran à trois points par pixel ; environ 30 ko.
 THUMB_SIDE = 480
+# Photo jointe par le bureau sans réduction : draft() la décode au huitième au plus (R10-13).
+LARGEST_SOURCE = 4 * LONGEST_SIDE
 THUMB_QUALITY = 70
 
 
@@ -318,19 +262,25 @@ class ThumbnailError(Exception):
 
 
 def thumbnail(stored) -> bytes:
-    """Vignette JPEG d'une photo enregistrée par ``reduce`` (JPEG de 2048 px au plus).
+    """Vignette JPEG d'une photo : celle du terrain, enregistrée par ``reduce`` (2048 px au
+    plus), ou celle que le bureau joint telle quelle (recette R10-13, D-765).
 
-    Sans tour de décodage : un tel fichier, décodé par draft() au quart de sa taille, demande
-    moins d'un mégaoctet. Un fichier plus grand que ce que ``reduce`` écrit n'est pas décodé.
+    Sans tour de décodage : draft() décode un JPEG au huitième de sa taille au plus, donc
+    jamais plus de 1024 px de côté (3 Mo) pour 8192 px au plus, de quoi couvrir un appareil de
+    48 mégapixels ; un fichier plus grand n'est pas décodé (sa tuile garde son texte), ni, au-delà
+    de 2048 px, un JPEG que draft() ne réduit pas en mémoire (progressif ou non entrelacé). La
+    photo du bureau, gardée telle quelle, est redressée selon son orientation comme à l'envoi.
     """
     buffer = io.BytesIO()
     try:
         with stored.open("rb") as handle, Image.open(handle, formats=["JPEG"]) as image:
-            if image.width > LONGEST_SIDE or image.height > LONGEST_SIDE:
+            side = max(image.size)
+            if side > LARGEST_SOURCE or (side > LONGEST_SIDE and _keeps_all_coefficients(handle)):
                 raise ThumbnailError
             profile = image.info.get("icc_profile")
             image.draft("RGB", (THUMB_SIDE, THUMB_SIDE))
             image.thumbnail((THUMB_SIDE, THUMB_SIDE), Image.Resampling.LANCZOS)
+            image = _upright(image)
             small = image if image.mode in JPEG_MODES else image.convert("RGB")
             options = {"icc_profile": profile} if profile else {}
             small.save(buffer, format="JPEG", quality=THUMB_QUALITY, optimize=True, **options)

@@ -101,7 +101,7 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
   - Export de la liste (`/exports/liste.xlsx`, `/exports/liste.csv`, boutons de la vue de suivi) : exactement la liste filtrée de `/suivi/`, toutes les pages, même ordre, mêmes colonnes et mêmes valeurs (D-053) ; cellules qui commencent par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot neutralisées par une apostrophe ; CSV en UTF-8 avec BOM, point-virgule, CRLF ; tableur avec vraies dates, en-têtes figés et filtre ; la vue de suivi conseille le tableur pour Excel, qui peut lire un numéro comme une date dans un CSV (D-054). Filtre invalide : retour au suivi avec le message, aucun fichier.
   - Rapport PDF (`/interventions/<numéro>/rapport.pdf`, bouton « Rapport PDF » de la fiche) : nom et logo de l'entreprise, numéro, état vu du terrain, demandeur, lieu, référence du bon, rendez-vous, intervenants, description, heures par jour et par intervenant (lignes retirées exclues, totaux), matériel actif, compte rendu, photos visibles par le technicien seulement (D-055) ; jamais de prix, de facturation, de motif, de journal ni de coordonnées. Photo ou logo illisible : le rapport sort quand même (mention pour une photo), avec un avertissement dans les journaux techniques.
   - Bibliothèque : ReportLab, en pur Python, avec la police DejaVu Sans embarquée (D-052, ADR-0003) ; WeasyPrint écartée : son essai ajoutait une vingtaine de paquets système, dont `libexpat1` avec des failles élevées sans correctif. Aucun paquet système ajouté : l'image reste sans faille élevée ou critique.
-  - Logo (D-057) : 16 millions de points au plus, refusé dès l'envoi avec un message ; réduit une fois par processus pour le rapport.
+  - Logo (D-057, D-715, D-716) : 4 000 points de côté au plus, refusé dès l'envoi avec un message ; réduit et rendu lisible une fois par processus, pour l'écran et pour le rapport.
   - Chaque export est journalisé (D-056 : `export.list`, `export.report_pdf`) ; un refus ne produit ni fichier ni entrée. Téléchargements `no-store` et `nosniff`, noms sans donnée personnelle (`suivi-AAAA-MM-JJ`, `rapport-AAAA-NNNN.pdf`) ; boutons en liens ordinaires : une session terminée mène à la connexion.
   - Le technicien n'a aucun export : 403 sur les trois adresses, en lecture comme en écriture (tests négatifs) ; aucune nouvelle route mixte.
   - Aucune migration : `LAST_DEPLOYED` reste à l'état de L4 (`interventions` `0005_billing`).
@@ -621,6 +621,7 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
   - mise en ligne de la PR 52 (relevée le 19.12.2026 au début de l'implémentation du lot F12, lecture ponctuelle des runs) : fusionnée à 14:03:26 UTC, commit de fusion `f6a1a92` ; CI de `main` réussie (run 50496467363) ; run 50497861768 « Mise en ligne automatique après la CI de main », 14:17 à 14:19 UTC, réussi ; aucune migration nouvelle ; `RESULT deploy ok sha256:86b4b8d13afa…` (complet : `sha256:86b4b8d13afaa0546505da4f6fce6c34c8aac9053baa8cd3e206ee8256115b6b`, provenance vérifiée), sauvegarde vérifiée avant (`08caaea2…`) ; durées : image 6 s, services 1 s, sauvegarde 16 s, répétition 10 s, migration 3 s, bascule 11 s ; sonde : 132 requêtes `/healthz` en 51 s depuis GitHub, « Toutes en 200 : aucune coupure », version `52d7761` puis `f6a1a92` à 42,2 s ; « Tout est conforme ». Session principale prévenue (commit et empreinte) pour refaire l'étape 1, puis les étapes 3 à 5.
 - **Étapes 0 à 5 du serveur, samedi 19.12.2026, 15:58 à 16:10 heure suisse** (session principale, version `f6a1a92` en service, toutes ok) : sauvegarde `RESULT backup ok 19795774… offsite=ok` ; étape 1 : `.env` compte 0, empreintes `db` (9831fa…) et `caddy` (3d0255…) identiques avant et après, `RESULT files ok f6a1a92…` (seul `bin/fildeau` réinstallé), sonde extérieure toutes les 0,5 s pendant 150 s : 282 réponses 200, 0 échec, version `f6a1a92`, puis `RESULT backup ok 82a8cf51… offsite=ok`, minuteries et `fildeau-watch` actifs ; étape 2 déjà faite à 13:52 (`RESULT preprod ok`) ; étape 3 : `RESULT deploy ok sha256:86b4b8d1…` (`backup=15,rehearsal=21,final-backup=16,migrate=16,start=2`), `RESULT reset ok accounts=12`, `RESULT check ok steps=20` ; `fildeau-caddy-1`, `fildeau-db-1` et `fildeau-app-1` gardent leurs heures de démarrage ; `--preprod compose ps` répond sans version en service (D-320) ; étape 4 : tour des modes runtime, single, runtime, protected, chacun suivi d'un `check ok steps=20`, mode final `protected`, production intacte ; étape 5 : `ss` ne montre que 127.0.0.1:8798 et 127.0.0.1:8799, ports muets depuis le poste, réseaux séparés (app sur `_backend` et `_frontend`, db sur `_backend`, caddy sur `_frontend`), `intake-fetch`, `offsite-setup`, `watch` et `notifications-tick` refusés en préproduction (code 2), 6235 Mo de mémoire libres sur 7745.
 - **Reste** : étape 6 du serveur (tunnel et connexion de `bureau.demo`), absente du relevé ci-dessus ; étapes 7 à 10 (part de JP, préparée par la session principale) ; décisions D-240 à D-249 et D-320 à valider au premier usage ; relevé de la mise en ligne du correctif (au début du lot suivant).
+- **Activation et essais, 23.12.2026** (session principale ; accord de JP le même jour : « Oui, active la préproduction et lance les essais ») : `PREPROD_ENABLED=true`. Étape 8 : `deploy`, `rollback` puis `deploy` en préproduction (runs 51464219793 et 51464565032), parcours essentiels réussis (`check ok steps=20`). Étape 9 : un compte non fictif en préproduction ; `deploy failed step=fictitious` (run 51465011771), puis cible production (run 51465331814) : refusée par la préproduction, conteneurs de la production inchangés ; préproduction remise à neuf ensuite (`reset ok`, `check ok steps=20`). Reste l'étape 10 : retour arrière exercé en production et mémoire pendant un remplacement.
 
 ## Documents et recherche globale (19.12.2026, lot F8, spécification 016, D-280 à D-289)
 
@@ -759,6 +760,8 @@ Demande de JP (21.12.2026) : « pas mal de problèmes d'affichage sur la version
 - **Défauts relevés, à traiter ensuite** : champs de recherche à 15 px (Safari agrandit la page au toucher), cibles de moins de 44 px (liens « ← Retour », numéros des tableaux, cases de l'équipe d'un chantier), remplissage automatique sur fond sombre, mots coupés au milieu (planning du mois et de la semaine, actions d'un chantier), encoche en paysage. Liste classée et captures hors du dépôt (notes de la session principale).
 - **Relevé D-078** : au début du lot suivant, pour chaque PR de la passe.
 - **Lot L3, écrans du technicien au téléphone et sur tablette** (22.12.2026 ; D-357, D-359, D-400 à D-404, D-480 ; plan commun du bureau et de la tablette) : branche `telephone-technicien` depuis `affichage-groupe` (PR 72), avec le balayage du lot L2 (`cb53005`) et l'outil Safari de `ios-safari/audit-groupe-2` ; PR 75 en brouillon vers `affichage-groupe`, sans fusion automatique (consigne du 22.12.2026) ; lot L1 fusionné dedans (`c2da2e2`, `fbfd6ad`) : structure de L3, mots, dates, montants et confirmations de L1. Fait : cibles de 44 px au téléphone, ordre de l'accueil (D-359), deux colonnes dès 768 px (accueil, fiche, rapport, saisies, dépôt), « Ma semaine » (D-401), état des saisies dans les tuiles de la fiche et matériel compté sur la fiche, lu sur sa page (D-402), champ actif (D-403), itinéraire Google Maps partout (D-480), rapport comme s1-09 ; constats de l'iPhone : I-8 (déjà fait), I-9 (étiquettes des photos, `6ec9e26`). Contrôles : essais des applications touchées réussis (3 164, puis 1 497), E2E des parcours touchés (52 sur 54, les 2 échecs corrigés puis réussis), ruff, Bandit, Gitleaks ; revue GStack : 2 points, corrigés en `04d7686` ; après la fusion de L1, 3 666 essais des applications touchées (interventions, core, stock, notifications, essais généraux) et 43 E2E des parcours touchés réussis, Bandit et Gitleaks propres ; planches du téléphone, de la tablette et du bureau regardées une à une. Reste : iPad dans l'outil Safari au prochain audit groupé ; constats transmis aux lots L2 et L5 à L8 (liste dans la PR) ; ensuite le lot L4b (planning, tableau de bord, urgences, notifications). Retouches de s1-09 et s1-08 après les planches de l'aspect (D-404) : rapport dans l'ordre de la maquette (« Heures » après le matériel), aucune ligne d'issue avant le choix, « Travaux effectués » pour ce que lit le client, titre de la fiche sans icône ; « Ajouter une photo » invisible mais à sa place pendant la signature (rien ne bouge sous le doigt) ; à 390 × 844, récapitulatif, travaux et photos au premier écran.
+- **Lot L4b, planning, tableau de bord et urgences** (22.12.2026 ; D-481 à D-484, D-520 à D-522, D-527, FR-026 à FR-034 de la spécification 002, FR-015 de la spécification 004, FR-040, FR-041 et FR-044 de la spécification 007) : branche locale `l4b-planning` depuis `e3d08b9`, **non poussée** (le lot de l'aspect la reprend dans le groupe 3). Fait : confirmation avant « Retirer la proposition » (D-392) ; « Fermé » seul au téléphone, étape en retard verte bordée de rouge ; « Nouvelle intervention » et « À planifier » sur les trois vues, case vide de la semaine, personne libre du jour et jour du mois qui ouvrent « Nouvelle intervention » (rang 3, D-481) ; absences en barre grise à la semaine et au tableau de bord, « Congé » ou « Absent », jamais le motif (rang 13, D-482) ; planning d'un seul employé, `?personne=`, tuile « Planning » de sa fiche (rang 15, D-483) ; la journée de chacun, « ne reçoit pas les notifications » et son téléphone dans « Envoyer en urgence » (N-G1, D-484) ; I-21 (D-520) : noms entiers et pastilles d'initiales qui tiennent au mois, barre du rendez-vous du jour sur deux lignes au téléphone (nature et numéro, puis la rue entière à 1rem, son numéro de maison jamais seul), numéros jamais coupés et, au téléphone, de 44 px de haut dans « Qui est disponible ». Relecture du vrai Safari d'iPhone du groupe 2 (commit de plus, T042) : jours d'une étape dans sa barre de la semaine (R-12) ; au mois du téléphone, chiffres des personnes prises et des absents au lieu de quatre repères et « +N », repère « sur chantier » désigné par un casque (R-13, D-521) ; jour : matin et ses heures, puis « journée », puis l'après-midi, état et intervenants sur une rangée (R-32, D-522) ; absences : la liste d'abord, la saisie repliée (R-33) ; aide « Arrondie aux 5 minutes : 10:07 devient 10:05. » (R-34 ; les noms des modes restent, D-204) ; jours du mois sans soulignement (R-36) ; titre de semaine sans « Semaine du » au téléphone, jamais l'année seule (R-37, mise en page seulement). Relecture du vrai iPad à 820 px (troisième commit, D-527) : semaine en barres de 44 px, le lieu puis l'heure, colonne des noms resserrée (R-111) ; accueil du bureau avec urgences et interventions du jour côte à côte sous les chiffres, raccourcis sans case vide (R-112) ; 16 px sous le mois (R-117) ; « Nouvelle intervention » sur la rangée de la date, « Ajouter une absence » à droite des onglets, qui ouvre la saisie au lieu du repli (R-118). Relecture de l'iPhone du groupe 2, quatre points (quatrième commit) : semaine du téléphone rangée par jour, « Aujourd'hui » ouvert, jours passés repliés, « Fermé » dans le titre, chaque intervention et chaque étape une fois avec ses repères, les absents sur une ligne ; grille dès 768 px tout juste (R-135, B-G2, FR-034 de la spécification 002) ; « Envoyer l'urgence » gardé en bas de l'écran, « (absent maintenant) » plus coupé (R-134, B-G14) ; une carte « Reçue et planifiée » dans « Dernières activités » (R-137) ; tuile « Carte » (R-138, décision 10). `agenda.py` est maintenant touché (chiffres du mois, ordre du jour) : conflit possible avec L4a à la fusion du groupe 3. Essais : unitaires des applications touchées, E2E `tests/e2e/test_planning_l4b.py` (pire cas à 320 px) dans les polices de la CI ; captures à 390, 440, 820, 1180, 1280 et 1440 px regardées une à une. Le code de t1 (L4a, `agenda.worker_lines`) n'est pas dans la base : `agenda.py` et `availability.py` non touchés ; petit conflit possible dans `views_planning.py` à la fusion du groupe 3. Laissé : barres de la semaine coupées par « … » à leur créneau (dessin D-362, hors I-21). Contrôles du 22.12.2026 : revue GStack en ligne de tout le lot (contrat rempli ; un constat mineur : la fixture `worst_case` sautait ses essais même avec E2E_REQUIRED, corrigé) ; Gitleaks sans fuite sur la branche (une valeur d'essai en forme de clé remplacée dans le commit N-G1 avant toute poussée) ; Bandit et ruff propres. PR : par le lot de l'aspect (groupe 3).
+- **Spécification 025, rendez-vous simples et échéance d'une offre** (22.12.2026 ; rangs 6 et 20 du plan des manques, demandes C5 et D30 ; D-523 à D-526) : branche locale `s025-rendez-vous`, partie de `l4b-planning` à 9fb3b2e (copie `fildeau-025`), pas poussée. Fait : `specs/025-rendez-vous/spec.md` (22 exigences, 5 histoires) et sa clarification (mot « Rendez-vous », bureau et Direction seuls, offre sans personne, mois). Reste : plan, revue technique GStack, liste « sécurité et droits », tâches, analyse, réalisation par tranches (tests d'abord pour les droits du technicien et du sous-traitant), E2E à toutes les tailles, planches. Numéros libres : D-527 à D-529, TM-100 et TM-101. Le 22.12.2026 après-midi : quatre points de l4b fusionnés (`0b7f46e9`, puis `ebfa3e83`) ; revue technique du plan faite (`215d3a11`, six constats tranchés, R13 : rendez-vous dans la semaine du téléphone jour par jour) ; tâches T001 à T034 écrites. Le 22.12.2026 en soirée : réalisation faite (T001 à T027, T029) : modèle `Meeting` et migrations additives `interventions/0011` et `notifications/0011`, services et journal, formulaire (personnes actives du personnel, le terrain d'abord, D-528), fiche, modification, retrait, « Rendue », barres exactes de la semaine, semaine du téléphone jour par jour, mois, jour, disponibilité, urgences, alertes de « Planifier », accueils du terrain et du bureau, « Échéances chantiers », notifications ; choix de la réalisation dans `research.md` R14 ; menaces TM-100 et TM-101 ; D-529 laissé libre. Essais : `tests/interventions/test_meetings.py`, `tests/interventions/test_meetings_planning.py`, E2E `tests/e2e/test_meetings.py`. Suite : E2E des écrans touchés, captures, revue GStack depuis `b326fd2c`, Gitleaks, PR en brouillon vers `affichage-groupe-2` (conflits attendus avec L4a, `agenda.worker_lines` ; union des sortes de notification et dépendances de `notifications/0011` à la fusion du groupe). Le 22.12.2026, fin de soirée : E2E des écrans touchés verts (62, polices de la CI), captures à cinq tailles regardées, rôle des personnes du bureau au planning (« bureau », « Direction »), revue GStack propre, Gitleaks propre sur les 27 commits ; `s025-rendez-vous` poussée, PR 85 en brouillon vers `affichage-groupe-2` (elle porte 16 commits de L4b ; conflits seulement dans `docs/plans/current.md` et `docs/security/threat-model.md`, aucune migration en double ; la CI ne part qu'une fois ces conflits réglés). D-529 laissée libre.
 
 ## Tableaux, statistiques et reprise des fichiers Excel (21.12.2026, lot F15, spécification 021, D-340 à D-349) — en ligne (PR 65)
 
@@ -798,7 +801,7 @@ Demande de JP du 21.12.2026 (« Check aussi la version desktop, j'ai pas fait la
 
 - **Relevé avant correction (hors dépôt)** : 7 383 pages contrôlées dans Chromium, Firefox et WebKit, de 768 × 1024 à 2560 × 1440 (Direction : 244 adresses ; technicien : 64 adresses aux tailles de tablette ; accueil du Bureau), plus les états (formulaires envoyés vides, listes dépliables, menus du compte, tiroirs) et les écarts avec s1-13 et s1-16 : aucun défaut bloquant, 7 gênants (G1 à G7) et 7 finitions (F1 à F7), chacun avec sa capture, dans les notes de la session principale (`passe-bureau/defauts.md`).
 - **PR 1, en-têtes (D-360)** : branche `bureau-titres` depuis `main` `ab7d1ce`. Lien de retour de 18 rem au plus, coupé par des points de suspension (nom entier dans le lien) ; titre de 12 rem au moins, un mot trop long coupé ; pages des véhicules avec l'en-tête commun (leur feuille de style passe après le titre). Essai `tests/e2e/test_desktop_titles.py`, écrit d'abord : il échouait sur `main` (fiche d'un lieu qui défilait de 507 px à 1024 × 768 dans les polices de la CI ; « ← Véhicules » au-dessus du titre), il passe après, avec les essais voisins (menu, véhicules, dépôt, demandes). Planches avant et après (hors dépôt, regardées) : `passe-bureau/planches/` des notes de la session principale.
-- **PR 2, listes et planning (D-361, D-362)** : branche `bureau-listes` depuis `main` `ab7d1ce`, avec la PR 1. Listes de demandes : la rue passe à la ligne au besoin (dès 1280 px, seulement au-delà de 14 rem), marges réduites et icône de la rangée masquée dans les listes de sept colonnes et plus sous 1280 px ; cadre du choix de « Rattacher » dans la page ; recherche de « Demandes » sous ses cinq onglets de 1152 à 1279 px, onglets de « Tableaux » sur deux lignes à 1024 px (G8 et G9, trouvés pendant la correction). Planning : une barre étroite écrit la rue sans son type de voie (« Lausanne 42 »), sans icône sous 90 px sauf l'alerte ; pastilles d'initiales entières dans le planning du jour. Essai `tests/e2e/test_desktop_lists.py`, écrit d'abord : il échouait sur `main` (quatre échecs : dernière colonne de « À planifier » 459 px hors du cadre à 820 × 1180 ; « Rue du Planning Fictif 1 » dans les barres étroites à 1024 et 1280 px ; initiales coupées dans le planning du jour à 1024 px), il passe après, avec les essais voisins (bons, demandes, facturation, tableaux, exports, planning, tableau de bord, entretiens). Mesures hors dépôt : six listes à six tailles, dans les polices du poste et de la CI, sans défilement de côté ni action coupée ; planches avant et après regardées (`passe-bureau/planches/` des notes de la session principale).
+- **PR 2, listes et planning (D-361, D-362)** : branche `bureau-listes` depuis `main` `ab7d1ce`, avec la PR 1. Listes de demandes : la rue passe à la ligne au besoin (dès 1280 px, seulement au-delà de 14 rem), marges réduites et icône de la rangée masquée dans les listes de sept colonnes et plus sous 1280 px ; cadre du choix de « Rattacher » dans la page ; recherche de « Demandes » sous ses cinq onglets de 1152 à 1279 px, onglets de « Tableaux » sur deux lignes à 1024 px (G8 et G9, trouvés pendant la correction). Planning : une barre étroite écrit la rue sans son type de voie (« Exemple 42 »), sans icône sous 90 px sauf l'alerte ; pastilles d'initiales entières dans le planning du jour. Essai `tests/e2e/test_desktop_lists.py`, écrit d'abord : il échouait sur `main` (quatre échecs : dernière colonne de « À planifier » 459 px hors du cadre à 820 × 1180 ; « Rue du Planning Fictif 1 » dans les barres étroites à 1024 et 1280 px ; initiales coupées dans le planning du jour à 1024 px), il passe après, avec les essais voisins (bons, demandes, facturation, tableaux, exports, planning, tableau de bord, entretiens). Mesures hors dépôt : six listes à six tailles, dans les polices du poste et de la CI, sans défilement de côté ni action coupée ; planches avant et après regardées (`passe-bureau/planches/` des notes de la session principale).
 - **Lot L2, socle des formulaires et de l'en-tête (D-363 à D-369, D-395 à D-398)** : branche locale `bureau-finitions` (depuis `affichage-groupe`, avec les finitions G5 et G7). Plan commun du bureau et de la tablette (session principale, lots L1 à L8) : le balayage est commité d'abord, puis fusionné par les lots L3 à L7 avant qu'ils touchent un en-tête ou un champ. Fait : un seul gabarit de champ (libellé, champ, aide, erreur ; « (facultatif) »), tuile des fichiers et des photos, formulaires dans une carte de 46 rem, deux colonnes de parties dès 1280 px, champs courts, champs cachés tant qu'ils ne servent pas ; un seul en-tête (bouton « ‹ » dans 98 gabarits, plus aucun lien « ← », titre des pages à onglets = rubrique du menu, une taille d'icône, même hauteur avec ou sans retour, contenu à 78 px) ; ligne de contexte des pages d'une intervention ; bouton principal ; 44 px sur écran tactile ; une taille d'onglets au bureau ; notifications. Essai `tests/e2e/test_forms_frame.py` : 11 échecs sur 11 avant L2. Balayage commité le 22.12.2026 (contrôles : ruff ; E2E complet 155 sur 160 sur une copie figée, les 5 échecs, tous dans les essais du lot, corrigés puis 39 sur 39 en passage ciblé ; unitaires 7 694 réussis, 2 échecs corrigés puis repassés) ; un essai du bureau (`test_desktop_finish`) laissait un message non lu au technicien, corrigé. Suite de L2 (22.12.2026) : filtres légers avec leur nombre, qui agissent au choix sans bouton « Filtrer » (décision 16, D-399) ; ce qui aide à décider à droite du formulaire dès 1024 px (décision 14, `.form-with-aid`, premier usage : entrée au dépôt) ; « Annuler » à droite du bouton principal et « Enregistrer » pour une modification ; messages après un enregistrement sous l'en-tête (E-G12, F8) ; constats C-F1, C-F2, C-F13, TAB-F5, TAB-F10, TAB-F13. Revue GStack : 2 constats bloquants et 1 informatif, corrigés (lien du rappel de la double authentification gardé ; message après tout l'en-tête d'une conversation ; message de l'accueil du bureau lu au téléphone ; en-tête de l'urgence avec un message). Contrôles : ruff ; unitaires 7 704 réussis et 2 échecs (le lien du rappel), corrigés puis 1 082 réussis (core, comptes, groupes) ; E2E ciblés 32 sur 32 (double authentification au téléphone, groupes, urgences, tableau de bord, en-têtes, dépôt). PR 78 vers `affichage-groupe`, en brouillon, sans fusion automatique. Passage final (22.12.2026, relecture de la session principale) : aide d'un champ étroit sur la largeur de la carte ou de ce qui reste de la rangée (« Durée » des heures supplémentaires, « Durée comptée »), listes de Documents sous « Filtrer (n) » au téléphone et nom de fichier sur deux lignes au plus, message de l'accueil sous « Bonjour » et la date au téléphone (bureau et technicien), « Annuler » sous le bouton principal et pleine largeur au téléphone, recherche des listes jusqu'au bord des cartes (I-10) ; D-365, D-366, D-368 et D-399 complétées. Fusion de L1 (`l1-surete-mots`, fbfd6ad) : quatre conflits, structure de L2 et mots de L1. Revue GStack du passage final : aucun constat ; un défaut antérieur de D-399 corrigé (la recherche de Documents perdait un filtre choisi sans rechargement). Contrôles : unitaires 7 762 réussis sur l'arbre fusionné ; E2E complet 160 sur 160 (polices de la CI). Ensuite : L7. Les icônes, traînées et bords lumineux sont au lot L8 (session principale).
 - **Suite** (ordre de la session principale, 22.12.2026) : fusions dans l'ordre PR 66, PR 70 et 68, PR 1 (n° 67), puis PR 2 ; PR 3 après la PR 66 (G5, G6, F1, F2, F4 à F8 ; F6 élargi : aide et erreur sous le champ, partout, avec un seul gabarit de champ ; pages du lot F15 : G10, tableau des chantiers qui cache plus de la moitié de ses colonnes, F9 et F10, cases des filtres et tableaux qui dépassent leur cadre de 7 à 31 px) ; parcours complets par rôle du bureau et de la Direction ; Safari réel (iPad, Mac) quand l'exécuteur macOS de la CI sera prêt.
 - **Reprendre** : kit `.local/kit-bureau/` de la copie `fildeau-bureau` (`look.sh start`, `reload`, `restart`, `stop` ; `FILDEAU_REPO` choisit la copie servie ; `e2e-run.sh` avec `E2E_VENV` pour le volume de l'environnement et `E2E_ENV` pour les variables de la CI) ; une copie de travail neuve par PR depuis `origin/main`.
@@ -868,6 +871,374 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
   le moment) ; rang 13 (`f14541a`, `2228feb` : absences en barres pointillées « Congé » ou « Absent », jamais le
   motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
   rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
+- Relecture du vrai Safari d'iPhone et d'iPad (groupe 2, `6527134`), écrans de L4a : branche `l4a-ios` (copie
+  `fildeau-l4a-ios`) depuis `affichage-groupe-2` (`db43d97`), PR en brouillon vers `affichage-groupe-2`, sans
+  fusion automatique. Faits : R-97 (le bandeau d'un rapport refusé nomme ce qui manque, avec un lien vers la
+  carte), R-31 et R-101 (rappels « À compléter avant d'envoyer » en liens vers la page qui les règle), R-99 et
+  R-100 (fiche du technicien : contact absent et fichiers vides sur une ligne, tuiles de même hauteur), R-106
+  (« Nouvelle intervention n° … : mardi 22.12, … » ; le numéro reste, FR-003 de la spécification 004), R-20 à
+  R-28, R-102, R-103. Non fait : R-30 (deux colonnes du technicien sur tablette, D-400). La saisie d'une durée
+  (R-96) reste à L6. Fusion d'essai avec `l4a-interventions` (PR 77) : 12 conflits dans 11 fichiers, dont deux
+  nouveaux : `forms_planning.py` (garder « Moment » et les deux colonnes de D-468) et `billing/status.html`
+  (garder la page sans la carte « Statut » et l'échéance `_overdue.html` sous l'en-tête) ; les autres
+  étaient déjà là entre les deux groupes. Garder les deux côtés.
+- Relecture du vrai iPad du bureau (820 px), même branche `l4a-ios` (22.12.2026) : R-113, de 768 à 1023 px, les
+  listes du bureau en rangées sont des cartes, comme au téléphone, et leurs filtres restent derrière « Filtrer »
+  (limite commune relevée de 48 à 64 rem, décision 13 du plan du bureau, D-361 et D-354 précisées) ; les deux
+  exports du Suivi et leurs phrases d'aide passent sous la liste. R-115, fiche d'une demande dès 768 px :
+  « Heures », « Matériel » et « Compte rendu » côte à côte, de même largeur (« Heures » sur toute la rangée avec
+  son tableau) ; « Urgence » de la largeur des autres cartes jusqu'à 1023 px (même règle que L8). R-116
+  (« Statut » dans les listes et les filtres) est revenu sur « État » le même jour (bulle suivante). Fusion : le bloc « À facturer » de
+  `l4a-interventions` (`invoice-table`, `max-width: 48rem`) passe à `63.99rem`, et la carte « Rapport » de la
+  fiche se place après la `</div>` de `sheet-trio`.
+### Recette finale, parties P et F (23.12.2026, session look-c, branche locale `recette-planning`)
+
+État au 23.12.2026, vers 0 h 40 UTC, pause au quota hebdomadaire de 93 % (rien de poussé ; commits réunis par la
+session principale jusqu'à `8108881a`, puis `2c5411a2` à prendre). Partie P : les numéros en gras, les barres,
+R33-10, R39-8, R24-2 et R25-2 faits. Partie F faite : R18-1, R18-2, R10-1, R10-5, R10-6, R10-7, R12-4, R12-1,
+R12-2, R13-4, R13-3, R19-1, R14-1, R14-2, R14-3, R14-4, R10-13 (décisions D-756 à D-765, toutes prises).
+Chaque numéro a sa ligne dans le suivi de la recette (dossier de notes, hors Git).
+
+- Faits depuis (branche locale `recette-courriels`) : R10-14, P43-11, R06-10, R10-17, R60-1 (terrain et bureau), R60-5, R13-5, R12-5, R15-1, R15-2, R12-3 et R10-2
+  (D-807 à D-812, D-816 à D-820). Reste, dans cet ordre :
+  R11-1, R10-4, R10-8, R10-9, R10-11, R10-15, R10-16 (D-813 à D-815 : réglages ; R13-2 fait par la session des scripts communs).
+- Reste de la partie P : R24-3, R25-4, R23-1, R26-3, R23-3, R23-4, R26-1, R26-13, R26-16, R27-1, R28-5, R28-8,
+  R44-1, le groupe « comme écrit dans Attendu », les tuiles du téléphone et les couleurs.
+- Pas encore fait : les images avant et après de la partie F (440, 375, 820, 1180, 1280 et 1440 px) et la
+  vérification « décidé et fait » par un agent neuf.
+- Essais : les unitaires des applications touchées sont verts (267 pour R10-13, 258 pour R14-4) ; E2E de la
+  signature, de la facture et des exports verts avant les dernières reprises des lectures (couvertes par les
+  unitaires). Deux essais rouges venaient de la version commune et y sont réparés.
+
+## Lot L7 : tableaux, import, dépôt et groupes (22.12.2026, D-430 à D-439, D-470 à D-479, D-510 à D-519, D-570 à D-574, D-586 et D-587) — PR en brouillon
+
+Demandé par la session principale d'après le plan des manques de la recette finale et les relectures de JP (hors dépôt). Branche `l7-depot-tableaux`, depuis `affichage-groupe` (`ab29343`), avec les commits de L1 et L2 fusionnés. Le 22.12.2026, `affichage-groupe-2` (`db43d97`) y est repris et la PR 83 vise désormais `affichage-groupe-2` ; `l4a-ios` y est aussi fusionnée jusqu'à `25d5bbd` seulement (règle commune des listes jusqu'à 1023 px) : la PR 83 porte ses six commits tant que la PR 82 n'est pas fusionnée. La suite de `l4a-ios` (le lot L4a entier, depuis `3f8847c`) n'est pas reprise.
+
+- **Rang 7, interventions sans bon** (spec 021, D-472 à D-479) : quatrième sorte de la page d'import, interventions créées closes, modèle, aperçu et résumé ; jamais comptées comme « terminées » dans les statistiques.
+- **Rang 8, « Sans bon reçu »** (D-470, D-471) : date, travail et n° de facture ; ni particuliers ni interventions closes.
+- **Relectures** (D-430 à D-439) : rentabilité d'un chantier terminé ou facturé seulement ; entretien à une adresse inconnue, unité « mois », date à faire ; conversation courte et notifications du groupe ; tableaux (pastilles, avancement en mots, filtres sur une ligne, première colonne fixe, délais en mots) ; dépôt (« À racheter », « Ajouter du stock », « Corriger le stock », mouvements en tableau) ; véhicules et carte du jour ; onglets et rangées des entretiens et des groupes.
+- **Rangs 14 et 19** (specs 012 et 018, D-510 à D-519, TM-099) : vidéos MP4 et MOV dans les groupes avec les règles de « Documents » (règle et lecture par plages passées dans `apps/core`), lecteur sans préchargement, tailles refusées avant l'envoi ; pouce, un par personne et par message, sans notification ; un groupe par entreprise sous-traitante, tenu par Fildeau à chaque geste sur un compte et la nuit (`purge_expired`), avec le bureau.
+- **Cahier de recette et relectures du vrai iPhone et du vrai iPad** (22.12.2026) : V6 (un employé qui arrive entre dans le groupe du sous-traitant, D-308 complétée), V13 (chantiers qui attendent leurs étapes après un import, spec 021 FR-031), tableaux vides ; questions déjà tranchées par le client retirées des specs 004 et 016 (004 Q5 contredit D-095, gardée jusqu'à l'accord de JP) ; groupes (R-5, R-6, R-66 à R-68, R-119, R-120), dépôt (R-18, R-90, R-91), carte du jour (R-110), entretiens (R-94), Tableaux au téléphone (R-15 à R-17, R-87 à R-89 ; D-347 et D-434 complétées). R-92 et R-93 déjà faits sur L7. Vérifié : essais des pages touchées (Tableaux, entretiens et accueil : 1 174 ; groupes, dépôt, véhicules, sous-traitants, frontières et migrations : 1 678 ; groupes après la revue : 276), E2E dans les polices de la CI (véhicules et groupes : 18 ; Tableaux et listes du bureau : 10 ; entretiens, dépôt et exports réussis ; l'essai de la carte échoue sans la correction), captures au téléphone à 390 et 320 px sans défilement de côté ; revue GStack du delta (191d528..1dad7807) : 0 critique, 1 informatif corrigé (numéro dans « Tous les groupes »).
+- **Passe du 22.12.2026, demandes de la session principale** : reprise du groupe 2 (conflits : formulaires et en-tête du groupe 2, écrans de L7 ; règles vidéo du socle et tableurs de L5 dans `apps/documents`) ; mouvements du dépôt en cartes jusqu'à 1023 px, types dans une liste (D-570) ; statistiques : mois écrit une fois au-dessus des tuiles, titres courts, délais avec leur unité, rien au-dessus d'une barre vide, délai « le jour même » en barre très courte, quatre tuiles deux par rangée tant que quatre ne tiennent pas (D-571) ; listes de « Tableaux » dans la règle commune, exports sous la liste, « Heures par mois » reste un tableau (D-572) ; une seule réserve de la rentabilité (D-573) ; raison donnée pour un sous-traitant dans la page des membres, par un point d'extension de `chat` (D-574). Captures à 390, 820 et 1440 px dans les notes de la session principale (hors dépôt). Corrigé aussi ce que montrait la CI de `fb49a7b` : deux essais E2E des groupes (`16a1174`) laissaient 14 messages non lus au technicien de démonstration, et quatre essais du menu, joués après eux, échouaient ; deux alertes CodeQL (découpe de l'adresse tapée d'un entretien, ancre du pouce sans script). Repris de `l4a-ios` : trois essais corrigés par t1 après `25d5bbd` (e1d5fe7), à l'identique.
+- **Deuxième passe du 22.12.2026 (liste de t2, 15 points, et quatre détails des captures)** : réunion de `l4a-ios` à `9ee6200` (conflits gardés des deux côtés) ; « État » partout, dates « 08.12.2026 à 14:05 », « Sans bon reçu » en « Intervention » et « Reçue depuis » (D-586) ; Tableaux : une seule recherche, pages aussi en haut, « Vérifier » et « Importer » en boutons pleins, « Suppl. » au téléphone, « Avancement » sur une ligne ; dépôt : dix mouvements puis « Voir tout », pages en haut, listes vides en cartes, retour au chantier, quantités alignées à droite au bureau, l'encadré d'un chantier dit l'information avant le bouton ; entretiens : dix lignes puis « Voir tout », icône du calendrier, listes vides en cartes ; véhicules : phrase du fournisseur des traceurs, flèche sur chaque lieu de la carte du jour, listes vides en cartes ; groupes : champ d'écriture en bas de l'écran au bureau (D-587), noms au survol, « Couper les notifications » de 44 px au doigt, « Tous les groupes » vide en carte. Commits locaux, non poussés (consigne de la session principale) ; la fiche d'une intervention n'a pas d'encadré du dépôt : son bouton reste une tuile. Revue GStack du delta : un critique (essai du dépôt vide) et deux informatifs corrigés (l'export de « Sans bon reçu » garde la « Date » de D-470 ; « Suppl. » lu en entier au téléphone) ; le style des cartes vides vient de `look-lumiere`, à réunir avant la fusion. Vérifié sur le poste : suite unitaire comme la CI (`-m "not e2e"`, 8 497 réussis, un échec hérité de `l4a-ios` à `9ee6200`, `tests/exports/test_send_report.py`, rouge aussi dans sa CI) ; E2E des pages touchées dans les polices de la CI (groupes et bureau 11, dépôt et géolocalisation 17, tableaux, entretiens, formulaires, exports et titres du bureau) ; Gitleaks sur un clone nu sans fuite.
+- **Numéros** : D-430 à D-439, D-470 à D-479 et D-510 à D-519 (rangs 14 et 19, plage donnée par la session principale ; D-514 réunit la création de nuit des groupes d'entreprise et ses précisions de la revue technique) ; D-570 à D-574 pour la passe du 22.12.2026 (D-510 à D-519 étaient déjà poussées pour D-P1 à D-P11) ; menace TM-099.
+- **Migrations** : `chat.0002_videos_thumbs` (table du pouce, types de fichiers élargis, « archivé par » facultatif) et `subcontractors.0002_companygroup` (table nouvelle), compatibles avec la version en service (`tests/test_migration_safety.py`). Au serveur : rien de nouveau ; la première nuit après la mise en ligne crée le groupe des entreprises déjà enregistrées, sans notification.
+- **Vérifié** : essais des pages touchées sur le poste (sous-traitants, groupes, frontières, migrations, effacement de la nuit : 921 ; vidéos et documents : 443 ; après la revue : 675) ; E2E dans les polices de la CI : groupes (9, dont vidéo et pouce à 320 px) et autres pages touchées (tableaux, dépôt, véhicules, entretiens, documents, sous-traitants : 32) ; look de 320 à 1440 px sans défilement de côté ; revue GStack du diff propre à L7 : 0 critique, 1 informatif corrigé (75f2336) ; Gitleaks sans fuite. La suite entière tourne en CI.
+- **Mise en ligne** : PR 83 en brouillon vers `affichage-groupe-2`, sans fusion automatique (consigne de la session principale) ; la CI est rouge sur Pillow seul tant que JP n'a pas tranché l'exception.
+- **Réunion de `affichage-groupe-3` (22.12.2026, troisième demande de la session principale)** : `2f894182` (livraison, L6, L8 ; sans 024) réunie ici, 22 fichiers en conflit gardés des deux côtés. Choix : cartes du technicien du lot L8 à la place de R-28 (même but, T-E10) ; pastille des nombres sur `--count-disc` ; règles de leur côté à la limite de L7 (64 rem et 63.99 rem) ; « Annuler » partout (D-409) : « Retour sans enregistrer » disparaît (D-046 complétée), la page de l'état dit « Garder cet état » ; « · » dessiné (`{% dot %}`, `|dotted`) dans les écrans de L7 et la fiche d'une intervention, `NEXT_LOTS` réduit au planning (L4b) ; survols de L7 sous `@media (hover: hover)` ; pages du haut du dépôt avec la règle et les classes du gabarit commun (D-606) ; listes vides en carte (carte du jour, familles) ; reprise des données et véhicules à `var(--form-width)` ; Géolocalisation, Dépôt et Reprise des données dans l'essai des cibles au doigt (trois cibles portées à 44 px) ; pouce : 404 avant de lire la demande pour un message hors de l'historique (parcours des deux équipes, D-565) ; vidéos : le lieu reste dans le fichier, limite connue (TM-115, TM-099). Vérifié : lint, migrations sans changement, 7 465 essais unitaires des applications touchées (restent `test_send_report`, hérité de `l4a-ios`, et un essai de bexio instable, passé trois fois ensuite), 75 parcours E2E des écrans touchés. Commit local, non poussé.
+- **Recette finale, partie T (22 et 23.12.2026, t2)** : `3b15b7b1` (R55-5, R56, R55-6, R55-4, R55-2, R55-3, R54-3, R37-6, R55-7, R55-1, R55-9, R55-8) ; `4e035d3c` P50-1, « Heures suivies depuis le » dans « Horaires » (migration d'ajout `core/0006_hours_tracking`, sans donnée écrite ; sans date choisie, le premier du mois de la plus ancienne journée notée, D-788) ; `0dedcfde` (l'essai du reste à facturer choisit « Tous » depuis D-658) ; réunion de `c82272b1` (`52b60b89`, un conflit dans `apps/core/working_hours.py`, les deux côtés gardés) ; `fe38cc21` R17-1, les jours de chantier dans la semaine d'une personne, lus dans `sites.worker_days` (D-789). Vérifié : suite complète avant P50-1, 10 198 réussis (les 4 échecs réglés ensuite) ; puis 222 et 519 essais des pages touchées, lint et `makemigrations --check` propres ; Gitleaks sans fuite sur les nouveaux commits. Les quatre correctifs préparés par t2 sont posés depuis `b9e8ecc2` sur la branche locale `recette-entretiens` (23.12.2026), un commit chacun, à réunir par la session principale : `2fdaba61` P50-6 (« Déjà pris avant Fildeau », migration d'ajout `staff/0004_taken_before`, une ligne écrite sans la colonne y met 0, D-790), `65acdaf8` R54-2 (D-791), `461309c6` R55-7 suite (ombre de 3 à 4rem, D-786), `a089ad11` R55-1 suite (délais d'un « Travail déjà fait », D-656). Vérifié : `tests/staff`, `tests/tables` et `tests/fleet`, `makemigrations --check`, 63 parcours au navigateur (tableaux, congés, formulaires du téléphone, véhicules), images à 440 et 1280 px. Rouges, d'autres lots, à adapter : `tests/fleet/test_places.py::test_the_reads_do_not_grow_with_the_places` (l'équipe lue une fois de plus au premier appel, D-768) et, dans `tests/e2e/test_phone_forms.py`, l'introduction de « Phrases types » (deux) et « Du » au-dessus d'« Au » à 320 px dans « Suivi » (`d5e26846`). Reste, pas commencé : R55-10, R38-11 suite, R22-10 et P43-15.
+
+- Relecture du bureau sur un vrai iPhone, même branche `l4a-ios` (22.12.2026) : R-131 et R-132, une seule
+  carte d'intervention (`interventions/_card.html`) dans les sept listes d'interventions et la recherche,
+  deux lignes de 768 à 1023 px (D-132 précisée) ; « Suivi » aujourd'hui d'abord, puis les jours suivants,
+  puis les plus anciennes, avec le nombre et « Filtrer » sur une seule ligne au téléphone (D-050) ;
+  « Demandes » limitée à ce qui n'est pas encore planifié (D-144), puis un seul onglet « À planifier » à sa
+  place et à celle de l'ancienne page, qui y renvoie (décision 27, D-144 précisée) ; un seul mot, « État », bouton « État
+  et facturation » compris (décision 27 du plan du bureau) ; R-136, « Interventions terminées (n) » au-dessus
+  des interventions de « À facturer » (D-049). `l4a-interventions` (lot L4a) est réunie dans `l4a-ios` :
+  conflits réglés en gardant les deux côtés ; « Date passée » (D-440) aussi dans la carte ; carte de
+  « À facturer » dite comme la colonne du bureau (D-443) ; « À facturer » vert-jaune aussi dans les travaux
+  supplémentaires d'un chantier (rang 21, qui précise la décision 19). R-133 et décision 29, fiche d'une
+  intervention : le travail en titre, le numéro en petit ; les faits d'abord, puis les boutons (« Changer
+  le rendez-vous » quand il y en a un ; « Marquer « Terminée » » une fois planifiée, « Facturer » une
+  fois terminée ; « Annuler l'intervention », plus discret, tant qu'elle n'est pas finie), puis « Urgence », rouge seulement pour une urgence (D-204) ; deux colonnes dès 1280 px ; une
+  carte vide en une ligne avec « Ajouter » (D-047) ; « Retour sans enregistrer » pour quitter « Modifier »
+  et « Classer sans suite » (D-046).
+- Liste t1 de la recette finale, même branche `l4a-ios` (22.12.2026, commits locaux) : « Rattacher »
+  montre le travail de chaque intervention, la référence du bon et « Rattacher à 2026-0312 » restent
+  collés en bas (D-441) ; « ‹ » de la fiche et de « Nouvelle intervention » revient à la page d'où l'on
+  vient, filtres compris (D-591) ; le lieu s'écrit « App. 21, étage 2 » partout (D-592) ; l'état d'une
+  urgence ouverte (« Sans réponse ») suit l'état dans les listes et la recherche (D-217). Essais de la
+  CI : « Nouvelle intervention » mesurée à dix intervenants (la CI en affichait douze : `hidden` ne
+  cachait pas une case en flex), titre caché de « Compte rendu » sur la carte vide. « Suivi » (D-593) :
+  une ligne de filtres au bureau et « Plus de filtres », « État » avec « Priorité » et « Du » avec
+  « Au » au téléphone, une seule recherche, « Nouvelle intervention » en tête, « En cours et à venir »,
+  « Intervenant » à la place de la référence de facture (gardée dans les fichiers, D-053), la date dit
+  « Rendez-vous » ou « Réception », un seul « Exporter » replié. « Créer l'intervention » d'un bon
+  (D-594) : le PDF à droite des champs dès 1280 px (le seul fichier du bon accepte d'être montré par
+  Fildeau : « frame-ancestors 'self' »), « Objet » prérempli par l'objet de l'e-mail. « À
+  reprogrammer » au bureau : une colonne « Travail ». Plus d'une page : les pages aussi au-dessus de
+  la liste (« Pages, en haut de la liste »), dans les six listes du bureau et des bons, dès 1024 px
+  (au téléphone et à la tablette, une seule ligne reste entre les onglets et la première carte). Bon reçu
+  (D-595) : le bon à droite de sa fiche dès 1280 px, sans poids ni « Texte lu », « Photo illisible :
+  demandez un PDF ou un JPEG à la régie », « Lu dans le PDF » dans la liste, le travail de chaque
+  intervention, une zone où glisser les bons. « État et facturation » (D-596) : « Si l'intervention
+  n'est plus à faire… », « La facturation sera possible quand l'intervention sera terminée. », des
+  titres qui ne redisent pas les boutons (« Fin du travail ») ; « Total saisi » dans « Heures ».
+  « Intervention » et « Objet » au lieu de « demande » pour ce qui a un numéro (D-390, n° 15).
+  Recherche (D-283, n° 16) : bouton « Rechercher », « Clients et régies », résultats entiers.
+  « Pas encore fixé » (fiche et PDF), « Enregistrer le rendez-vous » (N-F12, n° 17) ; « Planifier » :
+  la description sur trois lignes au plus (N-G1, n° 19) ; « Date passée » dans l'historique d'un
+  client ou d'une régie au bureau (D-440, n° 21).
+  « À reprogrammer » et « À facturer » vides : la carte de l'écran vide (icône, phrase de D-535,
+  « Ouvrir le planning » ou « Voir le suivi » ; style de la branche du look, B-F13, n° 18).
+  Journal : un changement par ligne, « avant → après », à toutes les largeurs (au bureau, la date
+  et la personne alignées en tête ; N-F8, n° 20).
+  Fiche : le résumé des passages s'ouvre avec la flèche de l'application (A-F18, n° 24).
+  Fiche (relecture du 22.12.2026, D-046) : un titre long reste à côté de « ‹ », le numéro sous le
+  début du titre au téléphone ; au bureau, les boutons principaux, puis le rapport, son envoi et le
+  journal plus discrets, d'un bloc, « Annuler l'intervention » en dernier, à part.
+  « Nouvelle intervention » sur la fiche d'une régie, d'un immeuble ou d'un lieu : la page de saisie
+  reçoit la régie ou l'adresse (C-G7, D-597 ; f4 n° 3).
+- Réunion avec `affichage-groupe-3` (`2f894182` : livraison, L6, L8 et la police ; sans 024, L7 ni
+  025), même branche `l4a-ios`, commit local (22.12.2026). Règle des heurts du groupe : structure du
+  lot L8 pour l'affichage, comportement des deux côtés, documents des deux côtés, par numéro.
+  Tranché : « Annuler » sur chaque formulaire, y compris « Modifier », « Classer sans suite »,
+  « Planifier » et « Rattacher » (« Retour sans enregistrer » disparaît, D-046, D-409), et « Garder cet
+  état » sur la page de l'état ; « · » par `{% dot %}` et `|dotted` sur mes écrans ; titre de la fiche
+  en `.title-line` et `|whole_numbers` ; listes vides en carte (`.card.empty-state`), aussi pour
+  « Bons reçus » et le « Suivi » sans filtre ; pages au-dessus d'une liste par `at_top` : dès 1024 px
+  dès qu'il y a plus d'une page, au téléphone et à la tablette à partir de la page 2 (D-606) ; note
+  bexio sous sa rangée dès 1024 px, comme les rangées ; cartes du terrain du lot L8.
+- Réunion avec `s025-rendez-vous` (`d1aad310`, puis le reste `0aa3e4c4` : 024, planning avec
+  les rendez-vous, relecture de f4 et `c0c97c09` du groupe), même branche, commits locaux
+  (22.12.2026). Tranché : le moment d'un rendez-vous suit les règles du moment d'une étape, au nom
+  « Moment » (R-22) ; « À planifier » reste un onglet unique (`/a-planifier/` y renvoie, la barre du
+  planning et l'accueil du téléphone y mènent) ; écrans de look-c gardés tels quels (planning,
+  accueil du téléphone, actions de la fiche d'un lieu) ; « Mon planning » sans flèche, icône du
+  calendrier ; cartes vides de la liste t1 ; décisions D-591 à D-597, D-598, D-599, D-529, D-600.
+  Ensuite : le journal ne redit pas le champ que l'action nomme (« Changement d'état ») ; le bouton
+  « Nouvelle intervention » des fiches du répertoire vient d'un registre fourni par l'app des
+  demandes (essai de frontière de L1.1) ; « Mes heures » montre le travail à côté du numéro et
+  « À valider par la Direction » (liste t1 n° 23, T-A18).
+
+## Moment des étapes et ouvriers prévenus (22.12.2026, spécification 024, D-492 à D-499) — PR 81 en brouillon
+
+Rangs 4 et 5 de la relecture des demandes du client (constats C3 et C6). Branche `024-horaires-chantiers`, depuis `l5-chantiers` (lot L5 réuni le 22.12.2026). Deux migrations, compatibles avec la version en service (D-071, contrôlé par la CI) : `worksites.0007_step_moment` (champs du moment et leurs contraintes, ajouts seulement) et `notifications.0009_crew_kinds` (la contrainte des sortes de notification remplacée pour admettre les sortes nouvelles : la table des notifications est relue une fois pendant la migration).
+
+- **Moment d'une étape** (US1, D-492, D-497) : « Toute la journée » (par défaut), « Matin », « Après-midi » ou « Heures précises » ; réglé par la Direction et le Bureau à la création du chantier (étapes proposées comprises) et à la modification d'une étape ; refusé au terrain.
+- **Planning et disponibilité** (US2) : jours occupés selon les horaires de l'entreprise, barres à la demi-journée, heures écrites, « Disponible » pour le reste du jour ; l'avertissement de D-275 suit le moment.
+- **Terrain** (US3) : étapes et dépannages du jour en une seule liste, dans l'ordre de la journée ; le moment écrit sur la carte de l'étape.
+- **Messages d'équipe** (US5, D-494 à D-496, D-499) : un message par personne et par enregistrement, du type le plus fort ; ni nom, ni rue, ni prix ; sous-traitants admis pour ces seules sortes ; rien pour l'auteur ni pour une étape terminée ou passée.
+- **Heures d'un chantier** (US4, D-498) : la journée comptée se répartit selon les plages libres couvertes par le moment des étapes ; « Toute la journée » donne la répartition d'avant.
+- **Retouches demandées pendant le lot** : une étape terminée garde son seul geste sur la rangée de sa pastille (I-15, T047) ; haut de la fiche au téléphone rapproché de s1-10 (T048).
+- **Revue GStack et revue de sécurité** (T045, 22.12.2026) : le terrain et la carte du jour de la flotte suivent maintenant le moment (une étape de l'après-midi ne s'affiche plus un samedi ouvert le matin seulement) ; messages d'équipe réservés aux personnes qui vont encore sur le terrain et aux sous-traitants, erreurs d'un message journalisées sans toucher à l'enregistrement, un seul envoi vers les appareils ; rangs des étapes de « Nouveau chantier » dans l'ordre de la fiche ; « toute la journée » écrit quand une étape y revient ; moment visible sur les barres de la semaine et jour sur chaque demi-barre ; heures précises comparées à la minute.
+- **À trancher par JP** : la répartition des heures d'un chantier facturé suit encore le moment actuel des étapes d'un autre chantier (D-498) ; faut-il la figer à la validation de la semaine ou à la facture ?
+- **Revue GStack, passes 2 et 3** (22.12.2026) :
+  - « toute la journée » n'est écrit que pour une étape qui y revient ;
+  - essais ajoutés : relevé perdu, ordre de la carte du jour, étape passée, Nouvel An, journal des erreurs par leur type ;
+  - sur l'ordinateur, une demi-barre du matin ou de l'après-midi n'écrit plus le mot : sa place dans la journée dit la moitié, comme pour un rendez-vous ; le mot reste pour les lecteurs d'écran et le téléphone l'écrit ;
+  - les heures d'une ligne de « Nouveau chantier » ne paraissent qu'avec « Heures précises » ;
+  - nouvelle aide : « L'équipe lit le nom de l'étape… » ;
+  - « Toute la journée » passe en tête dans la disponibilité ; entre elles, ces étapes gardent sur le terrain l'ordre d'avant (FR-004).
+- **La revue ne converge pas** après 3 cycles : c'est la règle de GStack, qui interdit une 4e passe. Les dernières retouches sont couvertes par les essais, les E2E, la sonde FR-008 et les captures, mais pas par une revue de plus.
+- **Points ouverts de la revue** :
+  - la répartition des heures hors du moment (D-498, ci-dessus) ;
+  - un sous-traitant ajouté à une étape reçoit aussi « Ajout à un groupe », soit deux messages pour un seul geste ;
+  - la cloche se réduit à « 1 étape » quand un libellé dépasse 100 signes environ ;
+  - une erreur d'un message n'est journalisée que par son type, sans compteur ni file d'attente ;
+  - les migrations n'ont pas de `lock_timeout` au déploiement (point antérieur au lot) ;
+  - un champ nouveau se perd pendant le remplacement des versions (noté au runbook).
+- **QA `/gstack-qa` (22.12.2026, kit du look, 900 s d'exploration)** : parcours C1 à C7 tenus (semaine, jour, mois et disponibilité du bureau, formulaire d'étape et heures inversées refusées, « Nouveau chantier » à 320 px, semaine et cloche du technicien sans nom, rue ni prix, refus 403 au technicien hors équipe). Un défaut moyen corrigé : ISSUE-001, heures précises coupées (« 10:00–15:3… ») dans une barre d'un jour de la semaine du bureau à 1024 px ; `2402eb9` : le nom du chantier seul prend les points de suspension, l'icône cède la place sous 8 rem ; essai E2E vu en échec d'abord (polices de la CI). Limite : à 1024 px avec une semaine de six jours, en DejaVu Sans, les heures finissent par « … » (Segoe UI et SF tiennent). Score 93 → 94 (provisoire). Rapport hors dépôt : `.local/qa/run-20261222T100200Z/`.
+- **Livraison (22.12.2026)** : branche poussée après Gitleaks (18 commits, aucune fuite) ; PR 81 en brouillon sur `l5-chantiers`, sans fusion automatique (la session principale assemble le groupe, comme la PR 79).
+- **Fin de la spécification (22.12.2026)** : contrôles de T044 refaits sur la branche (ruff, Bandit, `makemigrations --check`, Gitleaks : propres) ; D-530 (heures précises dans une barre trop étroite, ISSUE-001) ; haut de la fiche au téléphone refait sur le code final à 440 × 956 : l'étape en cours, deuxième, finit à 777 px, au-dessus de la barre du bas (882 px) ; captures dans le dossier de notes partagé (hors dépôt).
+- **Reste** :
+  - contrôles de GitHub, lus une fois le 22.12.2026 vers 11 h : CodeQL complet sans alerte (aucune ouverte sur la branche) ; qualité, E2E et image réussis ; « security » en échec au contrôle des dépendances (pip-audit), probablement la même alerte Pillow que les PR 76 et 79 (journal lisible seulement à la fin du run) ; essais unitaires, iPhone simulé (workflow « iOS Safari ») et CI de la PR 81 encore en cours. T041 et T046 restent ouvertes jusqu'à leur lecture ;
+  - revue GStack non convergée (3 passes) : une nouvelle revue avant la fusion ;
+  - fusion avec le groupe (L5, puis 024) : décision de la session principale et de JP (exception Pillow).
+
+## Premiers pas et relecture iOS (22.12.2026, branche de la spécification 024, D-532 à D-539)
+
+Lot demandé par la session principale après la spécification 024, sur la même branche, en commits à part (le dernier commit de la 024 reste `324b771`).
+
+- **Fusion du deuxième groupe d'affichage** (`fa4a0fd`, D-531) : l'ordre de la journée du terrain réunit D-359 (bouton vert en tête) et la 024 (heure réelle du moment).
+- **Corrections gênantes de la relecture iOS** : R-1 (chantier facturé : « Facturé », la référence et la date, D-536), R-98 et R-11 (ajouts du terrain sous les étapes, historique en dix lignes, D-537), R-4, R-7 et R-8 (documents, D-538), R-19 (accueil du sous-traitant, D-539).
+- **Premiers pas** : « À faire pour démarrer » en haut du tableau de bord de la Direction (V16, D-532, sans migration) ; répertoire parcourable sans rien taper (V15, R-9, D-533) ; fin annoncée après la fin prévue : la Direction prévenue comme pour un retard, l'écart sur l'étape (V7, D-534) ; écrans vides de la partie 5.3, planning sans personne vers « Employés », spécifications 018 et 024 accordées (D-535).
+- **Petits points R-38 à R-65** (D-539) : faits, sauf R-62 en partie, R-53 (bureau) à reprendre avec la décision 13, R-54 écarté (contredit D-276). R-42 change le libellé d'un choix : migration `worksites/0008_extra_state_words` sans instruction SQL, compatible avec la version en service.
+- **Revue GStack du lot (22.12.2026, en ligne, base `fa4a0fd`)** : 3 défauts, corrigés avec leur essai : l'essai R-59 posait un rendez-vous sans créneau (contrainte `appointment_complete`, échec observé) ; la même fin annoncée de nouveau avec une autre remarque prévenait la Direction une deuxième fois ; R-57 cachait « Ou nouvelle entreprise » quand l'erreur « pas les deux » demandait de le vider (E2E rouge, puis vert). Aussi : « Libellé » → « Titre » dans deux E2E (documents, chantiers), et le répertoire parcouru par une sorte vide montre tout le répertoire. Garde-fous des essais : aucun affaibli (changements de mots seulement, assertions négatives réécrites).
+- **Petits points de l'iPad et de l'iPhone (ajout du 22.12.2026, D-539)** : R-109, R-121 à R-128, R-139, R-140 et « (compte désactivé) » dans « Modifier le chantier » (lot des employés). R-127 vérifié d'abord par un E2E et une sonde : la saisie de « Nouveau chantier » était perdue sans le bouton retour du navigateur ; le lien s'ouvre maintenant à part. Aucune migration.
+- **Captures et guillemets (22.12.2026)** : 18 captures à 440 et 1280 px déposées dans `passe-bureau/024/` (notes partagées, avec un `LISEZMOI.md`) : moment d'une étape, semaine du bureau, équipe et heures d'un chantier, « Modifier le chantier » avec un compte désactivé, « Premiers pas » sur une base vide (tableau de bord, planning, chantiers, répertoire) ; données fictives du kit f13. Elles montraient un « seul en fin de ligne : l'aide des heures précises (`4f4e8be2`) et les phrases des écrans vides de D-535 (`6f178b67`) prennent les espaces insécables déjà employés par la liste des sous-traitants. Ces deux commits, petits et couverts par leurs essais, sont venus après la revue GStack du lot. Les autres gabarits gardent des guillemets à espaces ordinaires : une passe générale serait un lot à part.
+- **Décidé contre fait, section f4 (22.12.2026, D-581)** : 22 points faits en commits locaux, de `3d6f8f07` (point 18 d'abord : « Mettre fin à l'accès » et « Réinitialiser la double authentification » demandent confirmation, D-392) à `ec2f0a56`, puis `37618767` (T-A16 « Classé dans », T-A33 icône de plan et flèche) ; le point 3 revient à t1, il n'y a pas de point 24. Règles communes aux branches : pages aussi en haut des listes (`aria-label="Pages, en haut de la liste"`), listes vides en carte `empty-state` (style dans `look-lumiere`), « Nouvelle intervention » partout. Rien n'est poussé. À la fusion de `look-lumiere` : garder « Piège des branches » (note partagée `recette-finale/decide-fait-chantiers-employes-depot.md`) et les ajouts de ce lot (`at_top` des pages, `documents/_pages.html`, `_invoice_card.html`, option `last` de `directory/history.py`, script office-only de `field.js`, formulaire de document du chantier, carte « Entreprise » à deux ronds, `person_update`, règles `dir-actions`, `touch-only`, `dictate`, `.doc-row-sub` blanc à toutes les tailles).
+- **Suite du lot f4 (22.12.2026)** : le numéro passe entier dans « Modifier le chantier » (`2dc4e911`, filtre `whole_numbers` et `h1 .nobr` comme `look-lumiere`, D-408) ; parcours adaptés à la liste vide, au lieu unique et à la fiche d'un document (`59b6d4ac`) ; revue GStack en ligne du lot (1 critique, 3 informatifs), corrigée en `5ea023c8` : une page de document du chantier ouverte avant le déploiement est lue (D-071), effacement des fichiers écrits essayé (mutation vérifiée), parcours tactile, « Modifier » une personne envoie à l'adresse de sa fiche ; la limite de D-581 (retour arrière pendant une page de document du chantier ouverte : le fichier est à choisir de nouveau) est acceptée par la session principale. Contrôles : 4 207 essais des applications touchées, ruff, Bandit, 55 parcours dans le navigateur.
+- **Réunion de `affichage-groupe-3` (`36d5fb74`, 22.12.2026)** : 50 fichiers en conflit, résolus par fichier (détail dans le message du commit de fusion). Notifications : `0010_hours_changed` suit `0009_crew_kinds`, avec les cinq sortes d'équipe dans ses `KINDS` et dans `tests/notifications/test_role_change.py`. Au passage, la période d'une étape tient sur une ligne dans la frise (« 16.11 – 24.11.2026 », détail de s1-10 ; la phrase entière reste pour les lecteurs d'écran). Rien n'est poussé.
+- **Reste** : Gitleaks puis push sur la PR 81 (brouillon, sans fusion automatique ; sa base `l5-chantiers` montre aussi les commits du groupe 2 : la repointer est une décision de la session principale). Points ouverts : D-498 à trancher par JP, ligne « absences tenues dans Fildeau » de D-532 à valider, T041 et T046 de la 024.
+
+## Lot L8 : lumière, police et règles communes des maquettes (22.12.2026, D-450 à D-459, D-405 à D-409, D-604 à D-608) — branche locale, sans PR
+
+Demandé par la session principale : au premier coup d'œil, chaque écran doit ressembler à sa maquette (s1-13 et s1-16
+au bureau, s1-07 à s1-10 au téléphone). Branche `look-lumiere` (copie `fildeau-lumiere`) depuis `affichage-groupe`
+(`ab29343`) ; elle contient `affichage-groupe-2` (`394f6c7` : L1, L2, L3 et L5), `l4a-interventions` (`4c55b92`,
+spécifications 023 et 026) et `l6-employes` (`38d2fb9`, complet). Ce lot est seul à tenir l'aspect. Depuis le contrôle
+« décidé / fait », il ne fusionne plus d'autre lot : chacun finit ses points dans sa branche et y fusionne
+`look-lumiere`.
+
+- **Fait** : police « Fildeau Sans » tirée d'Inter, en deux largeurs, avec sa recette rejouable (D-450, D-451) ;
+  tailles du bureau et place des barres du planning (D-452) ; lumière du bureau, du téléphone et de la tablette
+  (D-453, D-455 à D-457) ; aucune ligne du planning coupée à l'accueil (D-454) ; traînée jamais derrière un texte
+  (D-458) ; rangées, champ, tuiles et papier (D-459).
+- **Après la fusion du deuxième groupe** : blocs neufs de L5 redessinés ; étape de chantier en retard verte bordée de
+  rouge (B-G2) ; onglets d'« Interventions » entiers dès 360 px (I-17) ; logo clair lisible à l'impression et sur le
+  rapport PDF ; titres des cartes de l'accueil entiers sur un iPad couché ; logement et étage entiers dans les listes.
+  Défauts nés de la rencontre de deux lots, corrigés avec un essai : recherche des chantiers plus courte que les cartes
+  au téléphone (I-10), trois liens de moins de 44 px. Détail : spécification 005, partie H.
+- **Après la fusion de L4a et de L6** : leurs blocs dans la même lumière ; rapport et accueil du technicien au plus
+  près de s1-09 et de s1-07 (D-455, D-457). Cinq règles communes : marges et largeur des formulaires (D-405) ; toutes
+  les pages d'une rubrique en vue, les dix de « Paramètres » comprises (D-406) ; « · » jamais seul au bout d'une ligne
+  (D-407) ; titres et numéros jamais coupés (D-408) ; ordre des listes, « Annuler », 44 px sur tout écran tactile
+  (D-409). Rencontres de lots réglées : durée comptée de « Nouvelle intervention » en deux cases (D-545) ; « À
+  facturer » en vert-jaune partout (D-456) et « Facturer » à côté de la durée dès 390 px (D-443) ; nom du contact plus
+  large que son téléphone (D-468) ; « Corriger les heures » en liste, ses gestes ne sortent plus du cadre au téléphone ;
+  « Mes heures » : les interventions d'un jour côte à côte, chacune dans sa cible de 44 px (au doigt, toucher le bas
+  d'un numéro ouvrait le suivant, D-357).
+- **Contrôle « décidé / fait »** (D-604 à D-608) : date des accueils en toutes lettres ; dans la police, apostrophe
+  courbe et point des dates bien détaché (« 07.12.2026 » se lisait « 0712.2026 ») ; carte « liste vide » et changement
+  de page au-dessus d'une liste, que les autres lots emploient tels quels ; traînée du bureau fine, née sous le titre ;
+  chevrons de 24 px, 12 px au moins à l'accueil du téléphone, aides détachées du bloc suivant, survol réservé à un vrai
+  pointeur, largeur tenue au-delà de 1920 px. « Employés » : les quatre tuiles restent à l'écran, la liste défile dans
+  son cadre ; rond du planning partout où il n'y a pas de photo. « Changer mon mot de passe » n'ouvre plus le clavier
+  tout seul ; « Activer sur cet appareil » en grande pilule ; « Heures supplémentaires » dans l'export des heures.
+- **Vérifié avant ce contrôle** : captures relues à côté des maquettes ; 124 pages réunies sans erreur ni défilement de
+  côté à 320, 390, 820 et 1280 px, et leurs cibles mesurées au doigt (téléphone, iPad debout et couché) ; Direction,
+  technicien et sous-traitant ; papier et couleurs forcées, clairs et sombres. Unitaires : toute la suite en quatre
+  parties, les employés, les heures et les interventions juste avant le dernier commit de L6, puis 705 essais ciblés
+  après lui. Parcours au navigateur dans l'ordre et les polices de la CI : 236 réussis sur 243 au premier passage, les
+  sept autres corrigés (cinq attentes d'essai, deux fois le même vrai défaut de « Mes heures ») et repassés, un nouveau.
+  ruff, `makemigrations --check`, Bandit, Gitleaks.
+- **Vérifié ensuite** : unitaires des applications touchées (socle, comptes, employés, heures, notifications, discussion,
+  interventions, sous-traitants, véhicules), environ 5 000, puis 833 rejoués après la dernière retouche de la police ;
+  les 245 parcours au navigateur en deux groupes, dans les polices de la CI (un essai corrigé : il supposait quatorze
+  comptes, les autres parcours en créent). 124 pages sans erreur ni défilement de côté à 320, 390, 820 et 1280 px ;
+  cibles au doigt à 390 et 1180 px : rien de plus que « Vu, laissé ». Police avant et après, 117 pages à six largeurs :
+  aucun texte coupé, treize vues avec une ligne de plus, aucune à 440 ni à 1280 px. Planches refaites et regardées face
+  à s1-07, s1-08, s1-09, s1-10, s1-13, s1-14 et s1-16 (hors de Git). ruff, Bandit, Gitleaks. Pas encore : vrai Safari,
+  suite unitaire complète, revue indépendante.
+- **Vu, laissé** : cibles de 20 à 24 px au doigt dans le planning du jour et les barres de la semaine (L4b), la
+  géolocalisation, les familles et mouvements du dépôt et l'import des Tableaux (L7) ; « · » seuls du planning du jour
+  (L4b) ; de 769 à 800 px de large, « À facturer » et « Suivi » dépassent de 14 et 26 px dans leur propre cadre, qui
+  défile (`l4a-ios` y met des cartes) ; en couleurs forcées claires, les chevrons restent pâles.
+- **En fusionnant `look-lumiere`** : changement de page `{% include "interventions/billing/_pages.html" with at_top=True %}`
+  avant la liste et sans `at_top` après, `stock/_pages.html` de même (« Suivante → » y est deux fois pour un essai) ;
+  page vide par `<div class="card empty-state">` ; rond d'une personne par `{% person_ring x %}` ; largeur d'une carte par
+  `var(--form-width)`, jamais `46rem` ; `:hover` dans `@media (hover: hover)` et chevrons avec `var(--chevron-size)`
+  (`tests/core/test_styles.py` le refuse sinon) ; `{% dot %}` pour les écrans de L4b et de L7 (`NEXT_LOTS` de
+  `tests/core/test_texts.py`) ; `notifications/0010_hours_changed` dépend de `0009_crew_kinds` quand 024 arrive.
+- **Suite** : passage dans le vrai Safari sur cette branche ; puis, quand `l4b-planning`, L7, `l4a-ios`, 024, 025 et F13
+  l'ont reprise, dernière passe sur l'ensemble (barres d'absence et cases vides de L4b, choix de F13), suite complète,
+  revue indépendante et PR.
+- **Reprendre** : kit `.local/kit-lumiere/` (port 8812 : `look.sh start`, `reload`, `stop` ; `serie.sh` pour une série
+  de captures, `DOIGT=1` pour un écran tactile ; `e2e-run.sh` comme la CI).
+
+## Grands écrans, bouton du compte, icônes, menu, titres (22 et 23.12.2026, D-726 à D-730) — branche locale `grand-ecran`, sans PR
+
+Demandé par la session principale (recette finale, partie E de `corrections-tour-1.md`, hors dépôt), fait par l'agent du
+lot L8. Branche depuis `affichage-groupe-3` (`7a5b9d49`), qu'elle a reprise ensuite (`4a7acc7a`, `0c2c0dc6`, `539cd5cd`,
+`683bcd52`, `c82272b1`) ; à réunir par la session principale.
+
+- **Fait** : l'application grandit de 100 à 120 % avec un grand écran, et le contenu garde au-delà de 1920 px la largeur
+  qu'il a à 1920 px (D-726, D-607) ; nom de l'entreprise en entier dans le bouton du compte et dans son menu, espace des
+  mots rendu aux boutons et aux champs du bureau (D-727) ; icônes de l'écran d'accueil et de l'onglet, lancement et barre
+  du navigateur au nouvel aspect, faits par `scripts/build_icons.py`, que Bandit relit aussi (D-728) ; la rubrique ouverte
+  du menu ne déplace plus les autres (D-729) ; les titres des cartes du tableau de bord se lisent en entier (D-730). Au
+  bureau, dès 736 px de haut, les rangées du planning et les lignes de « Échéances chantiers » remplissent leur carte ;
+  un libellé long revient sur une ligne dès 1440 px, s'il y tient (D-726). Une barre de défilement grise sur le planning
+  de la semaine, sous Windows, est partie : les cases vides dépassaient de la dernière rangée.
+- **Vérifié** (22.12) : la règle de D-726 seule ne change pas un point ailleurs, avant et après comparés par un script :
+  28 pages à 1280 × 720, 118 à 1440 × 900, 87 à 820 × 1180, 31 à 390 × 844. D-727 élargit ensuite les boutons et les
+  champs de 1 à 4 px : aucun retour à la ligne de plus, 117 pages de 1024 à 1920 px. À 1920 × 950, 117 pages (Direction,
+  technicien) sans défilement de côté et le menu entier ; il tient à 574 tailles de fenêtre, de 1024 à 2560 px de large et
+  de 600 à 1400 px de haut. Regardées en taille réelle : 30 pages à 1920 × 950, sept à 2560 × 1300, quelques-unes dans un
+  vrai navigateur sous Windows ; planches face à s1-13, s1-14 et s1-16 (hors dépôt).
+- **Vérifié** (23.12, rangées, échéances, libellé) : accueil et planning (semaine, mois, jour) identiques point par point à
+  1280 × 720 ; à 1440 × 900 et à 1920 × 950, l'accueil plein et le planning tiennent sur un écran ; tablette couchée : la
+  page de l'accueil garde sa hauteur. 176 essais unitaires liés, 37 parcours au navigateur dans les polices de la CI, ruff, Bandit, Gitleaks (depuis `bf6600f8`). Pas lancée : la suite entière.
+- **Vu, laissé** : à 1920 px, un texte très long se coupe un peu plus tôt, comme sur un écran de 1600 px ; le tableau
+  « Chantiers » de « Tableaux », déjà plus large que son cadre, y défile un peu plus ; icône et lancement pas encore vus
+  sur un vrai téléphone ; après les dernières réunions, ni l'ensemble des pages à 1920 et 2560 px, ni la carte des
+  véhicules, ni les pages du technicien n'ont été relus.
+- **En réunissant** : une hauteur ou une icône du bureau s'écrit en rem, une cible du doigt `var(--touch)` ; une page qui
+  doit prendre toute la largeur au-delà de 1920 px s'ajoute à la règle `(min-width: 1920.01px)` de `site.css` ; la hauteur
+  d'une rubrique du menu se règle par `--nav-h`, jamais par une autre `min-height` ; une carte ajoutée au-dessus ou
+  au-dessous du planning change `--lines-h`.
+
+## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
+
+Demandé par la session principale (plan commun des lots, relectures de JP hors dépôt). Branche `l4a-interventions`, depuis `l1-surete-mots` (elle en reprend chaque tête). Ordre : spécification 023 (rang 3), puis N-B1 (décision 24), N-B2 (décision 25), « À facturer », la fiche, « Suivi » et « Demandes » (décisions 27 et 29), le reste du lot ; planning, tableau de bord et urgences restent au lot L4b, icônes, tuiles et voyants au lot L8.
+
+- **Intervention en une fois** (spécification 023, D-460 à D-466) : « Nouvelle intervention » a une partie repliable « Rendez-vous » (jours, moment ou heures, intervenants, durée comptée, « Travail déjà fait ») ; un seul envoi crée et planifie, avec les contrôles, le journal et les notifications de « Planifier ». Sous chaque nom, la journée de la personne ce jour-là (absences, rendez-vous, disponible ; jamais le motif d'une absence), mise à jour quand le premier jour change, aussi dans « Planifier ». « Travail déjà fait » : « Terminée » tout de suite, dans « À facturer », sans prévenir personne ; jour au plus tard aujourd'hui. Un double clic ou un renvoi n'enregistre qu'une fois (jeton par affichage, envois du même jeton l'un après l'autre, D-465) ; une page ouverte avant une mise en ligne s'enregistre encore (D-466). Adresse préremplie pour le planning (lot L4b) : `?jour=AAAA-MM-JJ&personne=<id>&moment=matin|apres_midi|journee|heure&debut=HH:MM&fin=HH:MM`, valeur fausse ignorée sans message. Bureau et Direction seulement ; menaces TM-095 à TM-097.
+- **Défauts vus dans Safari d'iPhone** : journal d'une intervention en blocs au téléphone (date, heure et personne, puis l'action, puis « avant → après », I-1) ; champs de jour et d'heure alignés ligne à ligne, quelle que soit la longueur d'un libellé (I-2).
+- **Vérifié** (spécification 023, I-1, I-2) : essais des applications touchées (interventions, notifications, bons reçus, socle, répertoire, droits, confirmations) verts après deux attentes du journal mises à jour (rôles ARIA) ; E2E dans la police de la CI à 390 et 1280 px : parcours de la spécification 023, demandes, planning, cadre des formulaires, facturation. L'E2E a trouvé trois défauts, corrigés : « Début » et « Fin » l'un sous l'autre au téléphone, partie « Rendez-vous » qui défaisait les deux colonnes dès 1280 px, case cochée perdue quand la liste des intervenants revient sur un réseau lent. Suite complète : CI de la PR.
+- **Revue GStack du diff** : un constat informatif, corrigé (au téléphone, une valeur effacée du journal se lit « avant → (vide) ») ; E2E du journal repassés (spécification 023, facturation, entretiens : 11 réussis). Captures « après » à 390, 820, 1180, 1280 et 1440 px : aucun débordement, cibles d'au moins 44 px.
+- **Date passée** (N-B1, décision 24, D-440) : « Planifiée » ou « En cours » dont le dernier jour du rendez-vous est avant aujourd'hui : pastille orange « Date passée » à côté de l'état (listes, suivi, fiche, page « Statut », ligne de contexte, bons à rattacher) et option « Date passée » du filtre « État » du suivi. Un seul calcul (`apps/interventions/overdue.py`), repris par le nombre du tableau de bord du lot L4b.
+- **Bons** (N-B2, décision 25, D-441, D-442) : « Rattacher » garde le bon sous les yeux (au-dessus de la liste, à sa droite dès 1280 px) et range les interventions en trois groupes titrés (même immeuble, même régie, autres) ; titre d'un bon : l'objet, sinon l'adresse, sinon le nom du fichier ; « Détacher ce bon » le remet « À traiter » avec son fichier, depuis sa page ou l'encadré « Bon reçu » de la fiche.
+- **Relecture de la PR 77** (session principale, 22.12.2026) : partie « Rendez-vous » toujours ouverte (D-467) ; « Nouvelle intervention » plus courte, sur deux colonnes dès 1024 px, « Enregistrer l'intervention » collé en bas de la fenêtre (D-468, spéc. 023 FR-020 à FR-022, SC-008, tâches T034 à T040). Mesuré avec dix intervenants et un jour choisi : 1 945 px à 1280 (3 561 avant), 3 954 px à 390 (6 321 avant) ; « Planifier » 1 226 px à 1280 (1 411 avant) et 1 846 px à 390 (2 469 avant).
+- **Retouches de la relecture** (session principale, 22.12.2026, D-468, T041 et T042) : e-mail du demandeur seul sur sa ligne, téléphone du contact de 11,5 rem, libellé court du logement qui suit la nature du lieu, formats des pièces jointes une fois et qui voit chaque fichier, « Planifier » au téléphone sans champ collé ni « · » seul ; bouton « Enregistrer » pour une modification (règle du lot L2). Les règles du lot L2 seront revues à la reprise d'`affichage-groupe-2`, sans fusion de L2 avant.
+- **CI de la PR 77** (tête `bcce339`) : tout vert sauf `security` (Pillow seul, attendu) et un E2E, la fin des rangées de « À facturer » 14 px hors du cadre à 820 px (18 px sur le poste dans l'ordre de la CI) : repris avec « Facturer » sur chaque ligne.
+- **« À facturer »** (G9, G17, décision 27, D-443) : « Facturer » sur chaque ligne, vers la référence de la facture ; colonnes Numéro, Date, « Travail et lieu », « Facturer à » (le demandeur dessous s'il est autre), « Durée à facturer » à droite avec ce qui dépasse en orange, « Aucune heure » en orange ; « À facturer (n) » sur l'onglet, le nombre de l'accueil ; mots de G17 sur la fiche et « Corriger les heures » ; boîte des chantiers : « Travaux ajoutés après la facture », « À décider ». Mesuré sur le poste (données de démonstration, rue et régie très longues ajoutées) : aucune fin de rangée hors du cadre de 390 à 1440 px. Revue GStack du diff depuis `bcce339` (bons, « Date passée », spéc. 023, retouches, « À facturer ») : aucun constat.
+- **Retouches du téléphone** (session principale, 22.12.2026) : onglets moins larges sous 480 px (l'E2E `test_tab_bar_spans_the_content_on_one_row` à 440 px avait raison), « Chantiers terminés » lisible à 390 px, cartes de « À facturer » au téléphone ; mise en page seulement, jamais au pixel.
+- **Bons par e-mail** (rang 2 du plan des manques, spécification 026, D-444 à D-449, revue technique R0 à R20) : contact sur place, son téléphone, l'étage et le problème proposés d'après le texte d'un PDF, puis le corps d'un e-mail qui n'apporte qu'un bon (texte brut, sinon HTML ramené à son texte), avec leur provenance sur la fiche ; jamais inventés (deux valeurs différentes : rien), corrigibles dans « Créer l'intervention », préremplie. Un e-mail sans aucune pièce jointe garde son texte (5 000 caractères) pour le bureau et devient une intervention ; une ligne dont la pièce a été écartée (HEIC, trop grande, type non lu) reste seulement à classer. Interventions proches sur la fiche d'une ligne sans fichier. Texte et propositions qui nomment une personne effacés quand le bon devient une intervention ou est rattaché, et par la purge s'il en reste. Rien pour les photos ni les PDF scannés (D-097). Menaces TM-015 à TM-017 complétées.
+- **Vérifié** (spécification 026) : essais des bons reçus et des notifications verts (572), E2E `test_intake` à 390 et 1280 px dans la police de la CI ; migration `intake.0002` compatible avec la version en service (`pending_migrations` : aucune incompatible). Revue GStack du diff : deux constats informatifs, corrigés avec un essai chacun (description préremplie qui dépassait ses 5 000 caractères une fois envoyée ; court message transféré pris pour une signature). Passage dans le navigateur (données fictives) : fiche et « Créer l'intervention » d'un bon PDF et d'une ligne sans pièce jointe, de 390 à 1440 px, sans débordement, cibles d'au moins 44 px. Suite complète : CI de la PR.
+- **Envoyer le rapport** (rang 9 du plan des manques, D-469) : sur la fiche du bureau, à côté de « Rapport PDF », « Envoyer le rapport » ouvre le partage du téléphone ou de l'ordinateur avec le PDF joint, pour l'envoyer de sa propre messagerie ; sans partage de fichiers, le PDF est téléchargé et un message prérempli s'ouvre (adresse du demandeur si elle est connue ; l'objet dit la rue et la référence de la régie, D-700). Safari : un second toucher, « Partager le rapport », quand la préparation du PDF a été longue. Aucun serveur d'envoi, aucun coût : « Rapport envoyé » au journal de l'intervention, avec la date et la façon (« par le partage » ou « par un message ») ; partage annulé, rien de noté. Bureau et Direction seulement (technicien : 403).
+- **« Facturée » et « À facturer »** (rang 21, décision 19 du plan du bureau précisée) : « Facturée » en vert avec une coche à la place du point, partout au bureau (fiche, listes, suivi, page « Statut ») ; « À facturer » en vert-jaune, celui de la tuile « À facturer » de l'accueil, pour une demande terminée dans « Demandes créées » d'un entretien et pour les chantiers à facturer. « Terminée » reste vert. Le terrain voit toujours « Terminée » en vert, même après la facturation (D-031) ; les essais de fuite cherchent aussi la coche et le vert-jaune.
+- **Cahier de recette, partie 1.11** (22.12.2026) : « Travail déjà fait » dit que les heures ne s'ajoutent pas, et la fiche propose ensuite « Ajouter ses heures » (V3, D-461 précisée) ; une durée comptée est la seule durée du rapport PDF, avec les intervenants, « trajet compris » (V4, D-262 et FR-019 de la spéc. 015 précisées ; choix de la session principale, pas encore celui du client : à confirmer avec lui au premier usage) ; « Suivi » vide dit « Aucune intervention à traiter pour l'instant » sans filtre ; la spéc. 026 n'a plus qu'une règle pour le corps d'un e-mail à plusieurs bons (D-447). « Facturer » de « À facturer » : 44 px au toucher jusqu'à 1279 px (mesuré à 40 px).
+- **Relecture de la PR 77** (22.12.2026) : au téléphone, la fiche du bureau ne garde en haut que « Statut et facturation » et « Modifier », côte à côte (« Planifier » ou « Reprogrammer » au-dessus, choix de l'agent faute de maquette) ; « Envoyer le rapport », « Rapport PDF » et « Journal » vont dans la carte « Rapport », après « Compte rendu » (D-469 précisée) ; sur ordinateur, rien ne change. Dans « À facturer », « Facturer » passe à la ligne quand la durée ne lui laisse pas la place (D-443 précisée). E2E `test_sheet_buttons` (320, 390, 1280 px). Le titre coupé d'une intervention d'entretien est à L8 (règle commune des titres).
+- **Vérifié** (rangs 9 et 21) : captures avant/après (390 px dans WebKit, 820, 1180, 1280 et 1440 px) de la fiche facturée, de l'entretien et de ses demandes, de la liste des demandes et de « À facturer » : aucun défilement de côté, aucune cellule coupée ; relu et accepté par la session principale à `d5aa0e1` ; à 390 px, « Aucune heure » ne passe plus sous « Facturer » (`426dc60`).
+- **Suites** : la fiche, « Suivi » et « Demandes » (décisions 27 et 29), puis `affichage-groupe-2` (règles 2 à 4 de L2).
+- **Pour JP** : rien côté serveur ; une migration compatible (bons reçus, `0002` : colonnes ajoutées avec une valeur par défaut en base), passée par la mise en ligne habituelle, sans coupure.
+
+## Lot L6 : employés, heures, congés, comptes, paramètres et profil (22.12.2026, D-420 à D-429, D-540 à D-549) — branche locale
+
+Demandé par la session principale (plan commun des lots ; relectures des employés, de la direction au téléphone et de la tablette, hors dépôt : nom de l'entreprise visible). Branche `l6-employes`, depuis `affichage-groupe` (`ab29343`) ; y sont fusionnés le socle du lot L2 (`bureau-finitions`, `873ba06`), les mots et confirmations du lot L1 (`fbfd6ad`) et l'état du jour du lot L8 (`34a8aab`).
+
+- **Ce qui manquait** (rang 16 des manques, spécification 010, US8, D-420 à D-423) : e-mail professionnel sur la fiche ; « En congé jusqu'au 24.12 » partout où l'état du jour paraît ; « Documents » d'un employé (contrat, permis, attestation, certificat de formation) : la Direction range, ouvre et retire, la personne lit les siens dans « Profil », le Bureau n'en sait rien ; effacement avec la durée de conservation, comptée depuis la désactivation du compte (modèle de menaces TM-105 à TM-108).
+- **Écrans** (US9, D-424 à D-429, spécification 015 pour les heures) : fiche dans l'ordre de la maquette s1-14 ; heures en un tableau, une ligne par personne ou par jour ; solde restant sous chaque demande et à côté de chaque formulaire de congé, « Droits annuels » de l'équipe sur une page ; « Ajouter un employé » en une page, « Modifier la fiche » avec sa photo en un formulaire ; « Compte et accès » en deux cartes ; absences et fermetures sur une ligne ; « Conservation » devenu un onglet de Paramètres, jours fériés avec leur jour de la semaine, un canton choisi ne s'efface plus. Connexion : une seule carte ; la page imposée à la première connexion montre le logo de l'entreprise (c'était une image cassée pour chaque nouvel employé et chaque sous-traitant) et ne porte plus le rappel de la double authentification, dont le lien ramenait à cette même page : il vient après le changement (spécification 008).
+- **Retouches de la relecture** (D-429) : une absence se retire de la page de la personne quel que soit son âge, car une faute d'année ne pouvait plus se corriger ; au-delà de cent, les plus anciennes sont sur les pages suivantes ; une semaine validée garde son relevé. Au téléphone : « Premier jour » et « Dernier jour », « Droit annuel » et « Report » sur une ligne, choix courts à la suite, les deux boutons d'un encadré de confirmation sur une rangée (aussi à 820 px). Essais des fichiers touchés : 1 989 unitaires et 58 parcours au navigateur, en polices de la CI, verts. À l'assemblage : les règles `.field-row.aligned` et `.radios.inline` viennent du lot L4a (D-468), n'en garder qu'un exemplaire. Pas vérifié sur un iPhone : la date y est écrite en lettres, plus longue ; simulée, elle tient dès 375 px.
+- **Laissé aux autres lots** : cases et noms coupés du planning par mois et par jour (L4b) ; police, fonds et icônes (L8) ; dernières espaces insécables à 320 px (lot R) ; adresses `staff:photo_set` et `staff:photo_remove` (une page ouverte avant la mise à jour) à retirer au lot suivant. Pastilles rouges et rond du compte : texte blanc à 3,4 à 3,8 pour 1 (4,5 demandés), et la traînée passe derrière un nom très long sous le titre (L8). Tableau de bord à 1280 × 720 : quand une urgence envoyée porte une heure précise, sa rangée passe sur deux lignes et la troisième échéance est coupée de 11 px (`test_dashboard` échoue alors s'il passe après `test_notifications` ; pareil sur `bureau-finitions`, l'ordre de la CI ne le montre pas).
+- **Vérifié** : essais unitaires des applications touchées sur le code final (personnel, heures, comptes, sous-traitants, socle, notifications, interventions, frontières, confirmations, droits), 4 601 réussis, puis le socle seul (647) après la dernière retouche ; documents, annuaire, exports et essais transverses plus tôt dans la journée, sur un état antérieur. Pas passés sur cette branche, laissés à la CI : discussion, véhicules, demandes reçues, entretien, dépôt, tableaux, chantiers et exploitation (2 785 essais sur 7 983). Les 169 parcours au navigateur, en polices de la CI, par groupes et sur des états successifs du code : verts après trois parcours mis à jour (canton gardé, phrase d'introduction, rappel après le mot de passe), sauf le cas de `test_dashboard` dit plus haut. `ruff`, Bandit et `makemigrations --check` verts, Gitleaks sans fuite. Écrans : 122 pages et états à 440 × 956, 820 × 1180 et 1280 × 800, formulaires en erreur compris, sans défilement de côté ; les 552 liens visibles de ces pages s'ouvrent, rôle par rôle ; liste sous s1-16 et fiche sous s1-14 à 1024 × 576 ; les 64 planches regardées une à une. Avant les dernières retouches : axe-core sans violation sur 109 pages (440 et 1280 px), contraste mesuré au pixel (axe ne le voit pas sur ces fonds). Pas vérifié : un iPhone réel ou simulé (WebKit de Playwright seulement), la CI, une revue indépendante.
+- **Suite, même jour** (cahier de recette, vrai Safari d'iPhone, revue de sécurité ; D-540 à D-549, TM-111 ; spécifications 010 US10, 015 FR-041 à FR-044, 012 FR-031, 004 FR-031, 002 FR-011) :
+  - **Départ** : avant de désactiver un compte, puis sur sa page, ce qui est encore à son nom : interventions, étapes de chantier, chantiers ouverts (responsable, équipe par défaut), véhicules, demandes de congé, semaines d'heures à valider, groupes de discussion, avec le nombre et un lien. La désactivation reste possible.
+  - **Téléphone perdu** : fermer les sessions, désactiver, poser un mot de passe provisoire ou réinitialiser la double authentification retire aussi les appareils des notifications ; les messages le disent.
+  - **Temps partiel** : un congé ne prend que les demi-journées travaillées de la personne, le même nombre sur tous les écrans.
+  - **Heures** : la personne est prévenue quand le bureau change ses heures ou rouvre sa semaine (une ligne par jour) ; une durée se saisit en deux cases, « h » et « min » ; « Mes heures » a les flèches du mois, qui reviennent sur sa carte.
+  - **Rôle qui change** : la Direction lit aussitôt les groupes de discussion de ce compte et l'en retire un par un ; les lignes de sa cloche réservées à son ancien rôle s'effacent. Le motif d'un refus de congé est pour la personne et la Direction.
+  - Une personne a la même pastille d'initiales sur toutes les pages ; petits défauts de l'iPhone (D-548).
+- **À l'assemblage de cette suite** : (1) `notifications/0010_hours_changed` dépend de `0008_vehicles` pour l'instant ; avec la spécification 024, la faire dépendre de `0009_crew_kinds` et ajouter à ses choix les cinq types de celle-ci (`crew_added`, `crew_removed`, `crew_moved`, `site_cancelled`, `site_restored`). (2) Ranger ces cinq types dans `tests/notifications/test_role_change.py`, et dans `OFFICE_KINDS` ou `DIRECTION_KINDS` s'ils sont réservés à un rôle : l'essai échoue tant qu'un type n'est pas rangé. (3) `counted_field()` (lot L4a) doit rendre un `DurationField` ; la valeur de départ d'une durée est un nombre de minutes, plus un texte (lot L3 aussi, dans `views_field.py`). (4) La pastille d'un collègue s'écrit `{% person_initials x %}`, plus `{{ x|initials }}`. (5) Le numéro FR-031 de 012 vient après ceux du lot L7 (FR-027 à FR-030).
+- **Vérifié pour cette suite** : essais unitaires des fichiers touchés, deux séries vertes (1 737, puis 2 328 sur le code final), et 28 fichiers de parcours au navigateur, en polices de la CI ; `ruff`, Bandit, `makemigrations --check` et essais des migrations verts, Gitleaks sans fuite. 123 pages et états du lot à 320 px, avec un nom de trente lettres larges dans l'équipe : aucun défilement de côté. Un cas reste rouge ici : `test_desktop_lists`, quand il passe après `test_billing` (« À facturer » à 820 px, 3 à 10 px de trop ; pareil avant cette suite) ; le lot L4a remplace ce tableau. Pas vérifié : un iPhone, la CI, une revue indépendante.
+- **Mise en ligne** : pas de PR ; une autre session relit la branche et l'assemble avec les autres lots. Deux migrations, compatibles avec la version en service (D-071) : `staff.0003` (deux colonnes et une table) et `notifications.0010` (un type de notification et une colonne facultative). Aucune étape sur le serveur. Pendant les quelques secondes du remplacement, une durée écrite dans les deux cases et reçue par l'ancienne version est refusée avec son message, et se ressaisit ; une durée comptée, facultative, est lue comme vide et retirée, avec son message. Après la mise en ligne, relire les droits annuels déjà saisis des temps partiels : ils se comptent en jours de travail de la personne.
+
+## Corrections de la recette, agent f4 (22 et 23.12.2026, D-643, D-645, D-771) — branche locale `recette-corrections`, sans PR
+
+Demandé par la session principale (recette finale, `corrections-tour-1.md` et sa partie N, hors dépôt), fait par l'agent
+f4. Branche reprise sur les versions communes du groupe (`683bcd52`, `c82272b1`, puis `f87f54d9`) ; à réunir par la
+session principale. Suivi constat par constat dans `corrections-suivi.md` (hors dépôt).
+
+- **Fait** (commits locaux) : R05-9, R16-1, R05-3 (D-771), R16-4 (D-645 : démarrer l'intervention ou noter ses heures
+  répond à l'urgence), R19-3, R16-5, R16-2, P50-2 (`c0e0533c`, refait par la session principale sans clé d'essai),
+  R16-3 (`f87f54d9`, de même), P43-12 (`a90f2e32`) ; documents montrés au technicien rendus explicites dans les essais
+  (D-643).
+- **Essais** : ceux des apps touchées, à chaque point (1 992 réussis sur la version réunie `d502ecd2`, puis 892, 218,
+  126, 120 et 27 réussis sur les points suivants) ; parcours navigateur laissés à la CI de la PR 86.
+- **Reste** : P43-14 (pastille d'état et sélecteur d'« Envoyer en urgence » sur iPad), bexio R21 et R57-12, R48-5 (D-644,
+  scripts prêts hors dépôt) ; pas d'image avant/après pour R16-3 et R16-5 (l'essai suffit, accord de la session
+  principale).
+- **Arrêt propre** (quota hebdomadaire à 92 %) : kit arrêté, copies jetables retirées, rien poussé.
+
+## Corrections de la recette, aspect commun, agent « retouches » (22 et 23.12.2026, D-609 à D-615, D-766 à D-770) — branche locale `retouches-ios`, sans PR
+
+Demandé par la session principale (relecture de l'iPhone, puis partie C1 de `corrections-tour-1.md`, hors dépôt).
+Suivi constat par constat dans `corrections-suivi.md`, images avant et après dans `preuves/corrections-aspect/` (hors
+dépôt). Réunie jusqu'à `4494355e` dans `affichage-groupe-3`.
+
+- **Fait** : toute la liste C1. Au téléphone, pendant qu'on écrit, la barre « Enregistrer » descend à la place des
+  onglets et ne cache jamais la première proposition d'une liste (D-766) ; une question s'ouvre sous la rangée de son
+  bouton, sur toute la largeur, et vient à l'écran (D-767) ; les mêmes initiales et le même nom court partout (D-768) ;
+  « Voir tout » du répertoire par pages, avec un choix de la lettre (D-769) ; zéro au singulier, une seule règle dans
+  `apps/core/templatetags/french.py` (D-770) ; dates côte à côte seulement si elles tiennent ; repère du menu selon la
+  page d'où l'on vient ; filtres choisis en étiquettes ; listes vides dans la carte commune ; tuiles de fichier de même
+  hauteur ; boutons de deux lignes.
+- **Essais** hors navigateur : socle et frontières 1 140, tableaux et import 332, réussis. Annuaire, groupes et urgences
+  704 réussis, 1 rouge ; interventions 2 325 et 5 ; employés, sous-traitants et bons reçus 1 536 et 13. Les rouges,
+  rejoués sur la version commune (`d8b7f56c`), sont verts : quatre venaient de cette branche, corrigés (le bouton
+  « Rechercher », puis trois comptes de requêtes, l'équipe étant lue une fois par page, D-768) ; les autres l'étaient
+  déjà par leurs lots. Essais du nombre de requêtes des autres applications : 79 réussis.
+- **Parcours dans le navigateur** (polices de la CI) : 54 réussis sur le premier groupe (`3948f8b2`, neuf fichiers) ;
+  boutons de la fiche, cartes des listes, recherche et tableaux sur `d8b7f56c` : 34 réussis, 3 rouges. Deux venaient de
+  cette branche, corrigés (`test_sheet_buttons.py` rejoué : 14 réussis). Le troisième vient du tri des tableaux, dont
+  l'adresse finit maintenant par une ancre (`3b15b7b1`) : `tests/e2e/test_tables.py`, ligne 198, ajoute « &page=2 »
+  après elle.
+- **Pas fait** : les autres parcours, laissés à la CI de la PR 86 ; un vrai iPhone.
+- **Reste** : la ligne 198 de `tests/e2e/test_tables.py` ; quatre défauts vus à 320 px (planning du jour et du mois,
+  « Envoyer en urgence », véhicules), écrits à la fin de `corrections-suivi.md`, pour après la remise à zéro du quota.
+- **Arrêt propre** (quota hebdomadaire à 93 %) : kit arrêté, copies jetables retirées, rien poussé.
 
 ## Envois, comptes et fichiers reçus avant la recette finale (22.12.2026, D-550 à D-558, TM-112 à TM-119) — dans la livraison réunie
 
@@ -1005,6 +1376,291 @@ quelles.
   commande sans `--preprod`. L'application et Caddy se mettent à jour dans n'importe quel ordre. Un mot de passe
   provisoire déjà donné vaut 30 jours à partir de la mise en ligne (D-556). Sans `config/bexio.env`, bexio reste
   éteint.
+
+## Branche de réunion des lots, `affichage-groupe-3` (22 et 23.12.2026) — PR 86 en brouillon
+
+### État au 23.12.2026 : PR 86, en brouillon vers `livraison-2`
+
+- **Contenu** : les corrections de la recette finale de tous les lots (planning et terrain, chantiers, réglages et
+  connexion, import et répertoire, e-mails, entretiens et occupants, dépôt et documents, groupes, envois et saisie
+  gardée, iPhone et aspect commun, grands écrans, tableaux et heures, congés, recherche et suivi, alertes). En dernier :
+  « Un oubli ? » après la signature et sa marque au bureau (D-809), « Personne sur place ? » (D-810), « Journée finie »
+  (D-812), la recherche (D-793 à D-799), un champ plein qui le dit (D-667), la question avant de changer le coût
+  horaire (R37-3), la feuille imprimée d'un chantier.
+- **Migrations à livrer avec elle**, toutes des ajouts : `core/0006_hours_tracking`, `stock/0002_unit_change`,
+  `interventions/0013_visit_continue`, `intake/0005_recette_bons`, `staff/0004_taken_before`. Une nouvelle migration de
+  `intake` prend `0006`, une de `staff` `0005`.
+- **CI de `89a7d6fc`** (run 51222718471) : 12 078 essais et 432 parcours réussis, aucun en échec ; `security` en échec
+  pour Pillow seulement (CVE-2026-137940, exception en attente d'accord).
+- **CI de `5157cbb0`** (run 51231171817) : 12 211 essais réussis et 1 en échec, 439 parcours réussis et 1 en échec. Les
+  deux étaient des essais à corriger, pas l'application : un numéro de rue tiré par la fabrique égal au budget interdit,
+  et un parcours qui lisait « Disponible » d'un seul tenant. Corrigés (`1e9fbc31`, `265b997c`), 13 parcours rejoués.
+- **CI de `c80991dd`** (run 51239685009) : 12 279 essais et 444 parcours réussis, aucun en échec ; `security` rouge pour
+  Pillow, CodeQL pour une redirection déjà limitée à une liste (réécrite). Ajoutés depuis : D-800, D-806, D-817 à D-823.
+- **Valeurs aberrantes** dans chaque adresse et formulaire (Direction, Bureau, ouvrier) : 27 129 envois, aucune page en
+  erreur ; le sous-traitant n'a pas été essayé.
+- **Préproduction, seconde clé** (lot T4, étape 7) : script lancé par JP le 23.12.2026 ; environnement GitHub `preprod` réservé à `main`, trois
+  secrets ; sur le serveur à 23 h 26, heure suisse : `RESULT deploy-key ok preprod`, clé de la production gardée. `RESULT check ok steps=20`.
+  Reste l'étape 8 (`PREPROD_ENABLED`), avec l'accord de JP, puis 9 et 10.
+- **Recette rejouée le 23.12.2026** (version `5baba7a3`, les 60 parcours vont au bout) : 83 corrections décidées au premier
+  tour n'avaient jamais été appliquées. Faites depuis : D-829 à D-833, D-840 à D-848, D-850 à D-853. Reste à rejouer sur la
+  version réunie, puis la revue GStack officielle. Migration de plus : `bexio/0002_draft_modified` (choix seulement).
+- **CI de `5baba7a3`** : 444 parcours sur 446 ; le planning du jour y dépasse 2 s en réseau lent (2,7 à 2,9 s), pas en local
+  (1,6 s au plus) : cause pas établie, à relire sur la CI suivante.
+- **Vrai Safari** (iPhone 17 Pro Max, iOS 26.5, version `ee23cb83`) : 170 pages de la Direction, 170 du Bureau et 25 du
+  sous-traitant mesurées, sans débordement, texte coupé ni chevauchement ; 74 pages regardées une par une.
+- **R60, une personne qui n'avait rien lu** : 9 demandes sur 11 faites seules ; le point bloquant (un matériel oublié
+  après la signature) est corrigé, côté terrain et côté bureau.
+- **Pas fait** : la suite entière sur la dernière version (la CI la lance), la revue GStack de l'ensemble (une seule, à
+  la fin : `cde224fc` jusqu'au dernier commit), les points encore ouverts de chaque lot, puis chaque parcours corrigé
+  rejoué.
+
+### Assemblage du 22.12.2026
+
+Demandée par la session principale : les lots encore ouverts s'y réunissent ; chaque session la fusionne d'abord dans
+sa branche. Copie `fildeau-groupe-3`, depuis `look-lumiere` (`17244fa` : lots L8, L4a et L6).
+
+- **Fusions** : `livraison-2` (`6f9b87e`, PR 84) en `8c171fb` ; le dernier commit de `l6-employes` (`622b2e5`, une
+  durée) en `3c06eb1` ; celui de `livraison-2` (`c6a0c9a`, un parcours d'essai) en `c34234a` ; celui de `look-lumiere`
+  (`9c7b13c`, D-604 à D-608) en `8dd7851`. Règle des heurts : affichage, la structure de `look-lumiere` l'emporte et ce
+  que bexio ajoute s'y range ; comportement, les deux côtés ; documents, les deux textes, par numéro. Une seule feuille
+  de migrations par application.
+- **Choix, comptes** : le mot de passe provisoire (jusqu'à quand, ou « Plus valable ») est une ligne de « Connexion et
+  sécurité » ; un nouveau rôle ferme les sessions et donne un seul message, avec les groupes de discussion encore lus
+  (D-549, D-551). Les appareils gardent alors leurs notifications : D-541 les retire pour un téléphone perdu, une
+  désactivation ou un mot de passe provisoire (essai dans `tests/notifications/test_lost_phone.py`).
+- **Choix, employés** : les documents d'un employé sont rangés sans le lieu ni les détails que le téléphone ajoute à
+  une photo (D-554, TM-106, TM-115), avec un cas de plus dans `tests/test_stored_images.py` et un document par équipe
+  dans le parcours permanent des droits (`tests/two_teams.py`).
+- **Choix, bexio** : ses pages suivent D-405, D-407, D-409 et D-607 ; la note d'« À facturer » est une ligne sous sa
+  rangée, dans le même cadre, et s'éclaire avec elle à la souris ; avec « bexio », « Paramètres » a onze pages : une
+  ligne à déplier au téléphone, deux rangées d'onglets dès 768 px, une seule dès 1400 px (D-406).
+- **Pas de changement** : un formulaire renvoyé cite les tuiles par leur nom à l'écran, « Saisir des heures »,
+  « Matériel » et « Compte rendu » (D-566).
+- **Regardé** après la dernière fusion (données fictives, 440 et 1280 px, mesuré aussi à 320 et 768 px) : connexion,
+  mot de passe provisoire dépassé (employé, sous-traitant) ou à changer, fiche d'un compte, changement de rôle,
+  « Paramètres » menu fermé et déplié, matériel, heures supplémentaires et observation renvoyés, puis 44 états de
+  bexio, allumé et éteint : aucune page ne défile de côté, rien n'est coupé hors de « Vu et laissé ».
+- **Vérifié**, en local : toute la suite hors navigateur en trois séries au fil des trois premières fusions (15 essais
+  ignorés faute de `psql`, que la CI lance ; quatre échecs, corrigés et rejoués), puis 3 899 essais sur `8dd7851`, des
+  applications touchées par la dernière ; 110 parcours dans le navigateur sur `8dd7851` (21 fichiers, polices de la CI :
+  connexion, comptes, employés, rapport signé, envois renvoyés, chantiers, heures, « À facturer », bexio), réussis ; un
+  parcours tapait une durée dans l'ancien champ unique : corrigé. ruff, `makemigrations --check`, contrôles Django,
+  contrôles du socle, Bandit et Gitleaks (contenu des fusions compris), propres. **Pas fait** : les autres parcours, vrai
+  Safari d'iOS, revue GStack de l'assemblage, CI (rien n'est poussé).
+- **Corrigé après la réunion** : dans la police, l'apostrophe des milliers se collait au 7 (« 48'763.20 » se lisait
+  « 48763.20 ») ; il a l'écart des autres chiffres (`scripts/build_fonts.py`, D-605), les deux fichiers sont refaits.
+- **Vu et laissé** : avec un nom de trente lettres larges, bexio allumé ou éteint, les lieux d'« À facturer » sont
+  coupés après deux lignes à 1280 px, et le client d'un chantier l'est sur la fiche d'un demandeur au téléphone (à
+  320 px, un nom ordinaire aussi).
+- **Pour un lot qui la fusionne** : d'abord la liste « En fusionnant `look-lumiere` » du lot L8, plus haut ; en plus,
+  ces essais échouent exprès tant que le lot n'est pas rangé.
+  - Une vue neuve : `tests/test_access_inventory.py`. Une adresse qui ouvre un objet neuf : `tests/two_teams.py`, avec
+    cet objet pour chaque équipe.
+  - Un fichier reçu : `check_file(…, strip_details=True)` et un cas dans `tests/test_stored_images.py`.
+  - Une page qui corrige une fiche déjà enregistrée : `SeenMixin` et `locked` (`apps/core/seen.py`, D-661),
+    `{{ form.seen }}` dans son gabarit et un cas avec `tests/seen.py` ; une intervention garde sa version.
+  - Colonnes d'« À facturer » : le `colspan` de la note les compte (`tests/bexio/test_invoice_notes.py`) ; garder
+    `{% invoice_header %}` et `{% invoice_notes %}`.
+  - Migrations de `notifications` : `0009_crew_kinds` (spécification 024), `0010_hours_changed` (ici) et
+    `0011_meetings` (spécification 025) dépendent toutes de `0008_vehicles` ; les mettre à la suite, chacune avec les
+    types des précédentes, et ranger les types neufs dans `tests/notifications/test_role_change.py`.
+
+## Reprise des fichiers Excel et choix de « Nouvelle intervention » (22 et 23.12.2026, recette finale, D-731 à D-740, D-792) — branche locale `recette-import`, sans PR
+
+- **Déjà dans la version commune** (`b9e8ecc2`), jusqu'à `8e410ec1` : l'import (R56-1, R56-6, R56-7, R56-10, R56-12,
+  R56-14 première moitié) et les choix de « Nouvelle intervention » (R04-4, R04-9, R05-2, R05-4 à R05-8, R05-10,
+  R09-7, R09-12, R09-14, R09-17, R09-22, P43-3), sa hauteur (D-792).
+- **À réunir**, prêt, après `f596ab41` (qui prend `b9e8ecc2`) :
+  - `a8ce6a43`, `d1464e0d` et `76cad4a5`, ensemble : le résultat d'un import montré seul, l'attente dite, un seul
+    bouton bleu (R56-8, R56-9, R56-11, P43-4, D-736) ; page regardée à 375, 440, 820, 1280 et 1920 px, état par état ;
+  - `fe95e2b1` : « Importer un fichier Excel » dans les listes vides de Répertoire, Chantiers, Dépôt et Sans bon reçu,
+    la ligne facultative de « À faire pour démarrer », l'ordre des fichiers (R56-5, D-739) ; Direction seule ;
+  - le parcours gardé de R09-1 (`tests/e2e/test_intake.py`) : le bon au nom du nouveau locataire, le logement connu
+    choisi, son nom reste, puis « … y habite maintenant ». Rejoué aussi à la main avec le bon de la recette ; vu au
+    passage et corrigé, le nom du bon joint qui s'écrivait sur la suite de sa phrase (`.file-pair > p.field`).
+- **Pas fait** (décidé, mis de côté par la session principale) : R56-14, seconde moitié : colonnes facultatives
+  « Étage », « Logement » et « Occupant » du modèle des interventions sans bon
+  (`apps/tables/imports/interventions.py`, puis `record_occupant`) ; sur la fiche, « Reprise d'Excel le … » au lieu de
+  « Reçue le … à 00:00 par … » (journal `intervention.import`).
+- **À savoir** : après un échange HTMX, un champ n'est écouté que 20 ms plus tard ; un parcours qui tape aussitôt perd
+  sa frappe. Attendre que la classe `htmx-added` soit partie (`_fields_back`, `tests/e2e/test_requests.py`).
+  `tables` et `staff` ne se lisent pas : une page mène à l'import par `core/_import_link.html` ou `tab_named`
+  (`core/sections.py`), jamais par le nom de sa route.
+- **Vérifié**, en local : `tests/tables` sauf les deux essais à 1 000 lignes, les essais des quatre listes vides, de la
+  mise en route, des frontières et des styles ; tout `test_tables.py`, `test_dashboard.py` et le parcours de R09-1
+  (polices de la CI) ; ruff et format propres, aucune migration. Les deux essais à 1 000 lignes dépassent leurs
+  30 secondes sur le PC chargé (33 et 60 s) : à relancer au calme. Le parcours du bon PDF à 1280 px attend l'adresse du
+  cadre d'avant : déjà corrigé par `11f7a3aa` (branche des courriels). **Pas fait** : la suite entière sur la tête de
+  la branche, un vrai iPhone, la CI (rien n'est poussé).
+
+## Bons des régies et e-mails, corrections de la recette (23.12.2026) — branche locale `recette-courriels`, sans PR
+
+Partie « Bons et demandes » de la liste des corrections, décisions D-742 à D-755. Règle de fond : ce qui n'est pas sûr
+n'est pas rempli, et la page le dit. Migration `0005_recette_bons` d'`apps/intake` : colonnes ajoutées seulement.
+
+- **Fait** : l'adresse des travaux, le problème, le nom, la localité et le numéro postal ; « Rattacher » et « Détacher »
+  (référence et contact rendus) ; deux personnes sur le même bon ; même référence déjà reçue ; le texte d'un e-mail
+  toujours montré, ses photos en un seul bon ; le titre sans la régie ni montant ; demandeur nouveau proposé ;
+  plusieurs adresses ou demandes ; « Urgent » ; recherche mot par mot et par téléphone ; logement du locataire connu et
+  « Remplacer » le concierge ; un PDF de plusieurs bons ; PDF protégé, photo ou PDF sans texte en une phrase.
+- **Lecteurs** (`apps/intake`) : `places` l'adresse, `people` les personnes, `problems` le problème, `newcomers` un
+  demandeur inconnu, `quoted` les e-mails transférés, `urgency`, `titles`, `offered` les adresses à choisir, `homes` le
+  logement, `several` les bons d'un PDF. Une expression nouvelle s'essaie sur 50 000 caractères.
+- **Mise en page** : regardée de 320 à 1920 px, page par page (liste, fiche, « Créer l'intervention », « Rattacher »,
+  « Classer sans suite », « Déposer un bon ») ; « Voir le bon » reste en haut de l'écran pendant la saisie, au téléphone
+  et à la tablette, sans couvrir le champ où l'on écrit ; cibles de 44 px mesurées sur ces pages à 440 et 320 px.
+- **Vérifié**, en local : 1 623 essais réussis (`tests/intake` en entier, « Nouvelle intervention », concierge,
+  suggestions, droits par adresse, frontières, migrations, textes, styles) ; dans le navigateur, avec les polices de la
+  CI, `test_intake.py`, `test_desktop_lists.py`, `test_create_once.py`, `test_desktop_titles.py` et
+  `test_phone_targets.py` réussis (le dernier a besoin du mouvement de stock que crée `test_desktop_titles.py`, lancé
+  avant lui dans la CI). ruff et `makemigrations --check` propres.
+- **Pas vérifié** : « Voir le bon » d'un PDF sur un vrai iPhone (l'image de développement n'a que Chromium, qui ne
+  montre pas un PDF sans fenêtre). Le PDF n'y apparaît que si le navigateur dit savoir le montrer
+  (`navigator.pdfViewerEnabled`) ; sinon « Ouvrir le bon » reste.
+- **À relier** : les photos d'un e-mail arrivent sur l'intervention « Bureau seulement » (D-643) ; la liste des lieux
+  connus ne dit pas encore qui habite un logement.
+
+## Recette finale, dépôt et documents (22 et 23.12.2026, D-686 à D-700) — branche locale `recette-depot`, sans PR
+
+Demandé par la session principale (partie D de `corrections-tour-1.md`, hors dépôt). Branche depuis `affichage-groupe-3`,
+qui l'a reprise jusqu'à `6c96b550` (version commune `b9e8ecc2`, contenue ici) ; les commits suivants restent à réunir.
+Aucune migration, rien sur le serveur.
+
+- **Fait et réuni** : prises annulées qui ne comptent plus nulle part (R50-1, R50-3, R50-6, R51-4), alertes de prises, liste
+  « À racheter » imprimée (R51-1), unités et unité changée (R51-5, R51-6), une famille entière au téléphone (R56-4), mêmes
+  fichiers sur un chantier et dans « Documents » (R52-1), « Rattaché à » en tapant (R52-2), un document s'ouvre d'un toucher
+  (R52-5), tailles en Mo et mots (R52-6, R52-7), envoi du rapport (R20-1 à R20-3), listes et « Mouvements » (R51-2, R51-3,
+  R51-7 à R51-9).
+- **Fait, à réunir** :
+  - `b41376f1` : deux personnes sur « Renommer la famille » ou « Modifier le document » (D-661) ; « Aucune modification. » ;
+  - `91b0277c`, R50-5 (D-689) : une prise d'un autre jour ne se retire plus par « Matériel » ; le jour même, la question et
+    le message disent que le matériel revient au dépôt ;
+  - `edf1c68d` et `41f519da`, R52-3 (D-694) : un fichier refusé dit quoi faire, partout ; « Choisissez à nouveau vos fichiers » ;
+  - `e3515dfe`, R52-4 (D-289) : les documents de l'immeuble dans la liste du chantier, comptés, avec « Immeuble ».
+- **Vérifié sur `e3515dfe`**, hors navigateur : tout `tests/documents`, frontières, inventaire des droits, images rangées, 1 041
+  réussis ; tout `tests/stock` et les fichiers d'un chantier, 570 réussis ; `makemigrations --check` propre. Avant chaque
+  commit, les écrans touchés : « Matériel » (212 réussis), toutes les pages qui reçoivent un fichier (359), fiche du chantier
+  et sous-traitants (138), photos et logo (159) ; ruff propre. Les deux essais de refus (document que la personne ne peut
+  pas ouvrir, prise d'un autre jour) échouent bien quand on retire la règle. Images regardées à 360, 440, 820 et 1280 px.
+- **Vérifié dans le navigateur**, polices de la CI : `test_documents.py` et `test_stock.py` entiers sur `41f519da`, 20 réussis ;
+  les deux parcours des groupes qui citent un fichier trop lourd, 2 réussis sur `37c35a0f` (lancés seuls, ils trouvaient
+  deux boutons « Nouveau groupe » : l'essai choisit celui du haut).
+- **Reste** : la phrase écrite par `documents/upload.js` au choix d'un fichier trop lourd ne dit pas encore quoi faire ; elle
+  va avec les champs de fichier de toute l'application (limite au choix, photo allégée, avancement), faits ailleurs.
+- **Pas vérifié** : la suite entière ; les autres parcours dans le navigateur (demandes, chantiers, coquille du téléphone) ; la
+  liste imprimée après les dernières retouches ; un vrai iPhone ou iPad. **Pas rejoué** : `test_phone_targets.py`, rouge sur
+  `274c20e8` pour une page d'une autre branche (accueil du Bureau, « L'activer maintenant », 20 px de haut au lieu de 44).
+
+## Recette des chantiers, `recette-chantiers` (22 et 23.12.2026) — branche locale, sans PR
+
+Corrections de la recette sur les chantiers (constats R17, R28, R31 à R40, R46), dans la copie `fildeau-chantiers`,
+partie de `1b0e2577` et réunie plusieurs fois avec `affichage-groupe-3` (dernière fois : avancée sur `5157cbb0`).
+Décisions D-671 à D-685, D-801 à D-805 ; exigences 011 FR-096 à FR-106, 012 FR-032, 015 FR-045, 018 FR-034 à FR-036,
+020 FR-025 à FR-030.
+Aucune migration ajoutée par cette branche.
+
+- **Fait** : deux personnes qui corrigent le même chantier ; dernier jour d'une étape finie ; chantier facturé (travaux
+  en plus, devis) ; récapitulatif et impression ; photos en grand et choix des photos ; équipe d'une étape ; « Voir les
+  jours » ; « Décaler la suite » (D-801) ; « Votre étape » (D-802) ; carte d'une étape comme s1-10 (D-803), dont le
+  menu « ⋯ » vient dans l'écran et les observations restent repliées ; l'ouvrier retire le document qu'il a envoyé, le
+  jour même, et le bureau le garde (R34-2, D-804) ; les travaux en plus à décider se lisent dans la liste des chantiers
+  et en tête d'« À facturer » (R35-1, D-805).
+  Puis, de `d602fca4` à `aa7fe8bb`, un commit par point : R34-3, R35-2, R34-1, noms de fichier entiers, R31-2, R31-6,
+  R37-5, R31-10, R34-4, R35-5, R37-4, R35-6 ; pour eux, seulement les essais touchés et `test_worksites.py` (8 réussis,
+  sur `13794905`) : **relancer** tous les essais des chantiers, `test_worksites.py` et `test_finance.py` sur `aa7fe8bb`.
+  Enfin, sur `5157cbb0` : un autre coût horaire se confirme, car les chantiers déjà facturés changent aussi (R37-3,
+  `87341a21`) ; la fiche imprimée ne coupe plus une étape, un acompte ni un nom de fichier (`a22425ec`), feuilles PDF
+  regardées une par une ; R39-8 était déjà réglé dans la version commune. Essais : 48 parcours réussis (chantiers 8, suivi
+  financier 3, téléphone 37, polices de la CI) et les essais touchés ; pas la série entière des chantiers.
+- **Reste** : rien de la partie « Chantiers ».
+- **Essais** : version commune comprise (`b73dc62b`), hors navigateur, chantiers, sous-traitants, deux équipes, droits,
+  frontières et écrans qui lisent « À facturer » : 2 323 réussis ; puis deux retouches (`2432bf86` et le style
+  d'« À facturer »), 76 essais touchés réussis. Navigateur, polices de la CI : chantiers 7, suivi financier 3, réussis (ce
+  dernier échoue sur `b9e8ecc2` : il attendait d'anciens mots de « Coût horaire », corrigé ici). Bandit, ruff et
+  `makemigrations --check` propres. `test_a_thousand_interventions_in_under_30_seconds` (64 s sur un PC chargé) reste
+  **à relancer seul**.
+- **Pas vérifié** : la suite entière depuis `bb1d596d` ; `migration_safety` depuis les réunions ; les autres parcours dans
+  le navigateur ; vrai iPhone ; une vraie imprimante (les feuilles sont celles du PDF de Chromium).
+
+## Recette finale, réglages, connexion et profil (23.12.2026, D-711 à D-725, TM-135) — branche locale `recette-reglages`
+
+Demandé par la session principale (recette du 22.12.2026, constats R57, R58 et P50, hors dépôt). Branche partie de
+`affichage-groupe-3` (`f73a6beb`), qu'elle contient jusqu'à `683bcd52` ; la version commune contient cette branche jusqu'à
+`07865428`. Aucune migration, aucune étape sur le serveur.
+
+- **Conservation** (D-711) : une durée qui efface dit ce que la nuit effacera, en nombres, et se confirme ; le journal
+  garde qui a choisi quoi.
+- **Connexion** (D-712, D-713, D-720, D-722 à D-724) : après cinq essais faux, l'heure de la fin et une sortie, et
+  « Débloquer » à la Direction (au bureau pour un sous-traitant) ; un nouveau mot de passe rend l'accès aussitôt ; la seule personne de la Direction active
+  sa double authentification après son mot de passe, même le délai passé ; la page de connexion dit pourquoi on y revient,
+  une recherche sans session l'ouvre entière et la saisie revient ensuite ; l'erreur sous son champ ; les codes de secours
+  se copient ou s'enregistrent d'un geste.
+- **« Paramètres »** (D-714 à D-719) : total des horaires, 12 h au plus par jour ; logo lisible à l'écran et sur le papier,
+  l'original gardé ; deux personnes sur le même onglet ne s'effacent plus ; onze onglets sur une rangée dès 1280 px ;
+  « Aucune modification. » partout quand rien n'a changé.
+- **Accueil** (D-721, D-725) : « À faire pour démarrer » mène d'un point au suivant ; la date de la double
+  authentification ne s'y lit qu'une fois (l'avis du haut reste au Bureau).
+- **Vérifié**, en local : toute la suite hors navigateur sur `572e9315` (version commune `683bcd52` comprise), 8 609
+  réussis et 6 échecs, tous expliqués depuis (nom et cause dans le suivi de la recette, hors dépôt).
+- **Parcours rouges de la version commune** (`7136edcf`, 16 sur 134), repris sur `b9e8ecc2` : un défaut de l'application,
+  « Annuler » qui laissait revenir la saisie quand une proposition arrivait après lui (D-662, `025c5727`) ; les autres
+  étaient des essais en retard sur l'application, corrigés un sujet par commit ; `test_intake` est laissé à l'agent des
+  bons. Rejoués avec les polices de la CI : `test_kept_input` et `test_requests` verts ;
+  `test_finance`, `test_stabilisation`, `test_phone_forms` et `test_phone_targets`, 59 réussis et 2 échecs : joué avant
+  tout mouvement de dépôt, `test_phone_targets` trouvait un journal vide, sans rien à mesurer ; il fait depuis son propre
+  mouvement.
+- **Autres parcours joués ensuite**, 24 fichiers : 145 réussis et 5 échecs, plus 12 vus juste avant (`test_chat`,
+  `test_bexio`, `test_chat_phone`) ; tous venaient des essais, corrigés et rejoués verts. `test_phone_shell` : 37 réussis.
+- **Reste** : les parcours pas encore joués sur la version commune (`test_shell`, `test_home_phone`, `test_search`,
+  `test_list_cards`, `test_sheet_buttons`, `test_phone_fields`, `test_tracking_search`, `test_staff_documents`,
+  `test_field_controls`, `test_large_screen`, `test_meetings`, `test_step_moment`, `test_planning_month`,
+  `test_exports`, `test_fleet`, `test_tablet_field`) ; vrai Safari d'iPhone (feuille de partage des codes de secours) ;
+  mêmes mots « Aucune modification. » hors de « Paramètres » (fiche d'un employé, chantiers, dépôt, entretiens), pour la
+  passe finale des textes. Rien n'est poussé.
+- **Repris de deux sessions arrêtées**, un commit par point : P43-14, R48-5 (D-644), R60-6 (D-813), R60-2 (D-814), R57-12
+  avec R21-6 (D-815) ; puis, sur `5157cbb0`, R25-11, P44-1 (D-667), R52-3, `test_phone_targets`, la place des deux
+  messages de D-662 au bureau et R44-12 (« Écrou » avec les E, `planning.name_order`) ; R05-4 (D-668) était déjà réglé.
+  **Pas commencé** : R45-7 (D-670), l'ordre par nom de famille aussi dans l'équipe d'une étape
+  (`worksites/forms.py`, WRITTEN_ORDER), les groupes (`chat/forms.py`), les intervenants habituels d'un entretien
+  (`maintenance/forms.py`) et « Tableaux › Heures par mois ».
+- **À relire** : D-712 et D-720 (connexion), D-711 (effacement), D-714 (heures), D-715 (logo).
+
+## Recherche et « Suivi » : recette finale, partie R (23.12.2026, D-793 à D-799) — branche locale `recette-recherche`, sans PR
+
+- **Fait** (partie de `ff333cf8`, un commit par point, aucune migration) : un nom et une rue ensemble trouvent le travail (D-793) ; l'occupante du jour du travail (D-794) ; la rue tapée avant sa commune (D-795) ; filtre « Intervenant » de « Suivi » (D-796) ; nom de la personne qui a signé, « Signé par … » sur la ligne trouvée (D-797).
+- **Fait ensuite**, sur la version commune `5157cbb0` : « 20260309 » tapé sans tiret (P43-8, D-692) ; une intervention terminée en jaune « À facturer » au bureau, dans le filtre et dans les fichiers (R22-6, D-798) ; les grands nombres avec l'apostrophe (R22-9, D-799). Un numéro entier (« 2016-0001 ») n'est plus coupé en deux mots : depuis D-793, il trouvait aussi dix factures, et la bonne intervention passait après elles. **Mesuré** sur la grande base fictive (25 000 interventions, 20 209 signatures ajoutées pour la mesure, poste occupé) : la lecture des signatures fait passer le groupe « Interventions » de 128 à 147 ms en médiane (p95 de 155 à 223), « Suivi » de 216 à 280 ms (p95 de 293 à 419) : pas d'index. **Reste** (R22-5, numéro réservé D-800) : la page entière de la recherche générale prend 1,0 s en médiane, 1,3 s au p95, 1,9 s au pire, au-dessus de la seconde visée ; « Documents » en fait l'essentiel (734 ms en médiane, 1,2 s au pire). Pas lancée sur ces commits : la suite entière.
+
+## Entretiens et occupants : recette finale, partie M (22 et 23.12.2026, D-776 à D-785) — branche locale `recette-entretiens`, sans PR
+
+Demandé par la session principale (partie M de `corrections-tour-1.md`, hors dépôt). Branche depuis
+`affichage-groupe-3` (`0c2c0dc6`), qu'elle a reprise ensuite jusqu'à `e8b0f349`. Réunie en entier par la session
+principale (`fd505bc3`, dans `b9e8ecc2`). Aucune migration.
+
+- **Fait** : un rythme changé recompte la prochaine échéance, une date passée se dit partout de la même façon, un
+  entretien fini quitte « Actifs » (D-776) ; l'occupant est celui du jour, jamais celui qui arrive dans trois mois
+  (D-777) ; « Sans bon reçu » sans les entretiens ni les commandes par e-mail (D-778) ; la demande d'un entretien porte
+  qui appeler et dit qu'elle est automatique (D-779) ; une visite en retard se voit dans « À planifier », sur sa fiche,
+  au tableau de bord et dans « Entretiens à venir », et « Planifier » montre l'échéance (D-780) ; un numéro de téléphone
+  se cherche sur ses chiffres (D-781) ; le répertoire demande si le nouveau contact habite là maintenant, un occupant se
+  corrige, part ou se retire, une même personne a une seule fiche (D-782) ; ordre des noms de famille et des rues,
+  « Vouliez-vous dire » (D-783) ; « Supprimer cette fiche » quand rien ne s'y rattache (D-784) ; interventions d'une
+  personne, et sous chaque nom qui elle est (D-785).
+- **Vérifié** : essais unitaires sur l'état final, par parties : 881 (tableaux, recherche, limites entre applications,
+  accès, migrations), 404 (répertoire), 443 (entretiens, tableaux, textes, gabarits), 182 (planification et droits) ;
+  avant cela, à `61b83e03`, les applications touchées en entier. Parcours au navigateur d'entretiens, des demandes et de
+  la recherche : 23, dans les polices de la CI. 19 images à 440 et 1280 px regardées (Chromium, données inventées, hors
+  dépôt). ruff ; aucune migration manquante.
+- **Reste** : les images à 375, 820 et 1440 px, et dans Safari d'iOS ; un bon au nom d'un nouvel occupant, du dépôt jusqu'à
+  « … y habite maintenant » (vérifié par les essais seulement) ; la suite entière et Gitleaks.
+- **Un essai rouge d'un autre lot**, à adapter sur la branche commune, où son texte est le même : dans
+  `tests/interventions/test_planning_views.py`, `test_office_home_shows_the_summary_before_the_week` cherche la semaine de
+  l'accueil sans sa classe `lines-…` (D-726).
+- **En réunissant** : qui habite un logement se lit par `Occupancy.objects.on(jour)`, `entered` ou `upcoming`, jamais par
+  `end_date` (un essai le refuse) ; un numéro tapé se cherche avec `directory.search.phone_matches` ; une liste de
+  personnes, d'immeubles ou de demandeurs prend `objects.listed()`, et `search.with_roles` dit qui est chaque personne ;
+  un nouveau lien vers une personne, un lieu, un immeuble ou un demandeur est `PROTECT`, sinon « Supprimer cette fiche »
+  l'emporterait.
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 

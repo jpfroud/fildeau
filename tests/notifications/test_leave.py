@@ -2,13 +2,14 @@
 Direction, décisions vers l'employé ; jamais l'auteur, jamais la remarque ni le motif.
 """
 
+import json
 import logging
 from datetime import timedelta
 
 import pytest
 from django.urls import reverse
 
-from apps.notifications import services
+from apps.notifications import push, services
 from apps.notifications.models import Notification
 from apps.staff import leave
 from tests.staff.conftest import leave_data, next_monday
@@ -30,6 +31,11 @@ def committed(django_capture_on_commit_callbacks):
             return action(*args, **kwargs)
 
     return run
+
+
+def _device(note) -> str:
+    """Ce que l'écran verrouillé affiche."""
+    return json.loads(push.payload_for(note).decode())["body"]
 
 
 def _texts(user) -> list[str]:
@@ -63,21 +69,38 @@ def test_decisions_go_to_the_employee(committed, direction, technicien, monday):
         actor=technicien,
     )
     committed(leave.refuse, second.pk, actor=direction, note="Trop de monde absent")
-    committed(leave.withdraw, first.pk, actor=direction)
+    committed(leave.withdraw, first.pk, actor=direction, note="Chantier imprévu")
     later = monday + timedelta(days=7)
     assert _texts(technicien) == [
-        f"Congé accepté : le {monday:%d.%m.%Y}",
-        f"Congé refusé : le {later:%d.%m.%Y} (matin)",
-        f"Congé retiré : le {monday:%d.%m.%Y}",
+        f"Votre congé est accepté : le {monday:%d.%m.%Y}",
+        f"Votre congé est refusé : le {later:%d.%m.%Y} (matin)",
+        f"Votre congé est retiré : le {monday:%d.%m.%Y}",
     ]
     assert not Notification.objects.filter(text__contains="monde").exists()
-    note = Notification.objects.filter(recipient=technicien).first()
-    assert services.rows(technicien, [note])[0].url == reverse("staff:my_leave")
+    # Constat R44-2 : l'alerte ouvre l'année du congé (fin décembre, le suivant est en janvier).
+    notes = list(Notification.objects.filter(recipient=technicien).order_by("pk"))
+    years = [first.start_date.year, second.start_date.year, first.start_date.year]
+    assert [row.url for row in services.rows(technicien, notes)] == [
+        f"{reverse('staff:my_leave')}?annee={year}" for year in years
+    ]
+    # Constat R46-6 (D-641) : un motif facultatif au retrait, lu sur « Mes congés », jamais
+    # dans une notification.
+    first.refresh_from_db()
+    assert first.decision_note == "Chantier imprévu"
+    assert not Notification.objects.filter(text__contains="imprévu").exists()
+    # Constats R44-3 et R46-6 (D-641) : le téléphone dit le geste, jamais les dates ni le motif.
+    assert [_device(note) for note in notes] == [
+        "Réponse à votre demande de congé",
+        "Réponse à votre demande de congé",
+        "Votre congé a été retiré",
+    ]
 
 
 def test_an_added_leave_and_a_cancelled_request(committed, direction, technicien, monday):
     committed(leave.add_leave, technicien, leave_data(monday), actor=direction)
-    assert _texts(technicien) == [f"Congé ajouté : le {monday:%d.%m.%Y}"]
+    assert _texts(technicien) == [f"Un congé vous a été ajouté : le {monday:%d.%m.%Y}"]
+    # Constat R44-3 (D-641) : pas « Réponse à votre demande », il n'y en a pas eu.
+    assert _device(Notification.objects.get(recipient=technicien)) == "Un congé vous a été ajouté"
     later = monday + timedelta(days=14)
     item = committed(leave.request_leave, leave_data(later), actor=technicien)
     committed(leave.cancel, item.pk, actor=technicien)

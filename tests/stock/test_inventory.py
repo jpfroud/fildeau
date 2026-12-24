@@ -113,9 +113,10 @@ def test_a_count_is_refused_when_the_unit_changed(bureau, item):
     assert refused(count, item, bureau, "5", unit="pce") == {"quantity": [services.UNIT_CHANGED]}
 
 
-def test_a_count_whose_gap_leaves_the_bounds_is_refused(bureau, item):
-    Article.objects.filter(pk=item.pk).update(quantity=-LIMIT)
-    assert refused(count, item, bureau, str(LIMIT)) == {"quantity": [TOO_LARGE]}
+def test_a_count_whose_gap_leaves_the_bounds_is_refused(bureau):
+    tube = factories.article(bureau, name="Tube d'essai", unit="m", quantity="10")
+    Article.objects.filter(pk=tube.pk).update(quantity=-LIMIT)
+    assert refused(count, tube, bureau, str(LIMIT)) == {"quantity": [TOO_LARGE]}
 
 
 def test_a_count_crossing_the_threshold_alerts_once(bureau, django_capture_on_commit_callbacks):
@@ -124,7 +125,9 @@ def test_a_count_crossing_the_threshold_alerts_once(bureau, django_capture_on_co
     with notify.use(low=[heard.append]), django_capture_on_commit_callbacks(execute=True):
         count(article, bureau, "4")
         count(article, bureau, "3")
-    assert [event.text for event in heard] == ["À racheter : Joint, 4 pce"]
+    # Une seule alerte ; la ligne déjà reçue dit le dernier nombre (D-687).
+    assert heard == [notify.Low(article_id=article.pk)]
+    assert notify.alert(article.pk).text == "À racheter : Joint, il en reste 3 (seuil 5)"
 
 
 def test_an_archived_article_is_counted_without_alert(bureau, django_capture_on_commit_callbacks):
@@ -137,13 +140,14 @@ def test_an_archived_article_is_counted_without_alert(bureau, django_capture_on_
     assert heard == [] and stock(article) == Decimal("1")
 
 
-def test_the_stock_is_the_sum_of_its_movements(technicien, bureau, item):
-    services.take(actor=technicien, article=item, quantity="3", unit="pce", token=uuid.uuid4())
-    services.entry(item, actor=bureau, quantity=Decimal("5"), unit="pce")
-    count(item, bureau, "11")
-    services.take(actor=technicien, article=item, quantity="1,5", unit="pce", token=uuid.uuid4())
-    total = sum(Movement.objects.filter(article=item).values_list("quantity", flat=True))
-    assert stock(item) == total == Decimal("9.5")
+def test_the_stock_is_the_sum_of_its_movements(technicien, bureau):
+    tube = factories.article(bureau, name="Tube d'essai", unit="m", quantity="10")
+    services.take(actor=technicien, article=tube, quantity="3", unit="m", token=uuid.uuid4())
+    services.entry(tube, actor=bureau, quantity=Decimal("5"), unit="m")
+    count(tube, bureau, "11")
+    services.take(actor=technicien, article=tube, quantity="1,5", unit="m", token=uuid.uuid4())
+    total = sum(Movement.objects.filter(article=tube).values_list("quantity", flat=True))
+    assert stock(tube) == total == Decimal("9.5")
 
 
 # Écrans -------------------------------------------------------------------------------------
@@ -185,3 +189,75 @@ def test_a_stale_count_shows_the_new_stock_and_accepts_a_new_count(office, techn
     data["last_movement"] = services.last_movement(item)
     assert office.post(url, data).status_code == 302
     assert stock(item) == Decimal("21")
+
+
+# Mots et aides du dépôt (relecture du bureau, F8) -------------------------------------------
+
+
+def test_the_sheet_says_add_and_correct_the_stock(office, item):
+    html = office.get(reverse("stock:article", args=[item.pk])).content.decode()
+    assert ">Ajouter du stock</a>" in html and ">Corriger le stock</a>" in html
+    assert ">Entrée</a>" not in html and ">Inventaire</a>" not in html
+
+
+@pytest.mark.parametrize(
+    ("route", "mode", "submit", "done"),
+    [
+        ("stock:entry", "add", "Ajouter au stock", "Stock ajouté."),
+        ("stock:count", "set", "Corriger le stock", "Stock corrigé."),
+    ],
+)
+def test_the_movement_pages_show_the_stock_before_saving(office, item, route, mode, submit, done):
+    """F8 : le stock actuel et sa valeur après la saisie (movement.js) ; mots d'action."""
+    url = reverse(route, args=[item.pk])
+    html = office.get(url).content.decode()
+    assert 'data-stock-current="10.00"' in html and f'data-stock-mode="{mode}"' in html
+    assert 'data-stock-after aria-live="polite"' in html and "stock/movement.js" in html
+    assert f">{submit}</button>" in html
+    data = {"quantity": "12", "unit": "pce"}
+    if mode == "set":
+        data["last_movement"] = services.last_movement(item)
+    response = office.post(url, data, follow=True)
+    assert done in response.content.decode()
+
+
+def test_the_edit_page_says_where_the_stock_changes(office, item):
+    html = office.get(reverse("stock:article_edit", args=[item.pk])).content.decode()
+    assert "avec «&nbsp;Ajouter du stock&nbsp;» et «&nbsp;Corriger le stock&nbsp;»" in html
+    assert "stock/movement.js" not in html
+
+
+def test_the_unit_is_chosen_from_the_list(office, item):
+    """F8 : une liste d'unités, plus de texte libre ; une autre valeur est refusée."""
+    url = reverse("stock:article_new")
+    html = office.get(url).content.decode()
+    assert '<select name="unit"' in html and '<option value="m">m (mètres)</option>' in html
+    data = {"family": item.family.pk, "name": "Tube d'essai", "unit": "pièces", "quantity": "1"}
+    response = office.post(url, data)
+    assert escape("Choisissez une unité de la liste.") in response.content.decode()
+    assert not Article.objects.filter(name="Tube d'essai").exists()
+
+
+def test_an_older_unit_stays_on_its_article(office, item):
+    """Un article d'avant la liste garde son unité, que la modification renvoie telle quelle."""
+    Article.objects.filter(pk=item.pk).update(unit="pièce")
+    url = reverse("stock:article_edit", args=[item.pk])
+    assert '<option value="pièce" selected>pièce</option>' in office.get(url).content.decode()
+    data = {
+        "family": item.family.pk,
+        "name": "Joint d'essai 40 mm",
+        "unit": "pièce",
+        "threshold": "",
+        "location": "Étagère C",
+        "version": Article.objects.get(pk=item.pk).version,
+    }
+    assert office.post(url, data).status_code == 302
+    item.refresh_from_db()
+    assert item.unit == "pièce" and item.location == "Étagère C"
+    other = office.get(reverse("stock:article_new")).content.decode()
+    assert 'value="pièce"' not in other  # la liste des nouveaux articles reste la même
+
+
+def test_the_rename_page_goes_back_to_the_families(office, item):
+    html = office.get(reverse("stock:family_rename", args=[item.family.pk])).content.decode()
+    assert '<span class="visually-hidden">Retour aux familles</span>' in html

@@ -1,0 +1,15 @@
+{# Le contact est l'occupant et le répertoire en note un autre (R09-1, R09-3, D-782) : une question au bureau, jamais un changement sans ce toucher. #}
+{% with contact=intervention.onsite_contact %}
+<section class="notice" aria-label="Occupant du logement">
+  <p>Le répertoire note encore <a href="{% url 'directory:person' noted.person.pk %}">{{ noted.person.name }}</a> dans <a href="{% url 'directory:location' intervention.location.pk %}">ce logement</a>.</p>
+  <form method="post" action="{% url 'interventions:occupant' intervention.number %}" novalidate>
+    {% csrf_token %}<input type="hidden" name="vu" value="{{ noted_seen }}">
+    <div class="field{% if moved_form.start_date.errors %} has-error{% endif %}">{{ moved_form.start_date.as_field_group }}
+      <p class="hint">{{ noted.person.name }} reste dans l'historique, avec cette date de sortie.</p></div>
+    <div class="actions">
+      <button type="submit" name="reponse" value="habite">{{ contact.name }} y habite maintenant</button>
+      <button type="submit" class="secondary" name="reponse" value="laisser">Laisser</button>
+    </div>
+  </form>
+</section>
+{% endwith %}

@@ -56,12 +56,13 @@ def test_work_order_attached_at_creation_is_hidden_from_technicians(office, medi
     assert "régie" not in attachment.file.name and attachment.file.name.endswith(".pdf")
 
 
-def test_other_documents_are_visible_by_default(office):
+def test_other_documents_stay_at_the_office_by_default(office):
+    """D-643 : « Bureau seulement » d'avance, comme les documents d'un chantier."""
     documents = [files.image("plan.png"), files.image("photo.jpg", "JPEG")]
     response = office.post(URL, {**PHONE_CALL, "documents": documents})
     assert response.status_code == 302
     kinds = sorted(Attachment.objects.values_list("kind", "visible_to_field", "content_type"))
-    assert kinds == [("document", True, "image/jpeg"), ("document", True, "image/png")]
+    assert kinds == [("document", False, "image/jpeg"), ("document", False, "image/png")]
 
 
 @pytest.mark.parametrize(

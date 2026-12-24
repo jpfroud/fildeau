@@ -7,6 +7,9 @@ import re
 
 import pytest
 from django.urls import reverse
+from django.utils.html import escape
+
+from apps.worksites import finance
 
 pytestmark = pytest.mark.django_db
 
@@ -38,8 +41,11 @@ def test_sort_and_filters_stay_in_the_address(office, trial):
     assert _numbers(page) == ["E-00003", "E-00001"]
     assert "<strong>2 lignes</strong>" in page
     assert 'aria-sort="descending"' in page
-    assert 'href="?tri=amount&amp;ordre=asc&amp;etat=ouvert"' in page
-    assert 'name="tri" value="amount"' in page  # le tri reste quand on filtre
+    # Recette R55-1 (D-786) : le lien ramène au titre de la colonne triée.
+    assert 'href="?tri=amount&amp;ordre=asc&amp;etat=ouvert#col-amount"' in page
+    # Le tri reste quand on filtre : « Trier par » et « Ordre » partent avec les filtres (R55-8).
+    assert '<option value="amount" selected>' in page
+    assert '<option value="desc" selected>Décroissant</option>' in page
     export = reverse("tables:export", args=["chantiers", "xlsx"])
     assert f'href="{export}?tri=amount&amp;ordre=desc&amp;etat=ouvert"' in page
 
@@ -67,13 +73,34 @@ def test_pages_hold_fifty_rows_and_keep_the_query(office, trial):
     assert "Page 2 sur 3" in page
     assert 'href="?etat=&amp;page=3"' in page
     assert "Le fichier contient toute la liste filtrée (120 lignes)" in page
+    # Décision 9 : le même changement de page aussi au-dessus de la liste.
+    assert page.count('<nav class="pagination') == 2
+    # En page 2, les pages du haut se montrent à toutes les largeurs (D-606).
+    top = page.index(
+        '<nav class="pagination pagination--top" aria-label="Pages, en haut de la liste">'
+    )
+    assert top < page.index("<table") < page.index('<nav class="pagination" aria-label="Pages">')
+
+
+def test_one_page_has_no_page_links_and_no_general_search(office, boss, trial):
+    """Décision 9 : rien au-dessus d'une seule page ; décision 15 (D-140) : la page a sa
+    recherche, pas celle de l'en-tête."""
+    trial(10)
+    page = office.get(URL).content.decode()
+    assert 'class="pagination"' not in page
+    assert 'id="recherche-globale"' not in page
+    assert 'id="recherche-globale"' in boss.get(reverse("tables:stats")).content.decode()
 
 
 def test_an_empty_table_says_so_without_export(office, trial):
     trial(0)
     page = office.get(URL).content.decode()
-    assert "Aucune ligne ne correspond à ces filtres (essai)." in page
-    assert "<strong>0 ligne</strong>" in page
+    # F12 : une seule phrase, sans « 0 ligne » ; D-606 : dans la carte commune des listes vides.
+    assert (
+        '<div class="card empty-state" role="status"><span class="row-icon i-chart" '
+        'aria-hidden="true"></span><p>Aucune ligne ne correspond à ces filtres (essai).</p>'
+    ) in page
+    assert "0 ligne" not in page
     assert "Exporter" not in page
     assert "<table" not in page
 
@@ -85,3 +112,11 @@ def test_office_never_gets_the_direction_column_even_by_its_sort_key(office, bos
     assert _numbers(page) == ["E-00001", "E-00002", "E-00003", "E-00004"]
     direction = boss.get(URL).content.decode()
     assert ">Rentabilité</a></th>" in direction
+
+
+def test_the_profit_note_follows_the_profit_column(office, boss, sites):
+    """Réserve sous le tableau (décision 20, D-430 et D-411) : celle de la fiche du chantier, pour
+    la Direction, jamais pour le Bureau."""
+    note = escape(finance.PROFIT_RESERVE)
+    assert note in boss.get("/tableaux/chantiers/").content.decode()
+    assert note not in office.get("/tableaux/chantiers/").content.decode()

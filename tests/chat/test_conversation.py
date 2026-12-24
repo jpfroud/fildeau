@@ -8,9 +8,12 @@ from datetime import date, timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.chat import display, services, unread
+from apps.chat.forms import write_to
 from apps.chat.models import Message
+from apps.interventions.models import MAX_ATTACHMENT_SIZE
 from apps.notifications.models import Kind as NotificationKind
 from apps.notifications.models import Notification
 from tests import factories
@@ -32,6 +35,14 @@ def _page(client, group, **params) -> str:
     return response.content.decode()
 
 
+def test_the_file_field_gives_its_limit_to_the_script(login_client, technicien, group):
+    """Constat R52-1 : un fichier trop lourd est dit dès son choix, avant l'envoi, avec les
+    limites de L7 (vidéos et total compris) ; le serveur refait le contrôle."""
+    page = _page(login_client(technicien), group)
+    assert f'data-max-file="{MAX_ATTACHMENT_SIZE}"' in page
+    assert 'data-max-video="' in page and 'data-max-total="' in page
+
+
 def test_opening_shows_the_last_50_and_marks_everything_read(
     login_client, bureau, technicien, group
 ):
@@ -43,6 +54,8 @@ def test_opening_shows_the_last_50_and_marks_everything_read(
     assert "Message n°011" not in page
     assert f'?avant={messages[11].id}"' in page  # « Messages précédents »
     assert "data-poll=" in page and "data-compose" in page
+    # Envoyée par son script : ni contrôle avant l'envoi, ni saisie gardée pendant la frappe (C2).
+    assert "data-compose data-own-send>" in page
     assert unread.total(technicien) == 0
     membership = group.memberships.get(user=technicien)
     assert membership.last_read_id == Message.objects.latest("id").id
@@ -135,7 +148,7 @@ def test_a_retracted_message_and_its_menu(login_client, bureau, technicien, grou
     page = _page(login_client(technicien), group)
     assert "Texte effacé" not in page
     assert "Message retiré" in page
-    assert page.count("Actions du message") == 1
+    assert page.count('<summary class="i-more" title="Actions du message">') == 1
     assert reverse("chat:retract", args=[group.pk, mine.pk]) in page
 
 
@@ -148,9 +161,34 @@ def test_muting_is_personal_and_said_on_the_page(login_client, technicien, techn
     assert not group.memberships.get(user=technicien_b).muted
     page = _page(client, group)
     assert "Notifications coupées pour ce groupe" in page
-    assert "Rétablir les notifications de ce groupe" in page
+    assert 'Rétablir les notifications<span class="visually-hidden"> de ce groupe</span>' in page
     client.post(url, {"muted": "0"})
     assert not group.memberships.get(user=technicien).muted
+
+
+def test_the_script_mutes_without_leaving_the_page(login_client, technicien, group):
+    """R53-2 : le script demande du JSON et change le bouton sur place (la page rechargée
+    redescendait au dernier message) ; mêmes mots que la page, aucun message en retard ensuite."""
+    client = login_client(technicien)
+    url = reverse("chat:mute", args=[group.pk])
+    as_json = {"HTTP_ACCEPT": "application/json"}
+    answer = client.post(url, {"muted": "1"}, **as_json)
+    assert answer.status_code == 200 and answer["Cache-Control"] == "no-store"
+    body = answer.json()
+    assert body["muted"] is True and group.memberships.get(user=technicien).muted
+    page = _page(client, group)
+    assert f'{body["button"]}<span class="visually-hidden"> de ce groupe</span>' in page
+    assert f'<p class="hint chat-muted-hint" data-mute-line>{body["line"]}</p>' in page
+    assert "Notifications de ce groupe coupées." not in page
+    body = client.post(url, {"muted": "0"}, **as_json).json()
+    assert body == {
+        "muted": False,
+        "button": "Couper les notifications",
+        "line": "Notifications de ce groupe rétablies.",
+    }
+    assert not group.memberships.get(user=technicien).muted
+    page = _page(client, group)
+    assert '<p class="hint chat-muted-hint" data-mute-line hidden></p>' in page
 
 
 def test_an_archived_group_reads_without_writing(login_client, direction, technicien, group):
@@ -161,3 +199,50 @@ def test_an_archived_group_reads_without_writing(login_client, direction, techni
     assert "Ce groupe est archivé" in page
     assert "data-compose" not in page and "data-poll=" not in page
     assert "Actions du message" not in page
+
+
+def test_the_head_has_one_way_to_the_members_and_a_written_mute_button(
+    login_client, technicien, group
+):
+    """G16 et G2 (D-433) : un seul lien vers les membres, un bouton écrit pour couper les
+    notifications du groupe (plus de cloche comme la cloche générale), une info-bulle sur le
+    retour et le nom du groupe dans le champ d'écriture."""
+    page = _page(login_client(technicien), group)
+    members = reverse("chat:members", args=[group.pk])
+    assert page.count(f'href="{members}"') == 1
+    assert 'title="Retour aux groupes"' in page
+    assert page.count(f'action="{reverse("chat:mute", args=[group.pk])}"') == 1
+    assert 'Couper les notifications<span class="visually-hidden"> de ce groupe</span>' in page
+    assert "chat-tool" not in page  # plus de cloche du groupe comme la cloche générale
+    assert f'placeholder="{escape(write_to(group.name))}"' in page
+    assert 'placeholder="Écrire à Secrétariat"' in page
+
+
+def test_icons_say_their_name_on_hover_and_the_body_follows_the_head(
+    login_client, technicien, group
+):
+    """V-G16 (décision 17, I-23) : le trombone, « Envoyer » et les trois points d'un message
+    disent leur nom à la souris, le même que celui lu par les lecteurs d'écran. TAB-G16
+    (D-587) : messages et champ dans la colonne qui suit l'en-tête."""
+    factories.chat_message(group, technicien, text="Le mien")
+    page = _page(login_client(technicien), group)
+    assert (
+        'title="Joindre des photos, des documents (PDF) ou des vidéos, 10 au plus">'
+        '<span class="visually-hidden">Joindre des photos, des documents (PDF) ou des vidéos, '
+        "10 au plus</span>"
+    ) in page
+    assert 'title="Envoyer"><span class="visually-hidden">Envoyer</span>' in page
+    assert (
+        '<summary class="i-more" title="Actions du message">'
+        '<span class="visually-hidden">Actions du message</span></summary>'
+    ) in page
+    head, body = page.index('class="chat-head"'), page.index('<div class="chat-body">')
+    assert head < body < page.index('class="chat-thread"') < page.index("data-compose")
+
+
+def test_the_field_names_the_group_without_the_worksite_number():
+    """R40-1 : « Écrire à « CH-2026-003 · Résidence… » » prenait deux lignes et ne disait que la
+    moitié du nom ; le nom entier part à la page, le style le coupe sur une ligne."""
+    assert write_to("CH-2026-003 · Résidence du Préau") == "Écrire à Résidence du Préau"
+    name = "Ancien chantier Parc des Eaux-Vives, étape 2"
+    assert write_to(name) == f"Écrire à {name}"

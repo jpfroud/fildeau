@@ -1,29 +1,45 @@
-{# Aperçu de l'import (US6, research.md R4) : refus, fichier illisible, nombres, annonces, erreurs ligne par ligne (200 montrées avec leur total), puis « Importer » seulement sans erreur. #}
-{% if error %}<p class="tbl-empty" role="alert">{{ error }}</p>{% endif %}
-{% if preview %}
-  {% if preview.refusal %}<p class="tbl-empty" role="alert">{{ preview.refusal }}</p>{% endif %}
-  {% if preview.file_error %}
-    <p class="tbl-empty" role="alert">{{ preview.file_error }}</p>
-  {% else %}
-    <ul class="summary tbl-import-counts">
-      <li>À créer : <strong>{{ preview.new|length }}</strong></li>
-      <li>Déjà présentes : <strong>{{ preview.present|length }}</strong></li>
-      <li>Erreurs : <strong>{{ preview.errors|length }}</strong></li>
-    </ul>
-    {% for line in preview.announced %}<p>{{ line }}</p>{% endfor %}
-    {% if preview.stopped %}<p>{{ stopped_text }}</p>{% endif %}
-    {% if preview.errors %}
-      <div class="table-wrap tbl-frame" role="region" aria-labelledby="apercu-erreurs" tabindex="0">
-      <table class="tbl tbl-import-errors">
-        <caption id="apercu-erreurs">Erreurs à corriger dans le fichier{% if preview.errors|length > preview.shown|length %} ({{ preview.shown|length }} montrées sur {{ preview.errors|length }}){% endif %} : rien n'est importé tant qu'il en reste.</caption>
-        <thead><tr><th scope="col">Ligne</th><th scope="col">Colonne</th><th scope="col">Raison</th></tr></thead>
-        <tbody>{% for item in preview.shown %}<tr><th scope="row">{{ item.number }}</th><td>{{ item.column|default:"—" }}</td><td>{{ item.reason }}</td></tr>{% endfor %}</tbody>
-      </table>
-      </div>
-    {% elif preview.token %}
-      <input type="hidden" name="jeton" value="{{ preview.token }}">
-      {% if not request.htmx %}<p>{{ choose_again }}</p>{% endif %}
-      <div class="actions"><button type="submit" formaction="{% url 'tables:import_run' %}">Importer</button></div>
-    {% endif %}
+{% load texts %}{# La zone du résultat (US6, research.md R4 ; R56-8, R56-9, R56-11, D-736), seule à changer : « Vérifier », puis à sa place un refus ou le résultat, montré et sous le clavier. Rouge pour les erreurs, vert pour ce qui est prêt, un seul bouton bleu. #}
+{% if again %}<div class="field{% if form.fichier.errors %} has-error{% endif %}" id="champ-fichier" hx-swap-oob="true">{{ form.fichier.as_field_group }}</div>{% endif %}
+{% if request.htmx %}{% for reason in form.sorte.errors %}<div class="errors" role="alert"><p>{{ reason }}</p></div>{% endfor %}{% endif %}
+{% if refusals %}
+  <div class="errors" role="alert"{% if not result %} tabindex="-1" autofocus{% endif %}>{% for reason in refusals %}<p>{{ reason|unbroken }}</p>{% endfor %}{% if models %}<p>Recopiez vos lignes dans le modèle : {% for url, name in models %}<a href="{{ url }}">{{ name }}</a>{% if not forloop.last %}{% dot %}{% endif %}{% endfor %}</p>{% endif %}</div>
+{% endif %}
+{% if result %}
+  <h3 id="apercu-titre" tabindex="-1" autofocus>{{ result.heading }}</h3>
+  <p class="hint tbl-import-name">Fichier «&nbsp;{{ result.name }}&nbsp;»{% dot %}{{ result.kind.title }}</p>
+  <ul class="summary tbl-import-counts">{% for color, count, label in result.counts %}<li><span class="tile tbl-tile--{{ color }}"><span class="count">{{ count|count_text }}</span> <span class="label">{{ label }}</span></span></li>{% endfor %}</ul>
+  {# R56-12 : ce que le fichier a de plus que l'import, dit avant d'importer. #}
+  {% if result.ignored or result.left %}<div class="notice tbl-import-left">{% if result.ignored %}<p>{{ result.ignored_text|unbroken }}</p>{% endif %}{% for line in result.left %}<p>{{ line|unbroken }}</p>{% endfor %}</div>{% endif %}
+  {% for line in result.announced %}<p>{{ line|unbroken }}</p>{% endfor %}
+  {% if result.stopped %}<p>{{ stopped_text }}</p>{% endif %}
+  {% if result.errors %}
+    {# R56-7 : la ligne, la personne et la valeur lue, à retrouver dans le fichier ; l'encadré rouge commun. #}
+    <div class="errors tbl-import-errors">
+      <p>Corrigez votre fichier, puis choisissez-le de nouveau. Rien n'est importé tant qu'il reste une erreur.</p>
+      <ul>{% for item in result.shown %}<li>{{ item.text|unbroken|dotted }}</li>{% endfor %}</ul>
+      {% if result.errors|length > result.shown|length %}<p>{{ result.shown|length }} erreurs montrées sur {{ result.errors|length }}.</p>{% endif %}
+    </div>
+  {% elif result.ready %}
+    <input type="hidden" name="jeton" value="{{ result.token }}">
+    {# R56-6 : ce qui sera écrit, tel que Fildeau l'écrira ; en cartes sous 1024 px. #}
+    <p class="notice">{{ read_again }}</p>
+    <div class="table-wrap tbl-frame" role="region" aria-labelledby="apercu-lignes" tabindex="0">
+    <table class="tbl tbl-cards tbl-import-first">
+      <caption id="apercu-lignes">{{ result.first_title }}</caption>
+      <thead><tr>{% for title in result.kind.shown %}<th scope="col">{{ title }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in result.rows %}<tr>{% for title, text in row %}<td data-label="{{ title }}"{% if not text %} class="tbl-absent"{% endif %}>{{ text|default:"—" }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+    </div>
+    {% if not request.htmx %}<p>{{ choose_again }}</p>{% endif %}
   {% endif %}
 {% endif %}
+{# L'attente se dit au-dessus du bouton : au petit téléphone, ce qui le suit passe sous la barre du bas. #}
+<p class="sending" data-sending="{% if start %}Vérification{% else %}Import{% endif %} en cours… {{ wait }}" role="status"></p>
+<p class="send-error" data-send-error role="alert" hidden></p>
+{% if start %}
+  {# F15 : on ose vérifier, rien n'est enregistré à cette étape. #}
+  <div class="actions"><button type="submit" class="cta i-check" aria-describedby="import-safe">Vérifier</button><p class="hint tbl-import-safe" id="import-safe">Rien n'est encore enregistré à cette étape.</p></div>
+{% else %}
+  <div class="actions">{% if result.ready %}<button type="submit" class="cta i-check" formaction="{% url 'tables:import_run' %}">Importer {{ result.lines_text }}</button>{% endif %}<a class="button secondary tbl-import-other" href="{% url 'tables:import' %}?sorte={{ result.kind.slug }}#champ-fichier" hx-get="{% url 'tables:import' %}?autre=1" hx-target="#apercu" hx-swap="innerHTML show:#champ-fichier:top" hx-sync="closest form:abort" hx-disabled-elt="unset">Vérifier un autre fichier</a></div>
+{% endif %}
+{% if result or refusals %}<div hidden hx-get="{% url 'tables:import' %}" hx-trigger="change from:closest form" hx-target="#apercu" hx-swap="innerHTML" hx-sync="closest form:abort" hx-disabled-elt="unset"></div>{% endif %}

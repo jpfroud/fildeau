@@ -14,16 +14,19 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
+from apps.accounts import lockout
 from apps.accounts.forms import ProvisionalPasswordForm
-from apps.accounts.models import Company, User
+from apps.accounts.models import Company, User, access_end_days, provisional_change
 from apps.core import sections
 from apps.core.policies import access_policy
 from apps.core.search import MAX_LENGTH, full_text, matching, words
+from apps.core.seen import locked
 from apps.interventions import planning
+from apps.worksites import crew
 from apps.worksites.access import worksites_visible_to
 
 from . import labels, services
-from .forms import SubcontractorCreateForm, SubcontractorForm
+from .forms import SubcontractorCreateForm, SubcontractorUpdateForm
 
 FILTERS = (("actifs", "Actifs"), ("termines", "Accès terminé"), ("tous", "Tous"))
 DEFAULT_FILTER = "actifs"
@@ -38,7 +41,7 @@ MAX_ID_DIGITS = 18
 def home(request):
     """Accueil du sous-traitant (s1-07, R9, FR-016) : ses chiffres, « Aujourd'hui » ou « À
     venir » avec ses étapes comme l'accueil d'un technicien de la même équipe, ses étapes en
-    retard, puis « Accès rapide » (« Chantiers », « Groupes de discussion »). Aucune lecture
+    retard, puis « Accès rapide » (« Chantiers », « Groupes »). Aucune lecture
     des interventions ; la même page à tout écran."""
     user = request.user
     day = planning.today()
@@ -62,18 +65,21 @@ def _number(value) -> int | None:
     return None
 
 
+def _people():
+    return services.subcontractors().select_related("company", "two_factor")
+
+
 def _subcontractor(pk) -> User:
-    people = services.subcontractors().select_related("company", "two_factor")
-    return get_object_or_404(people, pk=pk)
+    return get_object_or_404(_people(), pk=pk)
 
 
 @access_policy("office")
 @require_http_methods(["GET"])
 def subcontractor_list(request):
     """Onglet « Sous-traitants » (FR-007) au style des listes de s1-16 : filtres, recherche
-    par début de mot (nom, prénom, entreprise ; sans accents), pages de 50. Quatre lectures,
+    par début de mot (nom, prénom, entreprise ; sans accents), pages de 50. Six lectures,
     quel que soit le nombre de rangées : nombre de comptes de chaque filtre, comptes avec
-    entreprise et double authentification, nombre de pages, nombre de chantiers."""
+    entreprise et double authentification, nombre de pages, puis celles de ``labels.rows``."""
     today = timezone.localdate()
     chosen = request.GET.get("etat", DEFAULT_FILTER)
     if chosen not in dict(FILTERS):
@@ -98,13 +104,12 @@ def subcontractor_list(request):
     elif chosen == "termines":
         people = people.filter(access_ends_on__lt=today)
     page = Paginator(people, PAGE_SIZE).get_page(_number(request.GET.get("page")))
-    counts = services.worksite_counts(page.object_list)
     keep = {"etat": chosen} | ({"q": query} if query else {})
     return render(
         request,
         "subcontractors/list.html",
         {
-            "rows": [labels.row(person, counts, today) for person in page.object_list],
+            "rows": labels.rows(page.object_list, today),
             "page": page,
             "page_query": urlencode(keep),
             "filters": [(name, label, totals[name]) for name, label in FILTERS],
@@ -130,8 +135,8 @@ def create(request):
         messages.success(
             request,
             f"Sous-traitant « {person.username} » ajouté. Communiquez-lui le mot de passe "
-            "provisoire de vive voix : il le changera à sa première connexion, puis activera "
-            "la double authentification.",
+            f"provisoire de vive voix : {provisional_change(person.provisional_since)} ; il "
+            "activera ensuite la double authentification.",
         )
         return redirect("subcontractors:detail", pk=person.pk)
     return render(request, "subcontractors/form.html", {"form": form, "person": None})
@@ -144,9 +149,10 @@ def detail(request, pk):
     étapes ; une étape non terminée qui finit après la fin d'accès est signalée."""
     person = _subcontractor(pk)
     today = timezone.localdate()
-    access, tone = labels.access(person, today)
+    access, tone = labels.access(person, today, access_end_days([person])[person.pk])
+    # Un chantier facturé n'avance plus : son accès n'y manque à personne.
     steps = [
-        (step, not step.is_done and step.end_date > person.access_ends_on)
+        (step, crew.ends_early(person, step) and not step.worksite.is_invoiced)
         for step in services.steps_of(person)
     ]
     return render(
@@ -157,6 +163,7 @@ def detail(request, pk):
             "access": access,
             "tone": tone,
             "is_open": person.access_open(today),
+            "blocked_until": services.blocked_until(person, today),
             "two_factor": labels.two_factor(person),
             "steps": steps,
         },
@@ -167,8 +174,9 @@ def detail(request, pk):
 @require_http_methods(["GET", "POST"])
 def edit(request, pk):
     """Modification : noms, coordonnées, entreprise et fin d'accès (une date nouvelle
-    rétablit l'accès) ; identifiant et rôle fixés."""
-    person = _subcontractor(pk)
+    rétablit l'accès) ; identifiant et rôle fixés. À l'envoi, la fiche est verrouillée : de deux
+    envois au même instant, le second se compare au premier (D-661)."""
+    person = locked(request, _people(), pk=pk)
     initial = {
         "prenom": person.first_name,
         "nom": person.last_name,
@@ -177,7 +185,7 @@ def edit(request, pk):
         "entreprise": person.company_id,
         "fin_acces": person.access_ends_on,
     }
-    form = SubcontractorForm(
+    form = SubcontractorUpdateForm(
         request.POST or None,
         initial=initial,
         current_end=person.access_ends_on,
@@ -187,7 +195,10 @@ def edit(request, pk):
         changed = services.update_subcontractor(
             person, actor=request.user, company=form.company(), **form.values()
         )
-        messages.success(request, "Sous-traitant enregistré." if changed else "Rien à changer.")
+        if changed:
+            messages.success(request, "Sous-traitant enregistré.")
+        else:
+            messages.info(request, "Aucune modification.")
         return redirect("subcontractors:detail", pk=person.pk)
     return render(request, "subcontractors/form.html", {"form": form, "person": person})
 
@@ -215,10 +226,23 @@ def password(request, pk):
         messages.success(
             request,
             "Nouveau mot de passe provisoire enregistré : communiquez-le de vive voix. Ses "
-            "sessions sont fermées ; il le changera à sa prochaine connexion.",
+            "sessions sont fermées et ses appareils retirés des notifications ; il le changera à "
+            "sa prochaine connexion.",
         )
         return redirect("subcontractors:detail", pk=person.pk)
     return render(request, "subcontractors/password.html", {"person": person, "form": form})
+
+
+@access_policy("office")
+@require_POST
+def unlock(request, pk):
+    """« Débloquer » (D-713) : après trop de mots de passe faux, il réessaie tout de suite."""
+    person = _subcontractor(pk)
+    if services.unlock(person, actor=request.user):
+        messages.success(request, lockout.RELEASED)
+    else:
+        messages.info(request, lockout.NOT_BLOCKED)
+    return redirect("subcontractors:detail", pk=person.pk)
 
 
 @access_policy("office")
@@ -230,7 +254,7 @@ def two_factor_reset(request, pk):
     services.reset_two_factor(person, actor=request.user)
     messages.success(
         request,
-        "Double authentification réinitialisée : ses sessions sont fermées ; il l'activera "
-        "à nouveau à sa prochaine connexion.",
+        "Double authentification réinitialisée : ses sessions sont fermées et ses appareils "
+        "retirés des notifications ; il l'activera à nouveau à sa prochaine connexion.",
     )
     return redirect("subcontractors:detail", pk=person.pk)

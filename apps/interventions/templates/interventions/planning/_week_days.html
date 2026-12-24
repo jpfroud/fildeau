@@ -1,0 +1,69 @@
+{% load intervention_ui texts %}
+{% comment %}
+Semaine du planning au téléphone (R-135 de la relecture de l'iPhone, B-G2) : un titre par jour,
+« Aujourd'hui » mis en valeur et « Fermé » dans le titre d'un jour fermé ; dans chaque jour, les
+interventions par heure, chacune avec le repère et le prénom de ses intervenants (le nom entier
+pour les lecteurs d'écran, comme les lignes du tableau de bord), puis chaque
+étape de chantier une seule fois avec toute son équipe, puis les absents sur une ligne. La semaine
+en cours s'ouvre sur aujourd'hui : ses jours passés sont repliés, leur titre dit ce qu'ils
+contiennent. La tablette et l'ordinateur gardent la grille (site.css, partie du planning).
+{% endcomment %}
+<div class="plan-days">
+  {% for wd in week.by_day %}
+    <details class="plan-day{% if wd.today %} plan-day--today{% endif %}{% if wd.closed %} plan-day--closed{% endif %}"{% if not wd.folded %} open{% endif %}>
+      <summary>
+        <h2 class="plan-day-title">{% if wd.today %}<span class="plan-day-now">Aujourd'hui</span> {% endif %}{{ wd.title }}{% if wd.closed %} <span class="plan-day-closed" title="{{ wd.closed }}">Fermé</span><span class="visually-hidden"> : {{ wd.closed }}</span>{% endif %}</h2>
+        {% if wd.folded %}<span class="plan-day-sum">{{ wd.summary }}</span>{% endif %}
+        <span class="plan-day-fold i-chevron-right" aria-hidden="true"></span>
+      </summary>
+      {% if wd.offers or wd.visits or wd.sites %}
+        <ul class="day-items">
+          {% for offer in wd.offers %}
+            {# Offre à rendre ce jour (recette R26-4) : en tête, comme au jour, sans heure ni personne. #}
+            <li><a class="day-item day-item--offer i-file" href="{% url 'planning:meeting' offer.pk %}"><span class="day-item-what">Offre à rendre – {{ offer.title }}</span>{% if offer.is_handed %}<span class="day-item-meta">Rendue</span>{% endif %}</a></li>
+          {% endfor %}
+          {% for visit in wd.visits %}
+            {% if visit.meeting %}
+              {# Rendez-vous simple (spécification 025, R13) : à son heure parmi les interventions, son icône, « Rendez-vous » écrit, sa sorte et son titre, puis ses personnes. #}
+              <li>
+                <a class="day-item day-item--meeting i-meeting" href="{% url 'planning:meeting' visit.meeting.pk %}">
+                  <span class="day-item-when">{{ visit.when }}</span>
+                  <span class="day-item-what">{{ visit.meeting.get_kind_display }} – {{ visit.meeting.title }}</span>
+                  <span class="day-item-meta">Rendez-vous{% if visit.meeting.place %}{% dot %}{{ visit.meeting.place }}{% endif %}</span>
+                  <span class="day-people">{% for marker in visit.people %}<span class="day-person">{% include "interventions/planning/_chip.html" %}<span aria-hidden="true">{{ marker.short_name }}</span><span class="visually-hidden">{{ marker.name }}</span></span>{% endfor %}</span>
+                </a>
+                {% for sentence in visit.away %}<p class="day-item-absent i-alert">{{ sentence }}</p>{% endfor %}
+              </li>
+            {% else %}
+            {% with intervention=visit.entry.intervention state=urgent_states|urgent_of:visit.entry.intervention %}
+              <li>
+                <a class="day-item {% if intervention.is_urgent %}day-item--urgent i-alert{% elif intervention.is_maintenance %}day-item--maintenance i-refresh{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}">
+                  <span class="day-item-when">{{ visit.entry.card_when }}</span>
+                  <span class="day-item-what">{{ intervention.kind_label }} – {{ intervention.location.building.street_line }}</span>
+                  <span class="day-item-meta">{% if state %}<strong class="bar-urgent">{{ state.short }}</strong><span class="visually-hidden"> ({{ state.text }})</span>{% dot %}{% elif intervention.is_urgent %}<strong class="bar-urgent">Urgent</strong>{% dot %}{% endif %}{{ intervention.number }}</span>
+                  <span class="day-people">{% for marker in visit.people %}<span class="day-person">{% include "interventions/planning/_chip.html" %}<span aria-hidden="true">{{ marker.short_name }}</span><span class="visually-hidden">{{ marker.name }}</span></span>{% endfor %}</span>
+                </a>
+                {% for sentence in visit.away %}<p class="day-item-absent i-alert">{{ sentence }}</p>{% endfor %}
+              </li>
+            {% endwith %}
+            {% endif %}
+          {% endfor %}
+          {% for site in wd.sites %}
+            <li>
+              <a class="day-item day-item--site {% if site.span.late %}day-item--late i-alert{% elif site.span.done %}i-check-circle{% else %}i-helmet{% endif %}" href="{{ site.span.url }}">
+                <span class="day-item-what">{{ site.span.worksite }} – {{ site.span.step }}</span>
+                <span class="day-item-meta">{% if site.closed %}<strong class="bar-urgent">Fermé : à déplacer</strong>{% dot %}{% endif %}{% if not site.span.moment.all_day %}<span class="stp-when">{{ site.span.moment.when }}</span>{% dot %}{% endif %}{% if site.span.late %}<strong class="bar-urgent">En retard</strong>{% dot %}{% endif %}{% if site.span.done %}<strong class="bar-done">Terminée</strong>{% dot %}{% endif %}{{ site.span.number }}{% dot %}{{ site.span.rank }}</span>
+                <span class="day-people">{% for marker in site.people %}<span class="day-person">{% include "interventions/planning/_chip.html" %}<span aria-hidden="true">{{ marker.short_name }}</span><span class="visually-hidden">{{ marker.name }}</span></span>{% endfor %}</span>
+              </a>
+              {% for sentence in site.away %}<p class="day-item-absent i-alert">{{ sentence }}</p>{% endfor %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if wd.absent %}
+        <p class="day-away"><span class="day-away-lead">Absents :</span> {% for item in wd.absent %}<span class="day-person">{% include "interventions/planning/_chip.html" with marker=item.marker absent=True %}<span aria-hidden="true">{{ item.text }}</span><span class="visually-hidden">{{ item.marker.name }} ({{ item.what }})</span></span>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      {% endif %}
+      {% if not wd.offers and not wd.visits and not wd.sites and not wd.absent %}<p class="day-none hint">Rien de planifié.</p>{% endif %}
+    </details>
+  {% endfor %}
+</div>

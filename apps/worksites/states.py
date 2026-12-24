@@ -33,8 +33,15 @@ OFFICE_LABELS = {
 # Le terrain ne lit jamais l'état de facturation (D-221) : un chantier facturé y est « Terminé ».
 FIELD_LABELS = {**OFFICE_LABELS, INVOICED: OFFICE_LABELS[FINISHED]}
 
-# État d'une étape (data-model.md, Step) : mêmes valeurs que les segments de la carte.
-STEP_LABELS = {DONE: "Terminée", LATE: "En retard", CURRENT: "En cours", TODO: "À venir"}
+# État d'une étape (data-model.md, Step) : mêmes valeurs que les segments de la carte. « Annulée » :
+# une étape non terminée d'un chantier annulé, sur sa fiche seulement (R35-5).
+STEP_LABELS = {
+    DONE: "Terminée",
+    LATE: "En retard",
+    CURRENT: "En cours",
+    TODO: "À venir",
+    CANCELLED: "Annulée",
+}
 LATE_LABEL = "En retard"
 NO_DATES = "Dates à fixer"
 
@@ -60,11 +67,16 @@ def worksite_state(
     return PREPARATION
 
 
-def step_state(*, done: bool, start_date: date, end_date: date, today: date) -> str:
-    """Terminée ; sinon En retard dès le lendemain de sa fin (D-223) ; sinon En cours si elle a
-    commencé ; sinon À venir."""
+def step_state(
+    *, done: bool, start_date: date, end_date: date, today: date, cancelled: bool = False
+) -> str:
+    """Terminée ; sinon Annulée avec son chantier, où rien n'est plus en retard (R35-5) ; sinon
+    En retard dès le lendemain de sa fin (D-223) ; sinon En cours si elle a commencé ; sinon À
+    venir."""
     if done:
         return DONE
+    if cancelled:
+        return CANCELLED
     if end_date < today:
         return LATE
     if start_date <= today:
@@ -88,6 +100,16 @@ def dates_text(first_day: date | None, last_day: date | None) -> str:
 def step_dates(start_date: date, end_date: date) -> str:
     """« Du 14.12.2026 au 18.12.2026 » pour une étape ; un seul jour : « Le 14.12.2026 »."""
     return capfirst(period_text(start_date, end_date))
+
+
+def step_span(start_date: date, end_date: date) -> str:
+    """« 16.11 – 24.11.2026 » : la période d'une étape sur une seule ligne, même au téléphone
+    (détail de s1-10) ; deux années : « 28.12.2026 – 08.01.2027 » ; un jour : « 14.12.2026 ».
+    Espaces insécables autour du tiret ; ``step_dates`` reste la phrase des lecteurs d'écran."""
+    if start_date == end_date:
+        return f"{start_date:%d.%m.%Y}"
+    first = f"{start_date:%d.%m}" if start_date.year == end_date.year else f"{start_date:%d.%m.%Y}"
+    return f"{first}\u00a0–\u00a0{end_date:%d.%m.%Y}"
 
 
 @dataclass(frozen=True)

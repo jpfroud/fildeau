@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ title }} : {{ vehicle.name }}{% endblock %}
+{% block head_styles %}<link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'fleet:vehicle' vehicle.pk %}"><span class="visually-hidden">Retour au véhicule {{ vehicle.name }}</span></a>
+    <h1 class="page-title i-van vehicle-heading">{{ title }} : {{ vehicle.name }}</h1>
+  </div>
+  {# Échéance faite (G4) : la prochaine date seule, le reste du véhicule ne change pas ; le journal la note comme une modification. #}
+  <form method="post" class="request-form vehicle-form" novalidate>
+    {% csrf_token %}
+    <p class="vehicle-done-said">{{ said }} : indiquez la prochaine date.</p>
+    {% include "core/form.html" %}
+    <div class="actions">
+      <button type="submit" class="cta i-check">Enregistrer la prochaine date</button>
+      <a class="button secondary" href="{% url 'fleet:vehicle' vehicle.pk %}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

@@ -5,6 +5,7 @@ refusé revient avec les saisies et les traits ; un récapitulatif changé effac
 porte la nouvelle empreinte ; le technicien ne voit jamais l'image ni de prix.
 """
 
+import html
 import json
 import re
 import uuid
@@ -15,7 +16,7 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from apps.core.models import AuditEntry
-from apps.interventions import fieldwork, visits
+from apps.interventions import billing, fieldwork, photos, visits
 from apps.interventions.models import (
     Intervention,
     Status,
@@ -24,7 +25,7 @@ from apps.interventions.models import (
     VisitProof,
     VisitSignature,
 )
-from tests import factories, field_ends, pages
+from tests import factories, field_ends, files, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -110,7 +111,7 @@ def test_the_page_shows_the_summary_the_choices_and_one_button(field, planned, t
         planned, actor=technicien, token=uuid.uuid4(), quantity="2", unit="pce", label="Joint"
     )
     response = field.get(_url("visit", planned))
-    page = response.content.decode()
+    page = pages.as_read(response.content.decode())
     assert response.status_code == 200
     assert '<h1 class="i-report">Rapport d\'intervention</h1>' in page
     assert f"{technicien.display_name} · " in page and "1 h 30" in page
@@ -164,7 +165,7 @@ def test_the_report_reads_in_the_order_and_words_of_s1_09(field, planned):
     page = field.get(_url("visit", planned)).content.decode()
     marks = [
         'class="recap-card"',
-        '<h2 id="travaux" class="card-title i-edit">Travaux effectués</h2>',
+        '<h2 id="travaux" class="card-title i-pen">Travaux effectués</h2>',  # dessin : D-598
         'id="photos-passage"',
         'id="materiel"',
         'id="heures"',
@@ -190,8 +191,48 @@ def test_material_and_duration_lead_to_their_entry_when_empty(field, planned):
     row = f'<a class="row-link" href="{material}">Aucun matériel noté<span class="row-add">'
     assert row in page
     hours = _url("hours", planned) + "?retour=fin"
-    assert f'<a class="duration duration-add" href="{hours}">' in _recap(page)
+    assert f'<a class="duration duration-add" href="{hours}" data-worker-only>' in _recap(page)
     assert "À saisir" in _recap(page) and "Aucune" not in _recap(page)
+
+
+def _worker_only(page: str) -> list[str]:
+    """Les balises que « Le client signe » cache (site.css) : leur nom, leur id ou leur classe."""
+    tags = re.findall(r"<(\w+)([^>]*\bdata-worker-only\b[^>]*)>", page)
+    names = []
+    for tag, attributes in tags:
+        found = re.search(r'aria-labelledby="([^"]+)"', attributes) or re.search(
+            r'class="([^"]+)"', attributes
+        )
+        names.append(found.group(1) if found else tag)
+    return names
+
+
+def test_the_client_page_leaves_out_what_only_the_worker_needs(field, planned, technicien, today):
+    """Recette R13-3, R13-4 (D-761) : pendant que le client signe, ni rappel ni lien de l'ouvrier
+    (durée « À saisir », crayon, « Saisir », « Ajouter une photo », « À compléter avant
+    d'envoyer ») ni carte vide ; une carte remplie reste, sans son lien."""
+    empty = _worker_only(field.get(_url("visit", planned)).content.decode())
+    assert empty == [
+        "duration duration-add",
+        "travaux",
+        "report-edit i-pen",
+        "photos-passage",
+        "li",
+        "materiel",
+        "heures",
+        "see-all",
+        "notice end-reminders",
+    ]
+    _hours(planned, technicien, today)
+    fieldwork.save_report(
+        planned,
+        actor=technicien,
+        token=uuid.uuid4(),
+        text="Joint changé.",
+        base=fieldwork.fingerprint(""),
+    )
+    filled = _worker_only(field.get(_url("visit", planned)).content.decode())
+    assert filled == ["report-edit i-pen", "photos-passage", "li", "materiel", "see-all"]
 
 
 def test_the_duration_shows_the_hours_once_entered(field, planned, technicien, today):
@@ -199,6 +240,35 @@ def test_the_duration_shows_the_hours_once_entered(field, planned, technicien, t
     recap = _recap(field.get(_url("visit", planned)).content.decode())
     assert '<strong class="duration-value">1 h 30</strong>' in recap
     assert "duration-add" not in recap
+
+
+def test_a_reopened_intervention_says_what_the_signed_report_holds(
+    field, planned, technicien, bureau
+):
+    """Recette R19-1 (D-762) : rouverte, l'intervention garde sa photo et son matériel dans le
+    rapport déjà signé ; le nouveau rapport le dit (jamais « Photos (0) » sans un mot) et ne
+    les reprend pas, comme les heures « depuis le dernier passage »."""
+    page = field.get(_url("visit", planned)).content.decode()
+    assert "Déjà dans" not in page  # aucun passage encore
+    reduced = photos.reduce(files.image("chantier.jpg", "JPEG", (64, 48)))
+    fieldwork.add_photos(planned, [reduced], actor=technicien, token=uuid.uuid4())
+    fieldwork.add_material(
+        planned, actor=technicien, token=uuid.uuid4(), quantity="1", unit="pce", label="Joint"
+    )
+    field_ends.finish(planned, actor=technicien, token=uuid.uuid4())
+    planned.refresh_from_db()
+    billing.apply(planned, billing.REOPEN, actor=bureau, version=planned.version)
+    signed = timezone.localdate(Visit.objects.get(intervention=planned).recorded_at)
+    page = field.get(_url("visit", planned)).content.decode()
+    photos_card = page[page.index('id="photos-passage"') : page.index('id="materiel"')]
+    assert "Photos (0)</h2>" in photos_card
+    assert f'<p class="hint already">Déjà dans le rapport du {signed:%d.%m} : 1 photo.</p>' in (
+        photos_card
+    )
+    material = page[page.index('id="materiel"') : page.index('id="heures"')]
+    line = f"Déjà dans le rapport du {signed:%d.%m} : 1 ligne de matériel."
+    assert f'<p class="hint already">{line}</p>' in material
+    assert "Aucun matériel noté" in material and "Joint" not in material
 
 
 def test_the_recap_writes_the_street_and_the_town(field, planned):
@@ -285,6 +355,42 @@ def test_a_signed_report_is_recorded_and_confirmed(field, planned, technicien, t
     assert _status(planned) == Status.TERMINEE
 
 
+@pytest.mark.parametrize(
+    ("data", "then"),
+    [
+        ({}, "L'intervention est terminée."),
+        (
+            {"outcome": "a_poursuivre", "kind": "autre", "reason": "Joint à commander"},
+            "L'intervention attend une nouvelle date.",
+        ),
+    ],
+)
+def test_the_report_is_answered_by_one_green_message(field, planned, data, then):
+    """Recette R10-14 : le message dit l'envoi et la suite ; « vous ne pouvez plus la modifier »
+    ne le contredit plus dessous. Quand on y revient, la fiche à poursuivre l'explique ; la fiche
+    « Terminée » propose « Un oubli ? » (recette R60-1, D-809)."""
+    response = field.post(_url("visit", planned), _signed(planned, **data))
+    sheet = field.get(response.url).content.decode()
+    assert sheet.count('<li class="message') == 1
+    assert f"Rapport envoyé au bureau. {escape(then)}</li>" in sheet
+    assert "vous ne pouvez plus la modifier" not in sheet
+    again = field.get(response.url).content.decode()
+    assert again.count("vous ne pouvez plus la modifier") == (1 if data else 0)
+    assert again.count("Un oubli ?") == (0 if data else 1)
+
+
+@pytest.mark.parametrize("name", ["visit", "hours", "report"])
+def test_a_closed_screen_opened_again_says_it_once(field, planned, name):
+    """Recette R11-1 : la flèche « Retour » du téléphone après « Terminer » ne montre plus deux
+    fois la même phrase, en bleu puis en jaune."""
+    field.post(_url("visit", planned), _signed(planned))
+    field.get(_url("detail", planned))  # le message de l'envoi est lu
+    response = field.get(_url(name, planned))
+    assert response.url == _url("detail", planned)
+    sheet = field.get(response.url).content.decode()
+    assert sheet.count("dites au bureau ce qui doit changer.") == 1
+
+
 def test_htmx_sends_back_to_the_detail(field, planned):
     response = field.post(_url("visit", planned), _signed(planned), HTTP_HX_REQUEST="true")
     assert response["HX-Redirect"] == _url("detail", planned)
@@ -337,6 +443,29 @@ def test_a_refused_send_keeps_what_was_entered(field, planned, data, message):
     assert not Visit.objects.exists() and _status(planned) == Status.PLANIFIEE
 
 
+def test_a_refused_send_names_each_missing_card_with_a_link(field, planned):
+    # Relecture du Safari d'iPhone (R-97, R-31) : le bandeau nomme ce qui manque, avec un lien
+    # vers la carte, qui porte le même nom.
+    sent = _signed(planned, remark="", outcome="", proof="")
+    page = field.post(_url("visit", planned), sent, HTTP_HX_REQUEST="true").content.decode()
+    outcome, proof = escape(fieldwork.OUTCOME_REQUIRED), escape(fieldwork.PROOF_REQUIRED)
+    assert f'<a class="error-link" href="#resultat" data-field="outcome">{outcome}</a>' in page
+    assert f'<a class="error-link" href="#signature" data-field="proof">{proof}</a>' in page
+    assert 'id="resultat"' in page and 'id="signature"' in page
+    assert fieldwork.OUTCOME_REQUIRED.startswith("Choisissez le résultat")
+    assert fieldwork.PROOF_REQUIRED.startswith("Faites signer le client")
+
+
+def test_each_reminder_leads_to_the_page_that_settles_it(field, planned):
+    # Relecture du Safari d'iPhone (R-101) : un titre, et un lien sur chaque ligne.
+    page = field.get(_url("visit", planned)).content.decode()
+    assert "À compléter avant d'envoyer" in page
+    hours, report = _url("hours", planned), _url("report", planned)
+    no_hours = escape("Aucune heure n'est saisie.")
+    assert f'<a href="{hours}?retour=fin">{no_hours}</a>' in page
+    assert f'<a href="{report}?retour=fin">Le compte rendu est vide.</a>' in page
+
+
 def test_a_mention_needs_neither_name_nor_strokes(field, planned):
     data = _signed(planned, proof="refus", signer_name="", strokes="", remark="A refusé")
     assert field.post(_url("visit", planned), data).status_code == 302
@@ -372,8 +501,108 @@ def test_a_colleague_who_finished_first_closes_the_screen(field, planned, techni
     field_ends.finish(planned, actor=technicien_b, token=uuid.uuid4())
     response = field.post(_url("visit", planned), sent)
     assert response.status_code == 302
-    assert "vous ne pouvez plus la modifier" in field.get(response.url).content.decode()
+    sheet = field.get(response.url).content.decode()
+    assert sheet.count("dites au bureau ce qui doit changer.") == 1
+    assert "Votre rapport n&#x27;a pas été gardé (la signature) : " in sheet
     assert Visit.objects.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("data", "said"),
+    [
+        ({"proof": "absent"}, " (« Client absent »)"),
+        ({"proof": "refus", "remark": "Revenir."}, " (« Refus de signer », la remarque)"),
+        ({"outcome": "a_poursuivre", "proof": "absent"}, " (« À poursuivre », « Client absent »)"),
+        ({"outcome": "", "proof": "", "strokes": ""}, ""),
+    ],
+)
+def test_the_second_worker_reads_what_was_not_kept(field, planned, technicien_b, data, said):
+    """Recette R11-1 (D-817) : à deux, le premier rapport gagne ; l'autre lit une fois, en une
+    phrase, que le sien n'est pas gardé et ce qu'il disait."""
+    sent = _signed(planned, **data)
+    field_ends.finish(planned, actor=technicien_b, token=uuid.uuid4())
+    sheet = html.unescape(field.get(field.post(_url("visit", planned), sent).url).content.decode())
+    text = (
+        f"Votre rapport n'a pas été gardé{said} : l'intervention {planned.number} est déjà "
+        "« Terminée », dites au bureau ce qui doit changer."
+    )
+    assert sheet.count(text) == 1
+    assert sheet.count("dites au bureau ce qui doit changer.") == 1
+    assert Visit.objects.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "lost"),
+    [
+        ("hours", "Vos heures n'ont pas été gardées"),
+        ("report", "Votre compte rendu n'a pas été gardé"),
+    ],
+)
+def test_hours_and_text_sent_too_late_say_they_are_lost(field, planned, technicien_b, name, lost):
+    page = field.get(_url(name, planned)).content.decode()
+    data = {"token": str(uuid.uuid4()), "text": "Joint changé.", "base": "0" * 64}
+    assert f'action="{_url(name, planned)}"' in page
+    field_ends.finish(planned, actor=technicien_b, token=uuid.uuid4())
+    sheet = html.unescape(field.get(field.post(_url(name, planned), data).url).content.decode())
+    assert sheet.count(f"{lost} : l'intervention {planned.number} est déjà « Terminée »") == 1
+    assert sheet.count("dites au bureau ce qui doit changer.") == 1
+
+
+# Personne sur place (recette R13-5, D-810) ---------------------------------------------------
+
+DOOR = {"outcome": "a_poursuivre", "kind": "acces_impossible", "access": "occupant_absent"}
+
+
+def _checked(page, name) -> list[str]:
+    inputs = re.findall(rf'<input type="radio" name="{name}"[^>]*>', page)
+    return [re.search(r'value="([^"]*)"', item).group(1) for item in inputs if " checked" in item]
+
+
+def test_a_closed_door_is_said_from_the_sheet_before_starting(field, planned, technicien):
+    """Un lien, puis la seule raison à choisir ; il s'en va dès que le travail a commencé."""
+    door = f"{_url('visit', planned)}?acces=1"
+    link = f'href="{door}#resultat">Personne sur place ?</a>'
+    assert link in field.get(_url("detail", planned)).content.decode()
+    page = field.get(door).content.decode()
+    assert (_checked(page, "outcome"), _checked(page, "kind"), _checked(page, "access")) == (
+        ["a_poursuivre"],
+        ["acces_impossible"],
+        [],
+    )
+    assert _checked(field.get(_url("visit", planned)).content.decode(), "outcome") == []
+    fieldwork.start(planned, actor=technicien, token=uuid.uuid4())
+    assert "Personne sur place ?" not in field.get(_url("detail", planned)).content.decode()
+
+
+def test_each_closed_door_page_has_its_own_token(field, planned):
+    """Le compte rendu suivant, d'une autre intervention ou d'une autre personne, n'est ni refusé
+    ni pris pour un second envoi du premier."""
+    door = f"{_url('visit', planned)}?acces=1"
+    tokens = {
+        re.search(r'name="token" value="([^"]+)"', field.get(door).content.decode()).group(1)
+        for _ in range(2)
+    }
+    assert len(tokens) == 2
+
+
+@pytest.mark.parametrize("left", [{"proof": ""}, {"proof": "signature"}])
+def test_an_absent_occupant_is_an_absent_client(field, planned, left):
+    """La signature n'est pas redemandée ; une signature commencée avant n'est pas gardée."""
+    response = field.post(_url("visit", planned), _signed(planned, **DOOR, **left))
+    assert response.status_code == 302
+    visit = Visit.objects.get()
+    assert (visit.proof, visit.signer_name) == (VisitProof.ABSENT, "")
+    assert not VisitSignature.objects.exists()
+    assert _status(planned) == Status.A_POURSUIVRE
+    assert planned.continue_access == "occupant_absent"
+
+
+@pytest.mark.parametrize("access", ["cle_indisponible", "acces_refuse"])
+def test_another_closed_door_still_asks_for_the_proof(field, planned, access):
+    data = _signed(planned, **DOOR | {"access": access}, proof="")
+    page = pages.as_read(field.post(_url("visit", planned), data).content.decode())
+    assert fieldwork.PROOF_REQUIRED in page
+    assert not Visit.objects.exists()
 
 
 # Après le passage (FR-010, FR-016) ----------------------------------------------------------
@@ -391,7 +620,7 @@ def test_a_covered_line_cannot_be_removed_from_the_field(field, planned, technic
 
 def test_the_detail_shows_the_outcome_and_who_signed(field, planned, technicien_b):
     field.post(_url("visit", planned), _signed(planned))
-    page = field.get(_url("detail", planned)).content.decode()
+    page = pages.as_read(field.get(_url("detail", planned)).content.decode())
     visit = Visit.objects.get()
     when = timezone.localtime(visit.recorded_at).strftime("%d.%m.%Y à %H:%M")
     assert f"Intervention terminée · Signé par {NAME} le {when}" in page
@@ -400,7 +629,7 @@ def test_the_detail_shows_the_outcome_and_who_signed(field, planned, technicien_
 def test_the_detail_shows_a_mention(field, planned):
     data = _signed(planned, outcome="a_poursuivre", kind="autre", reason="Pièce à commander")
     field.post(_url("visit", planned), data | {"proof": "absent", "remark": "Avis laissé"})
-    page = field.get(_url("detail", planned)).content.decode()
+    page = pages.as_read(field.get(_url("detail", planned)).content.decode())
     assert "À poursuivre · Client absent, le " in page
     assert "Signé par" not in page
 

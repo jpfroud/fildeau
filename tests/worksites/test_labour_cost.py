@@ -4,8 +4,10 @@ Onglet « Coût horaire » de Paramètres, la Direction seulement ; un seul mont
 d'un changement seulement, le premier réglage compris ; deux premiers réglages en même temps
 sans erreur ; jamais dans l'historique d'un chantier."""
 
+import re
 import threading
 from decimal import Decimal
+from html import unescape
 
 import pytest
 from django.db import connection, transaction
@@ -57,12 +59,57 @@ def test_the_direction_reads_and_sets_the_rate_in_its_tab(login_client, directio
     assert escape("Coût horaire enregistré : CHF 65.50 de l'heure.") in page
     # E-F9 (D-394) : le montant une seule fois, dans le champ ; « modifié le … par … ».
     assert "fin-cost-now" not in page and page.count("65.50") == 3  # message, champ, historique
-    assert "Premier montant : CHF 65.50 de l&#x27;heure" in page
-    assert f"par {direction.display_name}" in page and "modifié le " in page
+    # R-82 (D-548) : le premier montant est saisi, les suivants sont modifiés ; la date et l'auteur
+    # sur leur ligne, comme l'historique d'un chantier (D-615).
+    first = '<span class="ws-history-text">Montant saisi\u00a0: CHF 65.50 de l\'heure</span>'
+    when = r'<span class="hint ws-history-when">\d\d\.\d\d\.\d{4} à \d\d:\d\d · '
+    line = re.escape(first) + when + re.escape(direction.display_name)
+    assert re.search(line, unescape(pages.as_read(page)))
+    assert "Premier montant" not in page and "Montant modifié" not in page
     assert 'value="65.50"' in page  # le montant réaffiché se relit tel quel
     page = client.post(URL, {"hourly_rate": "65.50"}, follow=True).content.decode()
-    assert escape("Le coût horaire n'a pas changé.") in page
+    assert "Aucune modification." in page
     assert len(_journal()) == 1
+    sent = {"hourly_rate": "68", "confirmed": "68"}  # la question a été lue (R37-3)
+    page = unescape(client.post(URL, sent, follow=True).content.decode())
+    changed = "Montant modifié\u00a0: CHF 65.50 de l'heure → CHF 68.00 de l'heure"
+    assert f'<span class="ws-history-text">{changed}</span>' in page
+    assert page.count("Montant modifié\u00a0: ") == page.count("Montant saisi\u00a0: ") == 1
+
+
+def test_a_changed_rate_is_asked_first_because_every_site_changes(login_client, direction):
+    """R37-3 (D-334, un seul coût sans date) : la page et la question avant d'enregistrer disent
+    que les chantiers déjà facturés changent aussi ; rien n'est enregistré avant la réponse."""
+    client = login_client(direction)
+    told = "Ce coût vaut pour tous les chantiers, aussi ceux déjà facturés."
+    assert told in client.get(URL).content.decode()
+    # Le premier montant ne change aucun résultat : pas de question.
+    client.post(URL, {"hourly_rate": "65"})
+    assert finance.current_rate() == Decimal("65")
+    page = unescape(client.post(URL, {"hourly_rate": "80"}).content.decode())
+    assert "Changer le coût horaire ?" in page and told in page
+    assert "CHF 65.00 de l'heure" in page and "CHF 80.00 de l'heure" in page
+    assert '<input type="hidden" name="confirmed" value="80">' in page
+    assert finance.current_rate() == Decimal("65") and len(_journal()) == 1
+    # Une réponse à une autre question, ou un autre montant : la question revient.
+    for sent in (
+        {"hourly_rate": "80", "confirmed": "70"},
+        {"hourly_rate": "90", "confirmed": "80"},
+    ):
+        assert "Changer le coût horaire ?" in unescape(client.post(URL, sent).content.decode())
+    assert finance.current_rate() == Decimal("65")
+    response = client.post(URL, {"hourly_rate": "80", "confirmed": "80"}, follow=True)
+    assert "Coût horaire enregistré : CHF 80.00" in unescape(response.content.decode())
+    assert finance.current_rate() == Decimal("80") and len(_journal()) == 2
+
+
+def test_the_page_says_how_the_profit_is_counted_without_a_formula(login_client, direction):
+    """R-82 (D-548) : des mots, pas « × »."""
+    page = login_client(direction).get(URL).content.decode()
+    told = (
+        "La rentabilité d'un chantier&nbsp;: le devis, moins le coût des heures, sans le matériel."
+    )
+    assert told in page and "×" not in page
 
 
 @pytest.mark.parametrize(
@@ -76,7 +123,9 @@ def test_the_direction_reads_and_sets_the_rate_in_its_tab(login_client, directio
 )
 def test_wrong_rates_are_refused(login_client, direction, text, message):
     page = login_client(direction).post(URL, {"hourly_rate": text}).content.decode()
-    assert escape(message) in page
+    # R-83 (D-548) : la raison une seule fois, sous le champ ; le bandeau dit ce qui s'est passé.
+    assert page.count(escape(message)) == 1
+    assert '<div class="errors" role="alert"><p>Le montant n\'est pas enregistré.</p></div>' in page
     assert not LabourCost.objects.exists() and not _journal()
 
 

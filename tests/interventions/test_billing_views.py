@@ -1,4 +1,4 @@
-"""Écrans du bureau de L4 : fiche, « Statut et facturation », corrections et journal (T149).
+"""Écrans du bureau de L4 : fiche, « État et facturation », corrections et journal (T149).
 
 US5-2 à US5-6, US5-9 ; FR-044, FR-047 ; CA-6 ; D-044 à D-048, D-051.
 """
@@ -108,7 +108,7 @@ def test_detail_offers_rescheduling_for_to_continue(office, planned):
     assert "Motif de « À poursuivre »" in page
 
 
-# « Statut et facturation » -------------------------------------------------------------------
+# « État et facturation » -------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -132,6 +132,41 @@ def test_status_page_offers_the_actions_of_the_status(office, planned, status, o
         assert label in page, label
     for label in absent:
         assert label not in page, label
+
+
+@pytest.mark.parametrize(
+    ("status", "later", "titles"),
+    [
+        ("planifiee", True, {"complete": "Fin du travail", "cancel": "Plus à faire"}),
+        ("a_planifier", True, {"cancel": "Plus à faire"}),
+        ("terminee", False, {"invoice": "Facture faite", "not_billable": "Rien à facturer"}),
+        ("facturee", False, {"back_to_completed": "De nouveau à facturer"}),
+        ("annulee", False, {"reactivate": "De nouveau à faire"}),
+    ],
+)
+def test_status_page_titles_do_not_repeat_the_buttons(office, planned, status, later, titles):
+    """N-G15, A-F20 (liste t1 n° 14) : le titre d'une partie ne redit pas son bouton ; tant que
+    l'intervention n'est pas terminée, la page dit pourquoi la facturation attend."""
+    _at(planned, status)
+    page = _page(office.get(_url("status", planned)))
+    for action, title in titles.items():
+        assert f'<h2 id="action-{action}">{title}</h2>' in page, action
+    waiting = "La facturation sera possible quand l'intervention sera terminée."
+    assert (waiting in page) is later
+    if "cancel" in titles:
+        assert "Si l'intervention n'est plus à faire, indiquez pourquoi." in page
+
+
+def test_status_page_says_the_state_once(office, planned):
+    """Relecture du Safari d'iPhone (R-23) : l'état sous le titre, puis seul dans une carte
+    « État » ; la carte reste pour la référence de facture ou le motif."""
+    _at(planned, "terminee")
+    page = _page(office.get(_url("status", planned)))
+    assert "<dt>État</dt>" not in page and '<dl class="details">' not in page
+    assert page.count(">À facturer<") == 1 and ">Terminée<" not in page  # R22-6, D-798
+    _status_post(office, planned, billing.INVOICE, reference="FA-12")
+    page = _page(office.get(_url("status", planned)))
+    assert "<dt>Référence de facture</dt>" in page and "<dt>État</dt>" not in page
 
 
 def test_invoicing_from_the_status_page(office, planned):
@@ -246,6 +281,8 @@ def entry(planned, technicien):
 
 def test_office_hours_page(office, planned, entry, technicien_b):
     page = _page(office.get(_url("hours", planned)))
+    # « Heures saisies » une seule fois, en titre ; le total s'appelle « Total saisi » (A-F20).
+    assert page.count("Heures saisies<") == 1 and "<dt>Total saisi</dt>" in page
     assert "Tom Terrain" in page and "08:00–10:00" in page
     assert _url("hours_correct", planned, entry.pk) in page
     response = office.post(
@@ -262,9 +299,22 @@ def test_office_hours_page(office, planned, entry, technicien_b):
     assert added.minutes == 45 and added.entered_by.username == "bureau.test"
 
 
+def test_the_only_possible_worker_is_checked_and_the_day_says_its_help(office, bureau, technicien):
+    """Relecture du Safari d'iPhone (R-24) : le seul intervenant possible n'était pas coché, et
+    l'aide du « Jour » était sous « En dehors des heures de travail »."""
+    alone = _received_before_monday(factories.planned(bureau, [technicien], MONDAY))
+    page = _page(office.get(_url("hours", alone)))
+    assert re.search(rf'name="worker" value="{technicien.pk}"[^>]*checked', page)
+    day = page.index('id="id_day_helptext"')
+    assert page.index("choisissez le jour où le travail a commencé", day) < page.index(
+        'name="outside_hours"'
+    )
+
+
 def test_office_hours_correction_page(office, planned, entry):
     page = _page(office.get(_url("hours_correct", planned, entry.pk)))
     assert 'value="2026-12-14"' in page and 'value="08:00"' in page
+    assert f'<a class="button secondary" href="{_url("hours", planned)}">Annuler</a>' in page
     response = office.post(
         _url("hours_correct", planned, entry.pk),
         {
@@ -582,7 +632,8 @@ def test_journal_lists_who_when_what_before_after(office, planned, bureau):
     response = office.get(_url("journal", planned))
     page = _page(response)
     assert response.status_code == 200
-    headers = re.findall(r'<th scope="col">([^<]+)</th>', page)
+    # Rôles ARIA explicites : le tableau le reste au téléphone, où il passe en blocs (I-1).
+    headers = re.findall(r'<th scope="col" role="columnheader">([^<]+)</th>', page)
     assert headers == ["Date", "Qui", "Action", "Élément", "Avant", "Après"]
     assert page.index("Système") < page.index("FA-10") < page.index("Terminée")
     assert "Référence de facture" in page and "Basile Bureau" in page
@@ -593,4 +644,4 @@ def test_journal_has_pages(office, planned, monkeypatch):
     monkeypatch.setattr(views_billing, "JOURNAL_PAGE_SIZE", 2)
     page = _page(office.get(_url("journal", planned)))
     assert "Page 1 sur" in page
-    assert len(re.findall(r"<tr>", page)) == 3  # en-tête et deux lignes
+    assert len(re.findall(r'<tr role="row">', page)) == 3  # en-tête et deux lignes

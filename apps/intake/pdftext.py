@@ -6,7 +6,8 @@ l'utilisateur), avec un environnement vide. Ce script n'importe que la biblioth�
 et pypdf, jamais Django ni le code de l'application.
 
 Entrée standard : le PDF. Sortie standard : un JSON
-``{"status": "found" | "no_text" | "unreadable", "pages": n, "text": "…"}``.
+``{"status": "found" | "no_text" | "unreadable", "pages": n, "text": "…"}``, et
+``"protected": true`` pour un PDF qu'un mot de passe ouvre.
 Avant de lire, le processus se limite lui-même : mémoire, temps de processeur, aucun fichier
 écrit, pas de fichier core, premier tué si la mémoire du conteneur manque.
 """
@@ -23,6 +24,7 @@ CPU_SECONDS = 10
 MAX_INPUT = 21 * 1024 * 1024  # 20 Mo (contrôle du dépôt) et une marge
 MAX_PAGES = 5
 MAX_CHARS = 50_000
+PAGE = "\f"  # entre deux pages : la description d'un bon s'arrête à la fin de sa page
 # Plafonds de décompression de pypdf (75 Mo par défaut), abaissés : un bon tient en 20 Mo.
 DECOMPRESSED = 20_000_000
 LIMITS = {
@@ -74,18 +76,18 @@ def read(data: bytes) -> dict:
     result = {"status": UNREADABLE, "pages": 0, "text": ""}
     reader = pypdf.PdfReader(io.BytesIO(data), strict=False)
     if reader.is_encrypted and not reader.decrypt(""):
-        # Mot de passe d'ouverture : illisible, le bon est reçu quand même.
-        return result
+        # Mot de passe d'ouverture : illisible, le bon est reçu quand même, et sa page le dit.
+        return result | {"protected": True}
     pages = len(reader.pages)
     parts: list[str] = []
     size = 0
     for index in range(min(pages, MAX_PAGES)):
-        text = reader.pages[index].extract_text() or ""
+        text = (reader.pages[index].extract_text() or "").replace(PAGE, "\n")
         parts.append(text[: MAX_CHARS - size])
         size += len(parts[-1])
         if size >= MAX_CHARS:
             break
-    text = "\n".join(parts)[:MAX_CHARS]
+    text = PAGE.join(parts)[:MAX_CHARS]
     result.update(pages=pages, text=text, status=FOUND if text.strip() else NO_TEXT)
     return result
 

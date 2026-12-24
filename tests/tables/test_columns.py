@@ -14,6 +14,7 @@ from django.http import QueryDict
 
 from apps.tables import columns
 from apps.tables.columns import Column, Link, Ordering, Table
+from tests import pages
 
 NUMBER = Column("number", "Numéro", "link")
 CLIENT = Column("client", "Client")
@@ -169,8 +170,10 @@ def test_file_values_are_real_spreadsheet_values_and_empty_when_absent():
 
     assert value(QUOTE, Decimal("48763.20")) == Decimal("48763.20")
     assert value(HOURS, 5790) == Decimal("96.50")
-    assert value(HOURS, 20) == Decimal("0.33")
-    assert value(LATE, 12) == Decimal("12")
+    # Recette R55-2 (D-659) : la valeur exacte, que le tableur montre à deux décimales.
+    assert value(HOURS, 20) == Decimal(20) / Decimal(60)
+    assert value(LATE, 12) == 12
+    assert isinstance(value(LATE, 12), int)  # R55-3 : sans décimales
     assert value(WORKS, 3) == Decimal("3")
     assert value(DUE, date(2026, 12, 5)) == date(2026, 12, 5)
     assert value(NUMBER, Link("CH-2026-001", "/x/")) == "CH-2026-001"
@@ -186,12 +189,36 @@ def test_heads_link_to_the_sort_and_keep_the_filters_without_the_page():
         head.column.key: head for head in columns.heads(office, Ordering("quote", "asc"), params)
     }
     assert heads["quote"].sort == "ascending"
-    assert heads["quote"].url == "?etat=en_cours&q=villa&tri=quote&ordre=desc"
+    assert heads["quote"].url == "?etat=en_cours&q=villa&tri=quote&ordre=desc#col-quote"
     assert heads["client"].sort == ""
-    assert heads["client"].url == "?etat=en_cours&q=villa&tri=client&ordre=asc"
+    assert heads["client"].url == "?etat=en_cours&q=villa&tri=client&ordre=asc#col-client"
     assert heads["note"].url == ""
     down = columns.heads(office, Ordering("quote", "desc"), params)
     assert next(head for head in down if head.column.key == "quote").sort == "descending"
+
+
+def test_text_columns_are_wide_enough_for_two_lines_of_their_longest_text():
+    """Recette R55-9 (D-786) : à l'ordinateur, une colonne de texte prend la largeur qui fait
+    tenir son plus long texte de la page en deux lignes (par paliers de 2 rem) ; un numéro
+    (jamais coupé) et un texte court n'en ont pas ; la première de deux colonnes gardées en vue
+    garde sa largeur fixe."""
+    shown = (
+        Column("number", "Numéro", "link", nowrap=True),
+        Column("client", "Client"),
+        Column("note", "Note"),
+    )
+    long = "Gérance immobilière du Grand-Pré et associés"
+    rows = columns.display_rows(
+        [{"number": Link("CH-2026-001", "/x"), "client": long, "note": "Fuite"}], shown
+    )
+    heads = columns.heads(shown, Ordering("number", "asc"), QueryDict(""))
+    assert [head.width for head in columns.with_widths(heads, rows, 1)] == [0, 14, 0]
+    rows = columns.display_rows([{"client": "Régie Exemple Fictive", "note": "Fuite"}], shown)
+    assert [head.width for head in columns.with_widths(heads, rows, 1)] == [0, 8, 0]
+    shown = (Column("client", "Client"), shown[0])
+    rows = columns.display_rows([{"client": long, "number": Link("CH-2026-001", "/x")}], shown)
+    heads = columns.heads(shown, Ordering("number", "asc"), QueryDict(""))
+    assert [head.width for head in columns.with_widths(heads, rows, 2)] == [0, 0]
 
 
 def test_the_query_of_the_page_keeps_the_filters_and_the_sort():
@@ -224,3 +251,59 @@ def test_texts_with_numbers_sort_as_read():
     rows = [{"progress": "10 / 12"}, {"progress": "3 / 5"}]
     found = columns.sort_rows(rows, [progress], columns.Ordering("progress", "asc"))
     assert [row["progress"] for row in found] == ["3 / 5", "10 / 12"]
+
+
+def test_a_loss_is_written_as_a_loss_and_stays_a_number_in_the_file():
+    """Décision 20 du plan bureau (D-430) : « Perte de CHF … » à l'écran, nombre négatif dans le
+    fichier ; colonne alignée à droite comme un montant."""
+    profit = Column("profit", "Rentabilité", "profit", roles="direction")
+    assert columns.cell(profit, Decimal("-1200.50")).text == "Perte de CHF 1'200.50"
+    assert columns.cell(profit, Decimal("16504")).text == "CHF 16'504.00"
+    assert columns.cell(profit, None).text == columns.ABSENT
+    assert columns.file_value(profit, Decimal("-1200.50")) == Decimal("-1200.50")
+
+
+def test_a_state_shows_in_its_pill_and_stays_a_word_in_the_file():
+    """G10 et G13 : l'état dans la pastille de sa couleur, comme ailleurs ; un retard en rouge ;
+    le mot seul dans le fichier, trié comme un mot ; l'avancement en mots."""
+    state = Column("state", "État")
+    shown = columns.cell(state, columns.Pill("En cours", "late"))
+    assert (shown.text, shown.pill, shown.tone) == ("En cours", True, "late")
+    assert columns.file_value(state, columns.Pill("Terminé", "live")) == "Terminé"
+    late = Column("late", "Retard", "days", tone="late")
+    assert columns.cell(late, 4) == columns.Cell("days", "4 jours", pill=True, tone="late")
+    assert columns.cell(late, None).pill is False
+    assert columns.file_value(late, 4) == Decimal(4)
+    rows = [{"state": columns.Pill("Terminé", "live")}, {"state": columns.Pill("En cours", "ok")}]
+    found = columns.sort_rows(rows, [state], columns.Ordering("state", "asc"))
+    assert [row["state"].text for row in found] == ["En cours", "Terminé"]
+    assert columns.steps_text(1, 3) == "1 étape sur 3"
+    assert columns.steps_text(2, 3) == "2 étapes sur 3"
+    assert columns.steps_text(0, 0) == "Aucune étape"
+
+
+def test_clear_the_filters_shows_only_with_a_filter(boss):
+    """G7 : « Effacer les filtres » seulement quand un filtre ou une recherche est choisi."""
+    page = boss.get("/tableaux/chantiers/").content.decode()
+    assert "Effacer les filtres" not in page and 'class="filter-submit">Filtrer<' in page
+    page = pages.as_read(boss.get("/tableaux/chantiers/", {"q": "essai"}).content.decode())
+    # Aucune ligne : le lien est un bouton de la carte de la liste vide (D-606).
+    assert '<a class="button secondary" href="/tableaux/chantiers/">Effacer les filtres</a>' in page
+
+
+def test_zero_days_reads_today():
+    """F12 : « Aujourd'hui » plutôt que « 0 jours »."""
+    from apps.tables.columns import days_text
+
+    assert [days_text(days) for days in (0, 1, 12)] == ["Aujourd'hui", "1 jour", "12 jours"]
+
+
+def test_the_to_invoice_table_says_what_and_how_much():
+    """G9 : objet ou nom du chantier, heures facturables, travaux supplémentaires, et le lien
+    vers la page « À facturer »."""
+    from apps.tables.sources.to_invoice import TABLE
+
+    labels = [column.label for column in TABLE.columns]
+    assert labels[2:4] == ["Objet ou nom du chantier", "Demandeur ou client"]
+    assert {"Heures facturables", "Travaux supplémentaires"} <= set(labels)
+    assert TABLE.related == ("billing:to_invoice", "Facturer depuis la page « À facturer »")

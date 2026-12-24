@@ -14,9 +14,10 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 
+from django.db.models import Value
 from django.utils import timezone
 
-from apps.core.working_hours import company_hours
+from apps.core.working_hours import company_hours, hours_since
 from apps.interventions.appointments import AppointmentSlot
 from apps.interventions.availability import DayHours, minutes
 from apps.interventions.models import Absence, AbsenceReason, TimeEntry, duration_label
@@ -40,6 +41,7 @@ ABSENCE_LABELS = {
     AbsenceReason.AUTRE: "Absence",
 }
 OVERTIME_TEXT = "Heures supplémentaires"
+AFTER_LEAVING_LABEL = "Après le départ"
 
 
 def tracked(user) -> bool:
@@ -47,21 +49,154 @@ def tracked(user) -> bool:
     return user.allows("field")
 
 
+def counts(user, employed: Employment, day: date) -> bool:
+    """Ses journées comptent ce jour-là : une personne suivie ; un compte fermé qui intervenait sur
+    le terrain, jusqu'à son dernier jour, à l'écran, au mois, à l'export et dans « Tableaux »
+    (recette R48-1, D-647)."""
+    if user.is_active:
+        return tracked(user)
+    return (
+        user.is_field_worker
+        and not user.is_subcontractor
+        and employed.last is not None
+        and day <= employed.last
+    )
+
+
+def may_validate(user, monday: date, employed: Employment | None = None) -> bool:
+    """Ses heures de cette semaine se valident ou se rouvrent : une personne suivie, ou un compte
+    fermé qui intervenait et qui était encore là cette semaine, sans le rouvrir (D-647)."""
+    if user.is_active:
+        return tracked(user)
+    return counts(user, employed or employment(user), monday)
+
+
 def start_missing(user) -> bool:
     """Sans « Entrée en fonction », les heures comptent dès la création du compte (B-G10)."""
     return not Employee.objects.filter(user=user, start_date__isnull=False).exists()
 
 
+@dataclass(frozen=True)
+class Employment:
+    """Le temps d'une personne dans l'entreprise : du premier jour compté (``first``) au dernier
+    d'un compte désactivé (``last``, vide sinon). ``dated`` : sa date d'entrée est notée ; sinon
+    ``first`` est le jour de la création du compte."""
+
+    first: date
+    last: date | None = None
+    dated: bool = field(default=True, compare=False)
+    # Recette P50-1 (D-788) : « Heures suivies depuis le » de « Horaires », vide sinon.
+    since: date | None = field(default=None, compare=False)
+
+    def outside(self, monday: date) -> str:
+        """« Avant l'entrée », « Avant le suivi des heures » ou « Après le départ » : la semaine
+        entière est hors de ce temps, et personne n'a à la valider (D-611, P50-1). "" pour les
+        autres, même à cheval sur l'entrée."""
+        if monday + timedelta(days=6) < self.first:
+            return rules.BEFORE_START_LABEL
+        if self.since is not None and monday + timedelta(days=6) < self.since:
+            return rules.BEFORE_TRACKING_LABEL
+        if self.last is not None and monday > self.last:
+            return AFTER_LEAVING_LABEL
+        return ""
+
+    def finished(self, monday: date, today: date) -> bool:
+        """La semaine se valide : son dimanche est passé, ou elle contient le dernier jour d'un
+        compte fermé (recette R48-6 : la dernière se valide dès le départ, D-647)."""
+        if monday + timedelta(days=6) < today:
+            return True
+        return self.last is not None and monday <= self.last <= today
+
+
+def _employment(
+    user,
+    start_date: date | None,
+    inactive_since: date | None,
+    today: date | None = None,
+    since: date | None = None,
+) -> Employment:
+    """Premier jour compté : l'entrée en fonction, sinon la création du compte. ``inactive_since``
+    est posé par la purge de la nuit qui suit la désactivation (D-423) : le dernier jour est la
+    veille ; pas encore posé, le compte vient d'être désactivé."""
+    last = None
+    if not user.is_active:
+        # Purge de la nuit pas encore passée : le compte a été fermé aujourd'hui (recette R48-6).
+        last = (
+            inactive_since - timedelta(days=1) if inactive_since else today or timezone.localdate()
+        )
+    first = start_date or timezone.localdate(user.date_joined)
+    return Employment(first, last, dated=start_date is not None, since=since)
+
+
+def employment(user) -> Employment:
+    card = Employee.objects.filter(user=user).values_list("start_date", "inactive_since").first()
+    return _employment(user, *(card or (None, None)), since=tracking_start())
+
+
+def employments(people, *, today: date) -> dict[int, Employment]:
+    """Le temps dans l'entreprise de chacune de ces personnes, en deux lectures."""
+    cards = {
+        user_id: dates
+        for user_id, *dates in Employee.objects.filter(
+            user_id__in=[person.pk for person in people]
+        ).values_list("user_id", "start_date", "inactive_since")
+    }
+    since = tracking_start()
+    return {
+        person.pk: _employment(
+            person, *cards.get(person.pk, (None, None)), today=today, since=since
+        )
+        for person in people
+    }
+
+
+def _first(rows, field: str, *, week: bool = False):
+    return rows.order_by(field).values_list(field, Value(week))[:1]
+
+
+def saved_since() -> date | None:
+    """Plus ancienne journée notée : heures, heures supplémentaires, semaine validée ou absence
+    gardées (recette P50-1, D-788) ; une requête. Inscrite dans « Horaires » : la date proposée
+    ne la dépasse jamais. Une semaine validée à cheval sur deux mois compte dès le premier du
+    second : elle seule ne fait pas partir le suivi un mois plus tôt (T3b-1, D-856)."""
+    found = _first(TimeEntry.objects.filter(removed_at__isnull=True), "day").union(
+        _first(Overtime.objects.filter(removed_at__isnull=True), "day"),
+        _first(WeekValidation.objects.all(), "monday", week=True),
+        _first(Absence.objects.filter(removed_at__isnull=True), "start_date"),
+        all=True,
+    )
+    return min(
+        (
+            max(day, (day + timedelta(days=6)).replace(day=1)) if week else day
+            for day, week in found
+        ),
+        default=None,
+    )
+
+
+def tracking_start() -> date | None:
+    """Premier jour des heures (recette P50-1, D-788) : « Heures suivies depuis le », choisi dans
+    « Horaires » ; sans lui (une base déjà en service), le premier du mois de la plus ancienne
+    journée notée, comme la date que la page propose : rien de noté ne disparaît, et un mois ou
+    une semaine déjà validée n'est pas coupé avant elle. Rien de noté : aucune limite, jusqu'au
+    premier enregistrement de « Horaires », qui garde la date proposée."""
+    if (since := hours_since()) is not None:
+        return since
+    saved = saved_since()
+    return saved.replace(day=1) if saved else None
+
+
 def first_day(user) -> date:
     """Premier jour compté : l'entrée en fonction, sinon la création du compte."""
-    started = Employee.objects.filter(user=user).values_list("start_date", flat=True).first()
-    return started or timezone.localdate(user.date_joined)
+    return employment(user).first
 
 
 def ever_tracked(user) -> bool:
-    """Suivie, ou l'a été : ses heures restent lisibles depuis sa fiche (spec, cas limites)."""
+    """Suivie, ou l'a été : ses heures restent lisibles depuis sa fiche (spec, cas limites). Un
+    compte désactivé qui intervenait l'a été, même sans une seule saisie : ses semaines pas
+    validées y mènent (lot L6, D-540)."""
     return (
-        tracked(user)
+        user.is_field_worker
         or TimeEntry.objects.filter(worker=user).exists()
         or Overtime.objects.filter(worker=user).exists()
         or WeekValidation.objects.filter(worker=user).exists()
@@ -79,7 +214,10 @@ class Sheet:
     hours_set: bool
     holidays_known: bool
     days: dict[tuple[int, date], rules.DayCount] = field(default_factory=dict)
+    # Horaires de l'entreprise par jour de la semaine : la séparation du matin (spec 024, R8).
+    hours: dict = field(default_factory=dict)
     validations: dict[tuple[int, date], WeekValidation] = field(default_factory=dict)
+    employments: dict[int, Employment] = field(default_factory=dict)
 
     def day(self, worker_id: int, day: date) -> rules.DayCount:
         return self.days[worker_id, day]
@@ -222,6 +360,7 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
         today=today,
         hours_set=bool(hours),
         holidays_known=bool(staff_settings.canton),
+        hours=hours,
     )
     if not ids:
         return sheet
@@ -229,7 +368,12 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
     plans = staff_schedules.half_days(ids, start, end)
     entries = _entries(ids, start, end)
     overtime, overtime_items = _overtime(ids, start, end)
-    starts = dict(Employee.objects.filter(user_id__in=ids).values_list("user_id", "start_date"))
+    cards = {
+        user_id: dates
+        for user_id, *dates in Employee.objects.filter(user_id__in=ids).values_list(
+            "user_id", "start_date", "inactive_since"
+        )
+    }
     validations = WeekValidation.objects.filter(
         worker_id__in=ids,
         reopened_at__isnull=True,
@@ -244,9 +388,10 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
             frozen[worker_id, date.fromisoformat(item["day"])] = item
 
     now_minutes = now.hour * 60 + now.minute
+    since = tracking_start()
     for user in users:
-        first_day = starts.get(user.pk) or timezone.localdate(user.date_joined)
-        is_tracked = tracked(user)
+        employed = _employment(user, *cards.get(user.pk, (None, None)), today=today, since=since)
+        sheet.employments[user.pk] = employed
         day = start
         while day <= end:
             key = (user.pk, day)
@@ -259,8 +404,9 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
                 closure="" if day in observed else closures.get(day, ""),
                 absence=absence,
                 absence_label=absence_label,
-                before_start=day < first_day,
-                tracked=is_tracked,
+                before_start=day < employed.first,
+                before_tracking=since is not None and day < since,
+                tracked=counts(user, employed, day),
                 entries=tuple(entries.get(key, ())),
                 overtime=overtime.get(key, 0),
                 overtime_items=tuple(overtime_items.get(key, ())),

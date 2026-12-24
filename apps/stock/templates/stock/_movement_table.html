@@ -1,0 +1,30 @@
+{% load stock_ui texts %}
+{# Mouvements en tableau (G14) au bureau et sur la tablette, dès 768 px (la personne sous la date et le stock après sous la quantité quand la place manque) ; au téléphone, une carte par mouvement, l'article en titre, puis la sorte et la quantité, puis la date et la personne (site.css, R51-9) : fiche d'un article et page des mouvements. Une ligne courte par mouvement : date, type en pastille, article (page des mouvements), quantité signée, stock après, personne et sa note, chantier ou intervention (sauf quand la liste est celle d'un chantier). Un inventaire : son écart ; le compté est le « Stock après ». Une unité changée : le stock d'avant, dans l'ancienne (D-693). Une prise annulée est barrée et dit quand et par qui ; son annulation dit de quelle prise elle parle, avec le chantier ou l'intervention de cette prise (D-686). Aucun prix (FR-027). #}
+<div class="table-wrap stock-move-frame" role="region" aria-labelledby="{{ labelled_by }}" tabindex="0">
+  <table class="stock-move-table">
+    <thead>
+      <tr>
+        <th scope="col" class="stock-move-when">Date</th>
+        <th scope="col" class="stock-move-kind">Type</th>
+        {% if show_article %}<th scope="col" class="stock-move-article">Article</th>{% endif %}
+        <th scope="col" class="stock-move-num stock-move-qty">Quantité</th>
+        <th scope="col" class="stock-move-num stock-move-after">Stock après</th>
+        <th scope="col" class="stock-move-who">Personne</th>
+        {% if show_target %}<th scope="col" class="stock-move-target">Chantier ou intervention</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for move in page.rows %}{% with about=move.about undone=move.cancellation %}
+        <tr class="stock-move{% if undone %} stock-move--undone{% endif %}">
+          <td class="stock-move-when">{{ move.created_at|date:"d.m.Y à H:i" }}</td>
+          <td class="stock-move-kind"><span class="status status--{{ move|move_tone }}">{{ move|move_label }}</span></td>
+          {% if show_article %}<td class="stock-move-article"><a href="{% url 'stock:article' move.article_id %}" title="{{ move.article.name }}">{% if undone %}<s>{{ move.article.name }}</s>{% else %}{{ move.article.name }}{% endif %}</a></td>{% endif %}
+          <td class="stock-move-num stock-move-qty">{% if move.kind == "count" %}écart {{ move.quantity|signed:move.unit }}{% elif move.kind == "unit" %}au lieu de {{ move.note }}{% elif move.kind == "start" %}{{ move.quantity|amount:move.unit }}{% elif undone %}<s>{{ move.quantity|signed:move.unit }}</s>{% else %}{{ move.quantity|signed:move.unit }}{% endif %}</td>
+          <td class="stock-move-num stock-move-after" data-label="Stock après">{{ move.balance|amount:move.unit }}</td>
+          <td class="stock-move-who">{{ move.actor|short_name }}{% if undone %}<span class="stock-move-note">annulée le {{ undone.created_at|date:"d.m.Y à H:i" }} par {{ undone.actor|short_name }}</span>{% elif move.cancels_id %}<span class="stock-move-note">de la prise du {{ about.created_at|date:"d.m.Y à H:i" }}</span>{% elif move.note and move.kind != "unit" %}<span class="stock-move-note">{{ move.note }}</span>{% endif %}</td>
+          {% if show_target %}<td class="stock-move-target{% if not about.intervention_id and not about.worksite_id %} stock-move-target--none{% endif %}">{% if about.intervention_id %}<a href="{% url 'interventions:detail' about.intervention.number %}">Intervention <span class="stock-move-number">{{ about.intervention.number }}</span></a>{% elif about.worksite_id %}<a href="{% url 'worksites:detail' about.worksite.number %}" title="{{ about.worksite.number }} · {{ about.worksite.name }}">{{ about.worksite.number }}{% dot %}{{ about.worksite.name }}</a>{% else %}—{% endif %}</td>{% endif %}
+        </tr>{% endwith %}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

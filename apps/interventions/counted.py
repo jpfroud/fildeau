@@ -14,6 +14,8 @@ from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 
+from apps.core.durations import MINUTES_RANGE
+
 from .models import COUNTED_MAX, COUNTED_STEP, duration_label
 
 # Lues après que ``parse_minutes`` a ramené chaque suite d'espaces à une seule : un séparateur est
@@ -21,10 +23,7 @@ from .models import COUNTED_MAX, COUNTED_STEP, duration_label
 # arrière quadratique sur une longue suite d'espaces (CodeQL py/polynomial-redos).
 COUNTED_FORMAT = re.compile(r"(\d{1,3}) ?(?:h|:) ?(\d{1,2})?(?: ?min)?")
 COUNTED_MINUTES = re.compile(r"(\d{1,4}) ?min")
-COUNTED_INVALID = (
-    "Durée comptée : en heures, par exemple 2 h 30, 2:30 ou 2,5, de 5 min à 99 h 55 par pas de "
-    "5 minutes."
-)
+COUNTED_INVALID = "Durée comptée : de 5 min à 99 h 55, par 5 minutes."
 
 
 @dataclass(frozen=True)
@@ -72,8 +71,9 @@ def billable(entries, counted: int | None) -> Billable:
 
 def parse_minutes(text: str, *, maximum: int, invalid: str, step: int = COUNTED_STEP) -> int | None:
     """« 2 h 30 », « 2:30 », « 2 h », « 45 min », « 2,5 » ou « 2.5 » en minutes, de ``step`` à
-    ``maximum`` par ``step`` ; vide : None. Sinon ``ValidationError(invalid)``. Sert aussi aux
-    heures supplémentaires notées (lot F6, FR-025)."""
+    ``maximum`` par ``step`` ; vide : None. Sinon ``ValidationError(invalid)``. Une seule lecture
+    pour toutes les durées saisies (R-96, D-545) : heures d'une intervention, heures
+    supplémentaires, durée comptée. Un nombre à virgule va à la minute la plus proche."""
     # Toute suite d'espaces (tabulations et espaces insécables comprises) devient une espace.
     text = " ".join((text or "").lower().replace(",", ".").split())
     if not text:
@@ -83,7 +83,7 @@ def parse_minutes(text: str, *, maximum: int, invalid: str, step: int = COUNTED_
     elif match := COUNTED_FORMAT.fullmatch(text):
         hours, minutes = int(match.group(1)), int(match.group(2) or 0)
         if minutes >= 60:
-            raise ValidationError(invalid)
+            raise ValidationError(MINUTES_RANGE)
         total = hours * 60 + minutes
     else:
         try:
@@ -93,10 +93,7 @@ def parse_minutes(text: str, *, maximum: int, invalid: str, step: int = COUNTED_
         # Bornée avant tout calcul : « 1e999999 » ferait déborder le décimal.
         if not hours.is_finite() or not 0 < hours <= Decimal(maximum) / 60:
             raise ValidationError(invalid)
-        total = hours * 60
-        if total != total.to_integral_value():
-            raise ValidationError(invalid)
-        total = int(total)
+        total = int((hours * 60).to_integral_value())
     if not step <= total <= maximum or total % step:
         raise ValidationError(invalid)
     return total

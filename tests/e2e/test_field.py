@@ -17,6 +17,7 @@ import pytest
 from playwright.sync_api import Page, Route, expect
 
 from tests import files
+from tests.e2e.shell import duration_boxes, type_duration
 from tests.e2e.test_planning import (
     _accessible,
     _label,
@@ -71,7 +72,10 @@ def _open(page: Page, number: str) -> None:
 
 
 def _menu(page: Page, name: str, heading: str) -> None:
-    page.get_by_role("link", name=name, exact=True).click()
+    # Une tuile des saisies : depuis le constat R10-2 (D-621), « Rapport d'intervention » est aussi
+    # la grande action d'une intervention commencée, sous le même nom.
+    menu = page.get_by_role("navigation", name="Saisies de l'intervention")
+    menu.get_by_role("link", name=name, exact=True).click()
     expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
     assert _no_horizontal_scroll(page)
     _accessible(page)
@@ -92,8 +96,14 @@ def _finish(page: Page, *, kind: str = "", reason: str = "", proof: str = "Clien
     if reason:
         page.get_by_label(_label("Précision")).fill(reason)
     page.get_by_label(proof, exact=True).check()
-    page.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    _message(page, "Rapport envoyé au bureau.")
+    # Le bouton dit ce que l'envoi fait (recette R12-5, D-811).
+    send = "Envoyer le rapport" if kind else "Terminer et envoyer le rapport"
+    page.get_by_role("button", name=send, exact=True).click()
+    # Une seule bonne nouvelle (recette R10-14) : ce que devient l'intervention, sans avertissement.
+    then = "L'intervention attend une nouvelle date." if kind else "L'intervention est terminée."
+    _message(page, f"Rapport envoyé au bureau. {then}")
+    expect(page.get_by_text("vous ne pouvez plus la modifier")).to_have_count(0)
+    expect(page.get_by_text("ce qui doit changer")).to_have_count(0)
 
 
 def _send_error(page: Page):
@@ -179,17 +189,22 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     _accessible(phone)
     # Un envoi refusé garde la saisie, l'adresse (« ?terminer=1 ») et l'historique (QA de L3).
     history = phone.evaluate("history.length")
-    phone.get_by_label(_label("Ou une durée")).fill("1:30")
+    type_duration(phone, "Ou une durée", "1", "30")
     phone.get_by_role("button", name="Enregistrer les heures").click()
     expect(phone.get_by_text("ou une durée, pas les deux.")).to_be_visible()
     assert phone.url.endswith("/heures/?terminer=1")
     assert phone.evaluate("history.length") == history
     phone.get_by_label(_label("Début")).fill("")
     phone.get_by_label(_label("Fin")).fill("")
-    expect(phone.get_by_label(_label("Ou une durée"))).to_have_value("1:30")
+    hours, minutes = duration_boxes(phone, "Ou une durée")
+    expect(hours).to_have_value("1")
+    expect(minutes).to_have_value("30")
     expect(phone.get_by_label(f"{TECHNICIAN} (vous)")).to_be_checked()
     phone.get_by_role("button", name="Enregistrer les heures").click()
-    _message(phone, "Heures enregistrées.")
+    # « Terminer » mène au rapport, la suite du travail (recette R10-1).
+    _message(phone, "Heures enregistrées. Il reste le rapport à envoyer.")
+    expect(phone.get_by_role("heading", name="Rapport d'intervention", exact=True)).to_be_visible()
+    _open(phone, first)
     expect(phone.locator("#etat-heures")).to_have_text("1 h 30")  # dans la tuile (T-E3)
 
     # Matériel, puis une photo choisie dans la galerie, puis le compte rendu.
@@ -229,7 +244,9 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     _accessible(phone)
     phone.goto(_field_url(first, "heures/"))
     expect(phone).to_have_url(_field_url(first))
-    _message(phone, f"L'intervention {first} est « Terminée » : vous ne pouvez plus la modifier.")
+    _message(
+        phone, f"L'intervention {first} est « Terminée » : dites au bureau ce qui doit changer."
+    )
 
     # Seconde : sa propre suggestion de matériel ; réseau coupé, puis réponse perdue.
     _open(phone, second)
@@ -292,11 +309,19 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     _accessible(phone)
     phone.get_by_label("À poursuivre", exact=True).check()
     phone.get_by_label("Client absent", exact=True).check()
-    phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    expect(phone.get_by_text("Choisissez le motif.")).to_be_visible()
-    _finish(phone, kind="Pièce manquante", reason=f"Vanne {token} à commander")
+    phone.get_by_role("button", name="Envoyer le rapport", exact=True).click()
+    # Sous le titre du groupe refusé (D-609), et dans le bandeau en lien vers la carte (R-97).
     expect(
-        phone.get_by_text(f"Motif : Pièce manquante : Vanne {token} à commander")
+        phone.get_by_role("radiogroup", name="Motif").get_by_text("Choisissez le motif.")
+    ).to_be_visible()
+    link = phone.get_by_role("alert").get_by_role("link", name="Choisissez le motif.")
+    expect(link).to_have_attribute("href", "#resultat")
+    _finish(phone, kind="Pièce manquante", reason=f"Vanne {token} à commander")
+    # En tête de la fiche, avec la date du passage (recette R12-1).
+    expect(
+        phone.get_by_text(
+            re.compile(rf"À poursuivre depuis le\s\d\d\.\d\d\s: pièce manquante, Vanne {token} à")
+        )
     ).to_be_visible()
     expect(phone.get_by_role("link", name="Rapport d'intervention")).to_have_count(0)
     _logout(phone)
@@ -309,7 +334,8 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(office.locator("table.totals")).to_contain_text("1 h 30")
     # Chaque saisie dans sa section : le récapitulatif signé du passage les reprend (F1).
     materials = office.locator("section[aria-labelledby=materiel]")
-    expect(materials.get_by_text(f"2 pce · {material}")).to_be_visible()
+    # Le « · » entre deux informations est dessiné, pas écrit (D-407).
+    expect(materials.get_by_text(f"2 pce {material}")).to_be_visible()
     reports = office.locator("section[aria-labelledby=compte-rendu]")
     expect(reports.get_by_text(report, exact=True)).to_be_visible()
     expect(office.get_by_role("link", name=photo.name, exact=True)).to_be_visible()
@@ -323,7 +349,7 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
         f"Motif de « À poursuivre » : {motive}"
     )
     materials = office.locator("section[aria-labelledby=materiel]")
-    expect(materials.get_by_text(f"1 pce · Vanne {token}")).to_be_visible()
+    expect(materials.get_by_text(f"1 pce Vanne {token}")).to_be_visible()
     _accessible(office)
     office.goto(f"{BASE_URL}/")
     tile = office.locator(".summary .tile").filter(has_text="À facturer")
@@ -332,3 +358,21 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     to_reschedule = re.compile(r"^Interventions \(\d+ à reprogrammer\)$")
     expect(office.locator(".site-nav").get_by_role("link", name=to_reschedule)).to_be_visible()
     _logout(office)
+
+
+@pytest.mark.parametrize("width", [320, 440, 1280])
+def test_my_week_leaves_12_px_under_each_day_name(page: Page, width: int):
+    """T-A17 (look-c n° 17) : 12 px entre le nom du jour et sa carte, plus 4 px."""
+    page.set_viewport_size({"width": width, "height": 900})
+    _login(page, "technicien.demo")
+    page.goto(f"{BASE_URL}/mes-interventions/semaine/")
+    gaps = page.evaluate(
+        """() => [...document.querySelectorAll('h3.day')].map(h => {
+          const next = h.nextElementSibling;
+          const gap = next.getBoundingClientRect().top - h.getBoundingClientRect().bottom;
+          return [next.tagName, Math.round(gap)];
+        })"""
+    )
+    assert len(gaps) >= 5, gaps  # les jours ouverts de l'entreprise
+    assert all(gap >= 12 for _, gap in gaps), gaps
+    assert all(gap == 12 for tag, gap in gaps if tag == "UL"), gaps

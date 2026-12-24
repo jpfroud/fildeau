@@ -15,11 +15,12 @@
 
 Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py. Ce fichier passe après
 tests/e2e/test_planning_month.py, qui saisit les horaires de l'entreprise : les parcours d'avant
-gardent un serveur sans horaires ; seul, il les saisit lui-même, avec les mêmes valeurs. Le
-canton et la date d'entrée de l'intervenant, que la validation demande (les comptes fictifs sont
-créés le jour du passage), ne valent que le temps de ce test, puis reviennent comme avant : les
-autres parcours gardent leurs règles (comme tests/e2e/test_leave.py). Chaque passage invente ses
-propres demandes ; les heures sont saisies en durée, pour ne jamais chevaucher celles d'un
+gardent un serveur sans horaires ; seul, il les saisit lui-même, avec les mêmes valeurs. La
+validation demande aussi un canton et la date d'entrée de l'intervenant (les comptes fictifs sont
+créés le jour du passage). Le canton choisi ne s'efface plus (I-11, D-428) : il reste, avec tous
+ses jours fériés décochés, donc aucun jour fermé ; la date d'entrée revient comme avant. Les
+autres parcours gardent ainsi leurs règles (comme tests/e2e/test_leave.py). Chaque passage invente
+ses propres demandes ; les heures sont saisies en durée, pour ne jamais chevaucher celles d'un
 passage précédent (D-036). Les totaux exacts d'une semaine fictive (chantier, urgence de jour,
 urgence de nuit, congé, férié) sont vérifiés par tests/timesheets/test_rules.py.
 """
@@ -38,7 +39,7 @@ import pytest
 from openpyxl import load_workbook
 from playwright.sync_api import Locator, Page, expect
 
-from tests.e2e.shell import menu, section_tab
+from tests.e2e.shell import menu, section_tab, type_duration
 from tests.e2e.test_field import _message, _open
 from tests.e2e.test_planning import (
     _accessible,
@@ -59,18 +60,20 @@ DESKTOP = {"width": 1280, "height": 800}
 NARROW = {"width": 320, "height": 700}
 TECHNICIAN, COLLEAGUE, DIRECTION = "Démo Technicien", "Démo Technicien 2", "Démo Direction"
 COLUMNS = ["Date", "Jour", "Type", "Journée de base", "Hors des heures"]
-HOURS_MISSING = "Les horaires de l'entreprise ne sont pas saisis"
+HOURS_MISSING = "Horaires de l'entreprise non saisis"
 # Entrée en fonction de l'intervenant le temps de la validation : bien avant la semaine passée.
 OLD_START = date(2020, 1, 6)
 LOCKED = re.compile(
-    rf"^La semaine du .+ de {TECHNICIAN} est validée : rien n'est enregistré\. "
-    r"Demandez une correction depuis « Mes heures »\.$"
+    rf"^La semaine du .+ de {TECHNICIAN} est validée\s: rien n'est enregistré\. "
+    r"Demandez une correction depuis «\sMes heures\s»\.$"
 )
 # Ce qu'un technicien ne voit jamais (FR-021), cherché dans chacune de ses pages.
 OFFICE_ONLY = (
     "Durée comptée",
     "Heures facturables",
     "Dépassement",
+    "Durée à facturer",
+    "de plus que prévu",
     "À facturer",
     "CHF",
     "Heures jusqu'à maintenant",
@@ -147,7 +150,7 @@ def _download(page: Page, link: str, folder) -> tuple[str, bytes]:
 def _row(page: Page, name: str) -> Locator:
     """La rangée de ``name`` dans la semaine de tous (« Démo Technicien 2 » n'y répond pas)."""
     title = page.locator(".person-title", has_text=re.compile(rf"^{re.escape(name)}$"))
-    return page.locator("ul.ts-people a.person").filter(has=title)
+    return page.locator(".ts-people a.ts-person").filter(has=title)
 
 
 def _week_of_all(page: Page) -> None:
@@ -171,7 +174,7 @@ def _person_pk(page: Page, name: str) -> int:
 def test_the_office_reads_the_week_a_sheet_and_exports_the_month(page: Page, screen: str, tmp_path):
     _login(page, "bureau.demo")
     _week_of_all(page)
-    people = page.locator("ul.ts-people")
+    people = page.locator(".ts-people")
     expect(people).to_contain_text(TECHNICIAN)
     expect(people).to_contain_text(COLLEAGUE)
     # Le bureau lit les semaines, la Direction les valide (FR-012).
@@ -189,7 +192,7 @@ def test_the_office_reads_the_week_a_sheet_and_exports_the_month(page: Page, scr
     _checked(page)
 
     # L'export du mois (FR-033) : de vraies dates, des heures en nombres, puis le total.
-    name, content = _download(page, "Exporter en tableur (.xlsx)", tmp_path)
+    name, content = _download(page, "Exporter vers Excel", tmp_path)
     assert re.fullmatch(r"heures-\d{4}-\d{2}\.xlsx", name), name
     sheet = load_workbook(io.BytesIO(content)).active
     rows = list(sheet.iter_rows(values_only=True))
@@ -231,8 +234,8 @@ def test_the_technician_notes_hours_and_asks_for_a_correction(new_context):
     _narrow(phone)
     phone.set_viewport_size(PHONE)
     phone.get_by_label(_label("Jour")).fill(today.isoformat())
-    phone.get_by_label(_label("Durée")).fill("0:15")
-    phone.get_by_label(_label("Remarque")).fill(note)
+    type_duration(phone, "Durée", "", "15")
+    phone.get_by_label(_label("Remarque (facultatif)")).fill(note)
     phone.get_by_role("button", name="Noter les heures").click()
     _message(phone, f"Heures supplémentaires notées : 15 min le {today:%d.%m.%Y}.")
     expect(phone.locator(".ts-overtime-list")).to_contain_text(note)
@@ -280,7 +283,9 @@ def test_the_technician_notes_hours_and_asks_for_a_correction(new_context):
     entry.locator("summary").click()
     entry.get_by_role("button", name=re.compile("^Confirmer le retrait")).click()
     _message(phone, "Heures supplémentaires retirées.")
-    expect(phone.locator(".ts-overtime-list > li", has_text=note)).to_have_count(0)
+    # Retirées, elles restent lisibles, barrées et sans « Retirer » (constat R43-2, D-841).
+    expect(entry).to_have_class("is-removed")
+    expect(entry.locator("summary")).to_have_count(0)
     _no_office_word(phone)
 
 
@@ -326,9 +331,10 @@ def test_one_common_timer_for_two(new_context):
     second.set_viewport_size(PHONE)
     second.get_by_label(_label("Début")).fill("")
     second.get_by_label(_label("Fin")).fill("")
-    second.get_by_label(_label("Ou une durée")).fill("0:15")
+    type_duration(second, "Ou une durée", "", "15")
     second.get_by_role("button", name="Enregistrer les heures").click()
-    _message(second, "Heures enregistrées.")
+    # « Terminer » mène au rapport, la suite du travail (recette R10-1).
+    _message(second, "Heures enregistrées. Il reste le rapport à envoyer.")
 
     # Pour les deux, et le chronomètre est arrêté.
     _open(first, number)
@@ -339,11 +345,47 @@ def test_one_common_timer_for_two(new_context):
     expect(office.get_by_text(re.compile("^Chronomètre démarré par"))).to_have_count(0)
 
 
+def test_the_hours_page_reads_the_duration_and_the_lunch_break(new_context):
+    """Recettes R10-6 et R10-7 : « Enregistrer les heures » collé en bas de l'écran du téléphone ;
+    la durée se lit pendant la saisie ; une plage qui contient toute la pause de midi la dit et
+    coche d'avance « Retirer la pause », que l'on peut décocher."""
+    office = new_context(viewport=DESKTOP).new_page()
+    phone = new_context(viewport={"width": 440, "height": 956}).new_page()
+    _login(office, "direction.demo")  # elle seule règle les horaires, s'ils manquent
+    _ensure_company_hours(office)
+    _logout(office)
+    _login(office, "bureau.demo")
+    number = _new_request(office, _token())
+    _plan(office, number, slot="Toute la journée", check=[TECHNICIAN], day=_today().isoformat())
+    _login(phone, "technicien.demo")
+    phone.goto(f"{BASE_URL}/mes-interventions/{number}/heures/")
+    expect(phone.get_by_role("button", name="Enregistrer les heures")).to_be_in_viewport()
+    monday = _today() - timedelta(days=_today().weekday())
+    phone.get_by_label(_label("Jour")).fill(monday.isoformat())
+    phone.get_by_label(_label("Début")).fill("11:00")
+    phone.get_by_label(_label("Fin")).fill("14:00")
+    expect(phone.get_by_text("Pause de 12:00 à 13:00 comprise", exact=True)).to_be_visible()
+    pause = phone.get_by_role("checkbox", name="Retirer la pause (1 h)")
+    expect(pause).to_be_checked()
+    expect(phone.get_by_text("Durée à enregistrer : 2 h", exact=True)).to_be_visible()
+    pause.uncheck()
+    expect(phone.get_by_text("Durée à enregistrer : 3 h", exact=True)).to_be_visible()
+    phone.get_by_label(_label("Fin")).fill("11:46")
+    expect(phone.get_by_text("Pause de 12:00 à 13:00 comprise", exact=True)).to_be_hidden()
+    expect(phone.get_by_text("Durée à enregistrer : 46 min", exact=True)).to_be_visible()
+    # 12:00–13:00 pile : la pause n'est pas dépassée, rien n'est proposé (relecture).
+    phone.get_by_label(_label("Début")).fill("12:00")
+    phone.get_by_label(_label("Fin")).fill("13:00")
+    expect(phone.get_by_text("Pause de 12:00 à 13:00 comprise", exact=True)).to_be_hidden()
+    expect(phone.get_by_text("Durée à enregistrer : 1 h", exact=True)).to_be_visible()
+    _no_office_word(phone)
+
+
 def _ensure_company_hours(page: Page) -> None:
     """Les horaires de l'entreprise, s'ils manquent (ce fichier passé seul) : les mêmes que
     tests/e2e/test_planning_month.py, qui les trouve alors inchangés."""
     page.goto(f"{BASE_URL}/heures/")
-    if page.locator(".ts-refusal", has_text=HOURS_MISSING).count() == 0:
+    if page.locator(".notice", has_text=HOURS_MISSING).count() == 0:
         return
     section_tab(page, "Paramètres", "Horaires", "Paramètres")
     for day in ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"):
@@ -363,27 +405,34 @@ def _ensure_company_hours(page: Page) -> None:
     saturday.get_by_label(_label("Fin du matin")).fill("12:00")
     page.get_by_label(re.compile("^Les absences de l'équipe sont saisies")).check()
     page.get_by_role("button", name="Enregistrer").click()
-    expect(page.get_by_text(re.compile("^Horaires enregistrés\\.$"))).to_be_visible()
+    expect(page.get_by_text(re.compile("^Horaires enregistrés\\s: .+\\.$"))).to_be_visible()
 
 
-def _set_canton(page: Page, value: str) -> str:
-    """Choisit le canton (« » : pas encore choisi) ; rend celui d'avant."""
+def _ensure_canton(page: Page) -> None:
+    """Un canton, s'il manque : il ne s'effacera plus (I-11). Ses jours fériés, tous décochés,
+    restent donc des jours de travail au planning des autres parcours."""
     section_tab(page, "Paramètres", "Jours fériés", "Paramètres")
     field = page.get_by_label(_label("Canton"))
-    before = field.input_value()
-    if before != value:
-        field.select_option(value)
-        page.get_by_role("button", name="Enregistrer", exact=True).click()
-        expect(
-            page.get_by_text("Canton enregistré : vérifiez la liste de ses jours fériés.")
-        ).to_be_visible()
-    return before
+    if field.input_value():
+        return
+    field.select_option("GE")
+    page.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(
+        page.get_by_text("Canton enregistré : vérifiez la liste de ses jours fériés.")
+    ).to_be_visible()
+    closed = page.get_by_role("group", name="Jours fériés où l'entreprise est fermée")
+    days = closed.get_by_role("checkbox").all()
+    assert days
+    for day in days:
+        day.uncheck()
+    page.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(page.get_by_text("Jours fériés enregistrés.")).to_be_visible()
 
 
 def _set_start(page: Page, pk: int, value: str) -> str:
     """Entrée en fonction d'un employé (« » : vide) ; rend celle d'avant."""
     page.goto(f"{BASE_URL}/employes/{pk}/modifier/")
-    field = page.get_by_label(_label("Entrée en fonction"))
+    field = page.get_by_label(_label("Entrée en fonction (facultatif)"))
     before = field.input_value()
     if before != value:
         field.fill(value)
@@ -394,10 +443,10 @@ def _set_start(page: Page, pk: int, value: str) -> str:
 
 @contextmanager
 def _ready_to_validate(page: Page, pk: int, monday: date):
-    """Horaires, canton et date d'entrée de l'intervenant que la validation demande ; le canton
-    et la date d'entrée reviennent ensuite comme avant, même après un échec."""
+    """Horaires, canton et date d'entrée de l'intervenant que la validation demande ; la date
+    d'entrée revient ensuite comme avant, même après un échec."""
     _ensure_company_hours(page)
-    canton = _set_canton(page, "GE")
+    _ensure_canton(page)
     start = ""
     try:
         start = _set_start(page, pk, OLD_START.isoformat())
@@ -405,7 +454,6 @@ def _ready_to_validate(page: Page, pk: int, monday: date):
         yield
     finally:
         _set_start(page, pk, start)
-        _set_canton(page, canton)
 
 
 def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
@@ -430,7 +478,7 @@ def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
         boss.get_by_role("button", name="Valider la semaine", exact=True).click()
         _message(boss, f"1 semaine validée : {TECHNICIAN}.")
         history = boss.locator(".ts-history")
-        validated = rf"Validée le \d\d\.\d\d\.\d{{4}} à \d\d:\d\d par {DIRECTION}"
+        validated = rf"Validée le\s\d\d\.\d\d\.\d{{4}} à \d\d:\d\d par {DIRECTION}"
         expect(history).to_contain_text(re.compile(validated))
         expect(boss.get_by_role("button", name="Rouvrir la semaine")).to_be_visible()
         _checked(boss)
@@ -440,14 +488,14 @@ def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
         assert response.ok
         rows = list(csv.reader(io.StringIO(response.text().lstrip("\ufeff")), delimiter=";"))
         line = next(row for row in rows if row[0] == f"{monday:%d.%m.%Y}")
-        assert re.fullmatch(rf"Validée le \d\d\.\d\d\.\d{{4}} par {DIRECTION}", line[9]), line
+        assert re.fullmatch(rf"Validée le\s\d\d\.\d\d\.\d{{4}} par {DIRECTION}", line[9]), line
 
         # La personne ne peut plus rien y noter : on la renvoie vers une demande de correction.
         phone = new_context(viewport=PHONE).new_page()
         _login(phone, "technicien.demo")
         phone.goto(f"{BASE_URL}/profil/heures/supplementaires/")
         phone.get_by_label(_label("Jour")).fill(monday.isoformat())
-        phone.get_by_label(_label("Durée")).fill("0:15")
+        type_duration(phone, "Durée", "", "15")
         phone.get_by_role("button", name="Noter les heures").click()
         expect(phone.locator(".errors p")).to_have_text(LOCKED)
         _checked(phone)
@@ -456,10 +504,14 @@ def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
         # La Direction la rouvre : l'historique garde les deux gestes ; « Valider » revient.
         boss.reload()
         boss.get_by_role("button", name="Rouvrir la semaine").click()
-        _message(boss, f"Semaine de {TECHNICIAN} rouverte : ses heures se corrigent de nouveau.")
+        _message(
+            boss,
+            f"Semaine de {TECHNICIAN} rouverte : ses heures se corrigent de nouveau. La personne "
+            "est prévenue.",
+        )
         expect(history).to_contain_text(re.compile(validated))
         expect(history).to_contain_text(
-            re.compile(rf"Rouverte le \d\d\.\d\d\.\d{{4}} à \d\d:\d\d par {DIRECTION}")
+            re.compile(rf"Rouverte le\s\d\d\.\d\d\.\d{{4}} à \d\d:\d\d par {DIRECTION}")
         )
         expect(boss.get_by_role("button", name="Valider la semaine", exact=True)).to_be_visible()
         _checked(boss)
@@ -525,8 +577,8 @@ def test_the_other_hours_screens_at_both_sizes(new_context):
     _screen(boss)
     note = f"{WIDE} {_token()}"
     boss.get_by_label(_label("Jour")).fill(today.isoformat())
-    boss.get_by_label(_label("Durée")).fill("0:15")
-    boss.get_by_label(_label("Remarque")).fill(note)
+    type_duration(boss, "Durée", "", "15")
+    boss.get_by_label(_label("Remarque (facultatif)")).fill(note)
     boss.get_by_role("button", name="Noter les heures").click()
     _message(boss, f"Heures supplémentaires notées : 15 min le {today:%d.%m.%Y}.")
     expect(boss.locator(".ts-overtime-list > li", has_text=note)).to_be_visible()
@@ -549,20 +601,23 @@ def test_the_other_hours_screens_at_both_sizes(new_context):
     number = _new_request(boss, _token())
     _plan(boss, number, slot="Matin", check=[TECHNICIAN], day=today.isoformat())
     boss.goto(f"{BASE_URL}/interventions/{number}/")
-    boss.get_by_role("link", name="Corriger les heures et la durée comptée", exact=True).click()
+    # Aucune heure encore : la carte vide dit « Ajouter » (décision 29).
+    boss.get_by_role("link", name="Ajouter des heures", exact=True).click()
     expect(boss.get_by_role("heading", name="Corriger les heures", exact=True)).to_be_visible()
-    boss.get_by_role("textbox", name=_label("Durée comptée")).fill("0:30")
+    type_duration(boss, "Durée comptée", "0", "30")
     boss.get_by_role("button", name="Enregistrer la durée comptée").click()
     _message(boss, "Durée comptée enregistrée : 30 min.")
     boss.get_by_label(TECHNICIAN, exact=True).check()
     boss.get_by_label(_label("Jour")).fill(today.isoformat())
-    boss.get_by_label(_label("Ou une durée")).fill("0:45")
+    type_duration(boss, "Ou une durée", "", "45")
     boss.get_by_role("button", name="Ajouter les heures").click()
     _message(boss, "Heures ajoutées.")
     _screen(boss)
     boss.goto(f"{BASE_URL}/interventions/{number}/")
     billable = boss.locator("dl.ts-billable")
     expect(billable.locator("div", has_text="Durée comptée")).to_contain_text("30 min")
-    expect(billable.locator("div", has_text="Heures facturables")).to_contain_text("30 min")
-    expect(billable.locator("div", has_text="Dépassement")).to_contain_text("15 min")
+    # Mots de la relecture du bureau (G17, D-443).
+    to_bill = billable.locator("div", has_text="Durée à facturer")
+    expect(to_bill).to_contain_text("30 min")
+    expect(to_bill).to_contain_text("15 min de plus que prévu")
     _screen(boss)

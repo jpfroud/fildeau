@@ -91,7 +91,7 @@ def _new_request(page: Page, token: str, *attachments) -> str:
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("1er")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 12")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 12")
     page.get_by_label(_label("Description de la demande")).fill(f"Robinet {token} qui fuit.")
     for label, path in attachments:
         page.get_by_label(_label(label)).set_input_files(path)
@@ -100,19 +100,25 @@ def _new_request(page: Page, token: str, *attachments) -> str:
     return NUMBER.search(page.url).group(1)
 
 
-def _plan(page: Page, number: str, *, slot: str, check=(), uncheck=(), day=None) -> None:
+PLAN_LINK = re.compile(r"^(Planifier|Changer le rendez-vous)$")
+
+
+def _plan(page: Page, number: str, *, slot: str, check=(), uncheck=(), day=None, last=None) -> None:
     page.goto(f"{BASE_URL}/interventions/{number}/")
-    page.get_by_role("link", name="Planifier", exact=True).click()
+    # « Changer le rendez-vous » quand elle en a déjà un (relecture de l'iPhone, R-133).
+    page.get_by_role("link", name=PLAN_LINK).click()
     expect(page.get_by_role("heading", name=f"Planifier l'intervention {number}")).to_be_visible()
     if day:
         page.get_by_label(_label("Premier jour")).fill(day)
+    if last:
+        page.get_by_label(_label("Dernier jour")).fill(last)
     page.get_by_label(slot, exact=True).check()
     for name in check:
         page.get_by_label(name, exact=True).check()
     for name in uncheck:
         page.get_by_label(name, exact=True).uncheck()
     assert _no_horizontal_scroll(page)
-    page.get_by_role("button", name="Enregistrer le planning").click()
+    page.get_by_role("button", name="Enregistrer le rendez-vous").click()
     expect(page).to_have_url(re.compile(rf"/interventions/{number}/$"))
     expect(page.get_by_text(f"Intervention {number} planifiée.")).to_be_visible()
 
@@ -135,6 +141,11 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     assert _no_horizontal_scroll(page)
     _accessible(page)
     first = _new_request(page, token, ("Bon de travail", work_order), ("Autres documents", drawing))
+    # Le plan est montré au technicien en un toucher ; le bon reste au bureau (D-020, D-643).
+    shown = re.compile(rf"^Montrer au technicien\s: {re.escape(drawing.name)}$")
+    page.get_by_role("button", name=shown).click()
+    rows = page.locator("ul.attachments > li")
+    expect(rows.filter(has_text=drawing.name)).to_contain_text("Visible par le technicien")
     section_tab(page, "Bons régie / Demandes", "À planifier")
     assert _no_horizontal_scroll(page)
     _accessible(page)
@@ -161,9 +172,15 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     page.get_by_role("navigation", name="Vues du planning").get_by_role(
         "link", name="Semaine", exact=True
     ).click()
-    # Toute la barre est le lien (D-130) : la rue, puis le numéro et le créneau.
-    bars = page.locator(".planning").get_by_role("link", name=re.compile(re.escape(first)))
-    expect(bars).to_have_count(2)
+    # Toute la barre est le lien (D-130) : la rue, puis le numéro et le créneau. Au téléphone, la
+    # semaine se lit jour par jour (R-135) : une seule ligne, avec le repère de chacun des deux.
+    if screen == "telephone":
+        item = page.locator(".plan-days").get_by_role("link", name=re.compile(re.escape(first)))
+        expect(item).to_have_count(1)
+        expect(item.locator(".day-person")).to_have_count(2)
+    else:
+        bars = page.locator(".planning").get_by_role("link", name=re.compile(re.escape(first)))
+        expect(bars).to_have_count(2)
     assert _no_horizontal_scroll(page)
     _accessible(page)
     _logout(page)

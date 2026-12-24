@@ -37,8 +37,8 @@ class Tab:
     # Réglage qui doit être vrai pour montrer l'onglet (lot F13, revue RV7) : « bexio » n'existe
     # qu'avec ses secrets posés (BEXIO_ENABLED).
     setting: str = ""
-    # Autres vues qui montrent la même page : l'onglet y reste marqué comme ouvert (la recherche
-    # d'un article de bexio, lot F13).
+    # Autres vues qui montrent la même page (une saisie refusée, la recherche d'un article de
+    # bexio) : l'onglet y reste allumé.
     also: tuple[str, ...] = ()
 
 
@@ -48,8 +48,9 @@ class Tab:
 TABS = {
     "requests": (
         Tab("intake:inbox", "Bons reçus"),
-        Tab("interventions:list", "Demandes"),
-        Tab("planning:to_plan", "À planifier"),
+        # « Demandes » et l'ancienne page « À planifier » avaient le même filtre : un seul onglet
+        # (décision 27) ; /a-planifier/ y renvoie.
+        Tab("interventions:list", "À planifier"),
         Tab("maintenance:list", "Entretiens"),  # F14 (D-256) : après « À planifier »
         Tab("directory:index", "Répertoire"),
     ),
@@ -69,7 +70,9 @@ TABS = {
     "settings": (
         Tab("site_settings", "Entreprise", policy="direction"),
         Tab("working_hours", "Horaires", policy="direction"),
-        Tab("staff:holidays", "Jours fériés", policy="direction"),
+        Tab("staff:holidays", "Jours fériés", policy="direction", also=("staff:closure_add",)),
+        # Lot L6 (D-428) : la conservation des données des employés
+        Tab("staff:retention", "Conservation", policy="direction"),
         Tab("phrases:list", "Phrases types", policy="direction"),  # F1 (D-196)
         Tab("intake:mailbox", "Bons régie", policy="direction"),
         # F2 : délai d'alerte des urgences
@@ -77,7 +80,9 @@ TABS = {
         Tab("stock:settings", "Dépôt", policy="direction"),  # F9 (D-293) : notifications de prise
         # F7 (D-334) : rentabilité des chantiers
         Tab("hourly_cost:settings", "Coût horaire", policy="direction"),
-        Tab("usual_steps:settings", "Étapes des chantiers"),
+        # « Chantiers » (D-718) : une seule rangée d'onglets dès 1280 px ; la page garde son titre,
+        # « Étapes habituelles des chantiers ».
+        Tab("usual_steps:settings", "Chantiers"),
         # F13 (D-386) ; la recherche d'un article rouvre le même onglet
         Tab(
             "bexio:settings",
@@ -104,6 +109,12 @@ TABS = {
         Tab("tables:stats", "Statistiques", policy="direction"),
         Tab("tables:import", "Import", policy="direction"),
     ),
+    # F11 de la relecture du bureau (D-439) : « Mes groupes » dit quelle liste on lit ; « Tous les
+    # groupes » pour la Direction seulement (FR-002a).
+    "discussions": (
+        Tab("chat:groups", "Mes groupes"),
+        Tab("chat:all", "Tous les groupes", policy="direction"),
+    ),
     # Lot F11 (D-304) : les sous-traitants dans la rubrique « Chantiers », menu inchangé (D-144).
     "chantiers": (
         Tab("worksites:list", "Chantiers"),
@@ -114,11 +125,16 @@ TABS = {
 # par le processeur de contexte de l'app (paresseuse, bureau seulement) ; 0 n'est pas montré.
 TAB_COUNTS = {
     "intake:inbox": "nav_orders",
-    "planning:to_plan": "nav_to_plan",
+    "interventions:list": "nav_to_plan",
     "billing:to_reschedule": "nav_to_reschedule",
+    # Le nombre de la tuile « À facturer » de l'accueil (G9, D-443) ; pas une alerte.
+    "billing:to_invoice": "nav_to_invoice",
 }
 # Onglets dont le nombre est une alerte (lot F5, D-220) : pastille rouge à côté du nom.
 TAB_ALERTS = frozenset({"billing:to_reschedule"})
+# Mot du nombre d'onglets repliés au téléphone (D-406) : « Horaires … 10 pages » se lisait comme si
+# cette page en avait dix (D-615) ; « pages » pour les autres rubriques.
+COUNTED_AS = {"settings": "réglages"}
 SECTION_NAMES = {
     "requests": "Bons régie / Demandes",
     "interventions": "Interventions",
@@ -127,6 +143,7 @@ SECTION_NAMES = {
     "chantiers": "Chantiers",
     "depot": "Dépôt",
     "tables": "Tableaux",
+    "discussions": "Groupes de discussion",
 }
 
 # Rubrique ouverte (aria-current) d'après la vue : d'abord le nom exact, puis le préfixe.
@@ -154,9 +171,13 @@ EXACT = {
     "staff:my_leave": "profile",
     "staff:my_leave_new": "profile",
     "staff:my_leave_cancel": "profile",
+    # Lot L6 : « Mes documents » aussi ; ceux d'un employé restent dans « Employés » (PREFIXES).
+    "staff:my_documents": "profile",
+    "staff:my_document_file": "profile",
     "staff:holidays": "settings",
     "staff:closure_add": "settings",
     "staff:closure_remove": "settings",
+    "staff:retention": "settings",
     # Lot F2 (spec 004) : appareils dans « Profil », délai d'alerte dans Paramètres ; l'envoi
     # d'une urgence part de la fiche d'une intervention, sa fiche réduite de l'accueil.
     "notifications:devices": "profile",
@@ -216,6 +237,16 @@ PREFIXES = (
     ("tables:", "tables"),
 )
 
+# Page ouverte depuis plusieurs rubriques : le menu reste sur celle où « ‹ » ramène (R05-11).
+FOLLOWS_BACK = frozenset({"interventions:create"})
+
+
+def tab_named(section: str, label: str) -> Tab:
+    """L'onglet d'une rubrique, par son nom : une liste vide ou la liste de la mise en route y mène
+    sans nommer la route d'une autre app (tests/test_boundaries.py)."""
+    [tab] = [tab for tab in TABS[section] if tab.label == label]
+    return tab
+
 
 def section_of(match) -> str:
     """Rubrique du menu à marquer comme ouverte pour la vue demandée ("" : aucune)."""
@@ -250,23 +281,25 @@ class Quick:
 # (FR-042) ; les tests ouvrent chaque lien avec le rôle qui le voit. Les traits d'union
 # conditionnels (\u00ad) coupent les mots longs dans les tuiles étroites, comme la maquette (s1-17).
 QUICK = (
-    Quick("intake:inbox", "Bons régie / Demandes", "i-clipboard", "office"),
+    Quick("intake:inbox", "Bons\u00a0régie\u00a0/ Demandes", "i-clipboard", "office"),
     Quick("billing:tracking", "Inter\u00adventions", "i-wrench", "office"),
     Quick("worksites:list", "Chantiers", "i-helmet", "authenticated"),
     Quick("planning:month", "Planning", "i-calendar", "office"),
-    Quick("field:planning", "Mon planning", "i-calendar-check", "field"),
+    Quick("field:planning", "Mon planning", "i-calendar", "field"),
     Quick("staff:list", "Employés", "i-users", "office"),
     # Lot F8 (FR-001, D-284) : le technicien la lit, ses documents seulement.
-    Quick("documents:list", "Documents", "i-folder", "authenticated", unless="subcontractor"),
+    Quick("documents:list", "Docu\u00adments", "i-folder", "authenticated", unless="subcontractor"),
     # Lot F9 (spec 017) : la liste du bureau ; « J'ai pris au dépôt » pour le terrain seul.
     Quick("stock:index", "Dépôt", "i-box", "office"),
     Quick("stock:take", "Dépôt", "i-box", "field", unless="office"),
-    # Lot F12 (spec 019) : règle explicite sur la tuile, le bureau ; jamais un technicien.
-    Quick("fleet:map", "Géo\u00adlocalisation", "i-pin", "office"),
-    Quick("chat:groups", "Groupes de discussion", "i-chat", "authenticated"),
+    # Lot F12 (spec 019) : règle explicite sur la tuile, le bureau ; jamais un technicien. « Carte »
+    # sur la tuile (décision 10, R-138 : « Géo-localisation » s'y coupait en deux) ; le menu garde
+    # « Géolocalisation », comme la maquette.
+    Quick("fleet:map", "Carte", "i-pin", "office"),
+    Quick("chat:groups", "Groupes", "i-chat", "authenticated"),
     # Lot F15 (spec 021) : le premier tableau ; jamais un technicien.
     Quick("tables:index", "Tableaux", "i-chart", "office"),
-    Quick("site_settings", "Paramètres", "i-gear", "direction"),
+    Quick("site_settings", "Para\u00admètres", "i-gear", "direction"),
 )
 
 

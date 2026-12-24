@@ -10,7 +10,7 @@ from django.urls import reverse
 from apps.core.audit import record
 from apps.maintenance import services
 from apps.maintenance.models import State
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -23,7 +23,7 @@ def _row(page: str, rule) -> str:
 
 
 def _list(client, **params) -> str:
-    return client.get(reverse("maintenance:list"), params).content.decode()
+    return pages.as_read(client.get(reverse("maintenance:list"), params).content.decode())
 
 
 def test_actives_by_default_sorted_by_next_due(login_client, bureau, today):
@@ -36,8 +36,12 @@ def test_actives_by_default_sorted_by_next_due(login_client, bureau, today):
     page = _list(office)
     assert page.index(_row(page, sooner)) < page.index(_row(page, later))
     assert "Vidange" not in page
-    assert "Actifs (2)" in page and "Suspendus (1)" in page and "Arrêtés (0)" in page
-    assert "Tous les 6 mois · prochaine échéance le 31.08.2027" in _row(page, sooner)
+    assert "Actifs (2)" in page and "Suspendus (1)" in page
+    assert "Arrêtés et terminés (0)" in page
+    # V-B3 (D-432) : la date à faire, le jour où la demande arrive, le demandeur.
+    row = _row(page, sooner)
+    assert "Tous les 6 mois · à faire pour le 31.08.2027 · demande prévue le 01.08.2027" in row
+    assert sooner.requester.name in row and sooner.location.place in row
     assert "Actif" in _row(page, sooner)
     suspended = _list(office, etat="suspendus")
     assert "Suspendu" in _row(suspended, paused) and "Ramonage" not in suspended
@@ -75,14 +79,40 @@ def test_late_finished_and_fresh_rows(login_client, bureau, today):
         field="due_date",
         new_value="2027-07-31",
     )
-    page = _list(login_client(bureau))
+    office = login_client(bureau)
+    page = _list(office)
     assert "Demande en retard" in _row(page, late)
     assert "status--late" in _row(page, late)
-    assert "Terminé" in _row(page, done) and "prochaine échéance" not in _row(page, done)
     assert "Actif" in _row(page, fresh)
     assert "Demande en retard" in _row(page, failed)
-    # Sans échéance : à la fin de la liste.
-    assert page.index(_row(page, done)) > page.index(_row(page, fresh))
+    # Terminé (R08-11) : avec les arrêtés, et plus compté parmi les actifs.
+    assert "Fini" not in page
+    ended = _list(office, etat="arretes")
+    assert "Terminé" in _row(ended, done) and "prochaine échéance" not in _row(ended, done)
+    assert "Actifs (3)" in ended and "Arrêtés et terminés (1)" in ended and "Du jour" not in ended
+
+
+def test_an_ended_contract_joins_the_stopped_ones_once_its_last_visit_is_served(
+    login_client, bureau, today
+):
+    """R08-11 : une fin passée ne suffit pas ; tant que la dernière demande manque, l'entretien
+    est en retard, donc encore actif. Arrêté : il reste où il était."""
+    last = D(2027, 6, 30)
+    rule = factories.maintenance_rule(
+        bureau, subject="Contrat fini", first_due=last, ends_on=last, counts_from=D(2027, 6, 1)
+    )
+    factories.maintenance_rule(
+        bureau, subject="Arrêté", state=State.STOPPED, ends_on=last, first_due=D(2027, 1, 5)
+    )
+    office = login_client(bureau)
+    page = _list(office)
+    assert "Demande en retard" in _row(page, rule)
+    assert "Actifs (1)" in page and "Arrêtés et terminés (1)" in page
+    factories.occurrence(rule, last)
+    page = _list(office, etat="arretes")
+    assert "Actifs (0)" in page and "Arrêtés et terminés (2)" in page
+    # Par objet : aucun des deux n'a de prochaine échéance.
+    assert page.index("Arrêté<") < page.index("Contrat fini")
 
 
 def test_a_rule_saved_today_is_not_late_before_the_next_pass(
@@ -103,9 +133,18 @@ def test_a_rule_saved_today_is_not_late_before_the_next_pass(
 
 
 def test_an_empty_list_says_so(login_client, bureau, today):
+    """B-F13 : une carte, le calendrier des entretiens, une phrase, puis l'action suivante."""
     office = login_client(bureau)
-    assert "Aucun entretien. Ajoutez-en un" in _list(office)
-    assert "Aucun entretien arrêté." in _list(office, etat="arretes")
+    card = '<div class="card empty-state"><span class="row-icon i-calendar" aria-hidden="true">'
+    empty = _list(office)
+    assert card + "</span><p>Aucun entretien. Ajoutez-en un" in empty
+    create = reverse("maintenance:create")
+    assert f'<a class="button secondary" href="{create}">Nouvel entretien</a></div>' in empty
+    actives = f'<a class="button secondary" href="{reverse("maintenance:list")}">'
+    for key, said in (("suspendus", "suspendu"), ("arretes", "arrêté ni terminé")):
+        html = _list(office, etat=key)
+        assert f"{card}</span><p>Aucun entretien {said}.</p>{actives}" in html
+        assert "Voir les entretiens actifs</a></div>" in html
 
 
 def test_the_list_reads_a_fixed_number_of_times(login_client, bureau, today):
@@ -142,3 +181,12 @@ def test_the_location_page_lists_its_rules(login_client, bureau, rule, today):
 def test_the_requests_section_has_the_maintenance_tab(login_client, bureau, today):
     page = _list(login_client(bureau))
     assert f'href="{reverse("maintenance:list")}" aria-current="page">Entretiens</a>' in page
+
+
+def test_a_request_day_already_come_is_never_a_date_to_come(login_client, bureau, today):
+    """Comme la fiche (ISSUE-001 de F14) : un entretien enregistré dix-neuf jours avant son
+    échéance a sa demande au prochain passage du serveur, la liste ne montre pas une date passée."""
+    rule = factories.maintenance_rule(bureau, first_due=D(2027, 7, 20), counts_from=today)
+    row = _row(_list(login_client(bureau)), rule)
+    assert "à faire pour le 20.07.2027 · demande au plus tard demain matin" in row
+    assert "20.06.2027" not in row

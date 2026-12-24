@@ -7,25 +7,35 @@ ne porte un prix, une facture ou un client : ce qui va au terrain (``SiteSpan``,
 Nombre de requêtes, quel que soit le nombre d'étapes : ``spans`` deux (étapes de la période
 avec leurs intervenants, par la table des équipes ; étapes actives de ces chantiers, pour le
 rang et les segments) ; ``field`` deux de même (étapes à venir et en retard ensemble) ;
-``office`` une, plus une pour les échéances quand les blocs sont demandés ; la boîte « À
-facturer » en lit une de plus, seulement quand elle est rendue (lot F7, ``finance.InvoiceLines``).
+``office`` une, plus trois pour les échéances quand les blocs sont demandés (étapes, offres à
+rendre de la spécification 025, entretiens en retard) ; la boîte « À facturer » en lit une de plus,
+seulement quand elle est rendue (lot F7, ``finance.InvoiceLines``).
 """
 
+from __future__ import annotations
+
+from dataclasses import replace
 from datetime import date
 
-from django.db.models import Q
+from django.db.models import Count, Q, Window
 from django.urls import reverse
 
-from apps.interventions.extensions import Box
+from apps.interventions import meetings, overdue
+from apps.interventions.appointments import StepMoment
+from apps.interventions.extensions import MORE_ROWS, Box
+from apps.interventions.models import Intervention
 from apps.interventions.sites import AHEAD, FieldSites, OfficeSites, SiteSpan
 
 from . import finance, sheets, states
-from .models import Step, Worksite
+from .models import Step, Worksite, step_last_day
 
 # Lignes des blocs du tableau de bord (FR-051, FR-052) ; trois échéances, comme s1-13, pour que
 # la colonne de droite tienne à côté du planning sur 1280 × 720 (D-207, D-138).
 DEADLINE_ROWS = 3
 RUNNING_ROWS = 3
+# Au plus douze échéances envoyées au tableau de bord : « core/dash_fill.js » en montre autant que
+# la colonne de droite a de place, puis « et n autres » (recette R23-7, D-829).
+DEADLINES_READ = 12
 # Gabarits des blocs, inclus par les pages du planning (``Box``).
 DEADLINES_BOX = "worksites/_deadlines_box.html"
 RUNNING_BOX = "worksites/_running_box.html"
@@ -73,7 +83,8 @@ def _spans(links, today: date) -> list[SiteSpan]:
                 key=step.pk,
                 worker_id=link.user_id,
                 start=step.start_date,
-                end=step.end_date,
+                # Terminée avant sa date : les jours suivants sont libres (R33-10, D-672).
+                end=step.last_day,
                 worksite=worksite.name,
                 step=step.label,
                 number=worksite.number,
@@ -83,6 +94,8 @@ def _spans(links, today: date) -> list[SiteSpan]:
                 total=total,
                 segments=marks.get(worksite.pk, ()),
                 late=state == states.LATE,
+                done=step.done_at is not None,
+                moment=StepMoment.of(step),
                 worker=link.user,
             )
         )
@@ -108,7 +121,12 @@ class Provider:
         """Étapes qui touchent la période, sur la ligne de chaque intervenant de leur équipe
         (de ``worker`` seulement s'il est donné) ; les jours qu'elles occupent vraiment se
         calculent au planning (D-271)."""
-        links = _links().filter(step__start_date__lte=end, step__end_date__gte=start)
+        # Jusqu'à son dernier jour qui compte : terminée plus tôt, elle libère la suite (R33-10).
+        links = (
+            _links()
+            .alias(counted_until=step_last_day("step__"))
+            .filter(step__start_date__lte=end, counted_until__gte=start)
+        )
         if worker is not None:
             links = links.filter(user=worker)
         return _spans(links, today)
@@ -118,30 +136,43 @@ class Provider:
         « Chantiers en cours (n) » et « Chantiers terminés (n) » si ``boxes``."""
         pending = Worksite.objects.filter(cancelled_at__isnull=True, invoice_reference="")
         rows = list(sheets.rows(pending, today) if boxes else pending.with_progress(today))
-        running, finished = [], []
+        running, finished, late = [], [], 0
         for row in rows:
             summary = states.summary(row, today)
+            late += summary.late
             if summary.state == states.RUNNING:
                 running.append(row)
             elif summary.state == states.FINISHED:
                 finished.append(row)
         list_url = reverse("worksites:list")
+        deadlines_url = reverse("worksites:deadlines")
         found = OfficeSites(
             running=len(running),
             running_url=f"{list_url}?etat=en-cours",
             to_invoice=len(finished),
+            late=late,
+            deadlines_url=deadlines_url,
         )
         if not boxes:
             return found
-        return OfficeSites(
-            running=found.running,
-            running_url=found.running_url,
-            to_invoice=found.to_invoice,
-            deadlines_box=Box(DEADLINES_BOX, {"lines": deadlines(today), "list_url": list_url}),
+        lines = deadlines(today)
+        return replace(
+            found,
+            deadlines_box=Box(
+                DEADLINES_BOX,
+                {
+                    "lines": lines[:DEADLINES_READ],
+                    "total": len(lines),
+                    "list_url": deadlines_url,
+                    "shown": DEADLINE_ROWS,
+                    "tall": DEADLINE_ROWS + MORE_ROWS,
+                },
+            ),
             running_box=Box(
                 RUNNING_BOX,
                 {
                     "cards": _running_cards(running, today),
+                    "shown": RUNNING_ROWS,
                     "count": len(running),
                     "list_url": found.running_url,
                 },
@@ -152,9 +183,11 @@ class Provider:
     def field(self, user, today: date) -> FieldSites:
         """Ses étapes d'aujourd'hui à ``AHEAD`` et ses étapes en retard (équipes dont il fait
         partie, D-272), lues ensemble : deux requêtes, quel que soit leur nombre."""
-        ahead = Q(step__start_date__lte=today + AHEAD, step__end_date__gte=today)
+        # Terminée avant sa date, une étape ne tient plus les jours suivants (R33-10, D-672).
+        ahead = Q(step__start_date__lte=today + AHEAD, counted_until__gte=today)
         late = Q(step__done_at__isnull=True, step__end_date__lt=today)
-        found = _spans(_links().filter(ahead | late, user=user), today)
+        links = _links().alias(counted_until=step_last_day("step__"))
+        found = _spans(links.filter(ahead | late, user=user), today)
         overdue = sorted(
             (span for span in found if span.end < today),
             key=lambda span: (span.end, span.start, span.key),
@@ -180,16 +213,31 @@ def _invoice_box(finished, today: date) -> Box:
 
 
 def _running_cards(running, today: date) -> list[sheets.Card]:
-    """Trois chantiers en cours au plus, ceux dont la fin prévue est la plus proche (FR-052)."""
+    """Trois chantiers en cours, ceux dont la fin prévue est la plus proche (FR-052), et deux de
+    plus pour un écran assez haut (décision 30) : le gabarit marque ceux après ``RUNNING_ROWS``."""
     cards = [sheets.card(row, today, office=True) for row in running]
     cards.sort(key=lambda card: (card.last_day or today, card.number))
-    return cards[:RUNNING_ROWS]
+    return cards[: RUNNING_ROWS + MORE_ROWS]
+
+
+def _late_visits(today: date) -> Intervention | None:
+    """La visite d'entretien en retard depuis le plus longtemps, avec leur nombre (``total``)."""
+    late = Intervention.objects.filter(overdue.late_visit(today))
+    return late.annotate(total=Window(Count("pk"))).order_by("due_date", "pk").first()
 
 
 class Deadline:
-    """Une ligne de « Échéances chantiers » : chantier, étape, date de fin, retard."""
+    """Une ligne de « Échéances chantiers » : chantier, étape, date de fin, retard ; ou une offre
+    à rendre (spécification 025, R8) : son titre, sa date et sa fiche ; ou les entretiens en
+    retard (``visits``, D-780)."""
 
-    def __init__(self, step: Step, today: date):
+    offer = False
+    visits = False
+    title = ""
+
+    def __init__(self, step: Step | None, today: date):
+        if step is None:
+            return
         self.number = step.worksite.number
         self.worksite = step.worksite.name
         self.step = step.label
@@ -197,10 +245,38 @@ class Deadline:
         self.late = step.end_date < today
         self.url = reverse("worksites:detail", args=[self.number])
 
+    @classmethod
+    def of_offer(cls, meeting, today: date) -> Deadline:
+        line = cls(None, today)
+        line.offer = True
+        line.number = ""
+        line.title = meeting.title
+        line.end = meeting.start_date
+        line.late = meeting.start_date < today
+        line.url = reverse("planning:meeting", args=[meeting.pk])
+        return line
+
+    @classmethod
+    def of_visits(cls, oldest: Intervention, today: date) -> Deadline:
+        """Une visite en retard : sa fiche ; plusieurs : « À planifier », où elles sont en tête."""
+        line = cls(None, today)
+        line.visits, line.number, line.late = True, "", True
+        line.end = oldest.due_date
+        if oldest.total == 1:
+            line.title = f"Entretien – {oldest.title}"
+            line.url = reverse("interventions:detail", args=[oldest.number])
+        else:
+            line.title = f"{oldest.total} entretiens à planifier"
+            line.url = reverse("interventions:list")
+        return line
+
 
 def deadlines(today: date) -> list[Deadline]:
-    """Étapes à finir des chantiers ni annulés ni facturés : en retard d'abord (leur fin est
-    passée), puis par date de fin ; trois au plus (FR-051, D-207)."""
+    """Toutes les étapes à finir des chantiers ni annulés ni facturés, offres à rendre ni rendues ni
+    retirées (spécification 025, FR-012) et entretiens en retard, sur une seule ligne (R08-10,
+    D-780) : en retard d'abord (leur date est passée), puis par date ; une étape avant une offre
+    du même jour. Le tableau de bord en montre les premières, la page « Échéances » toutes (recette
+    R26-3, D-829)."""
     steps = (
         Step.objects.filter(
             removed_at__isnull=True,
@@ -209,6 +285,12 @@ def deadlines(today: date) -> list[Deadline]:
             worksite__invoice_reference="",
         )
         .select_related("worksite")
-        .order_by("end_date", "start_date", "pk")[:DEADLINE_ROWS]
+        .order_by("end_date", "start_date", "pk")
     )
-    return [Deadline(step, today) for step in steps]
+    lines = [Deadline(step, today) for step in steps]
+    offers = meetings.open_offers()
+    lines += [Deadline.of_offer(offer, today) for offer in offers]
+    if late := _late_visits(today):
+        lines.append(Deadline.of_visits(late, today))
+    lines.sort(key=lambda line: (line.end, line.offer))
+    return lines

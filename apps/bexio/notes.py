@@ -27,13 +27,13 @@ def guard(request):
     return True, bexio_connection.current(request)
 
 
-def invoice_notes(request, *, intervention):
+def invoice_notes(request, *, intervention, part):
     active, _connection = guard(request)
     if not active:
         return NOTHING
     from . import pages
 
-    return pages.intervention_note(request, intervention)
+    return pages.intervention_note(request, intervention, part)
 
 
 def invoice_header(request):

@@ -34,6 +34,9 @@ TEAM = ("Démo Technicien", "Démo Technicien 2")
 PHONE = {"width": 390, "height": 844}
 NARROW = {"width": 320, "height": 700}
 WEEKS_SEARCHED = 4
+# Un numéro en bouton, ajouté après le titre.
+PHONE_LINK = """(title) => title.insertAdjacentHTML(
+  "afterend", '<a class="button call" href="tel:+41220000000">Appeler</a>')"""
 # Pire cas des mots longs : le 19.12.2026, un tirage de lettres larges débordait à 320 px en CI
 # (polices du serveur de CI, plus larges qu'en local). Un seul mot de 30 lettres, sans coupure
 # possible : la plus large des majuscules, puis la plus large des minuscules.
@@ -123,6 +126,31 @@ def _accessible(page: Page) -> None:
     assert not serious, results.generate_report()
 
 
+def _finish_button(page: Page, rank: int):
+    """« Terminer l'étape n » : sur sa ligne pour l'étape où l'on travaille, sinon dans « ⋯ »
+    (D-803), ouvert ici."""
+    button = page.get_by_role("button", name=f"Terminer l'étape {rank}")
+    if not button.is_visible():
+        page.locator(".ws-step").nth(rank - 1).locator(".ws-gestures > summary").click()
+    return button
+
+
+def _reopen_is_in_the_menu(page: Page, rank: int) -> None:
+    """D-803 (s1-10) : une étape terminée n'a que « ⋯ », 44 px, sur la ligne de son rang ; il
+    s'ouvre dans la carte, avec « Rouvrir »."""
+    step = page.locator(".ws-step").nth(rank - 1)
+    dots = step.locator(".ws-gestures > summary")
+    title, box = step.locator(".ws-step-rank").bounding_box(), dots.bounding_box()
+    assert min(box["width"], box["height"]) >= 44
+    assert box["y"] <= title["y"] + title["height"] / 2 <= box["y"] + box["height"]
+    button = step.get_by_role("button", name=f"Rouvrir l'étape {rank}")
+    expect(button).to_have_count(0)
+    dots.click()
+    expect(button).to_be_visible()
+    assert button.bounding_box()["height"] >= 44
+    dots.click()
+
+
 def _fits_narrow(page: Page) -> None:
     """Aucun défilement horizontal sur le plus petit téléphone (320 px), puis retour à 390."""
     page.set_viewport_size(NARROW)
@@ -152,7 +180,8 @@ def _worksites(page: Page) -> None:
 
 def _create(page: Page, token: str, name: str) -> str:
     _worksites(page)
-    page.locator("main").get_by_role("link", name="Nouveau chantier").click()
+    # Une liste vide a aussi « Nouveau chantier » dans sa carte (D-535) : celui de l'en-tête.
+    page.locator("main").get_by_role("link", name="Nouveau chantier").first.click()
     expect(page.get_by_role("heading", name="Nouveau chantier")).to_be_visible()
     page.get_by_label(_label("Nom du chantier")).fill(name)
     page.get_by_label(_label("Nom ou raison sociale")).fill(f"Famille {token}")
@@ -161,8 +190,8 @@ def _create(page: Page, token: str, name: str) -> str:
     page.get_by_label(_label("N°")).fill("3")
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
-    page.get_by_label(_label("Référence du devis (bexio)")).fill(f"DEV-{token}")
-    page.get_by_label(_label("Montant du devis (CHF)")).fill("45000")
+    page.get_by_label(_label("Référence du devis (bexio) (facultatif)")).fill(f"DEV-{token}")
+    page.get_by_label(_label("Montant du devis (CHF) (facultatif)")).fill("45000")
     for member in TEAM:
         page.get_by_label(member, exact=True).check()
     _accessible(page)
@@ -176,7 +205,7 @@ def _create(page: Page, token: str, name: str) -> str:
 def _add_step(page: Page, label: str, start: date, end: date) -> None:
     page.get_by_role("link", name="Ajouter une étape").click()
     expect(page.get_by_role("heading", name="Nouvelle étape")).to_be_visible()
-    page.get_by_label(_label("Libellé de l'étape")).fill(label)
+    page.get_by_label(_label("Nom de l'étape")).fill(label)
     page.get_by_label(_label("Début")).fill(start.isoformat())
     page.get_by_label(_label("Fin")).fill(end.isoformat())
     for member in TEAM:
@@ -190,7 +219,8 @@ def _bars_week(page: Page, first: date, bar: re.Pattern) -> None:
     sans fermeture complète (une fermeture de l'entreprise n'est jamais « occupée », D-271)."""
     for week in range(WEEKS_SEARCHED):
         page.goto(f"{BASE_URL}/planning/?semaine={(first + timedelta(weeks=week)).isoformat()}")
-        if page.locator(".planning").get_by_role("link", name=bar).count():
+        # La grille dès 768 px, la liste par jour au téléphone (R-135) : celle qui se voit.
+        if page.locator(".planning, .plan-days").get_by_role("link", name=bar).count():
             return
     pytest.fail("Aucune barre verte de l'étape au planning du bureau.")
 
@@ -263,6 +293,13 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
     # Une barre verte sur la ligne de chacun des deux intervenants (FR-020).
     _bars_week(page, first, bar)
     for member in TEAM:
+        if screen == "telephone":
+            # R-135 : au téléphone, la semaine se lit par jour ; l'étape y est une fois par jour,
+            # avec toute son équipe.
+            link = page.locator(".plan-days").get_by_role("link", name=bar).first
+            expect(link).to_be_visible()
+            expect(link).to_contain_text(member)
+            continue
         row = page.locator(".planning tbody tr").filter(
             has=page.get_by_role("rowheader", name=member, exact=True)
         )
@@ -270,11 +307,12 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
     assert _no_horizontal_scroll(page)
     _accessible(page)
 
-    # Au jour : « Sur chantier », jamais « Disponible » (FR-021) ; au mois : le repère vert.
+    # Au jour : « Sur chantier », jamais « Disponible » (FR-021) ; au mois : le repère au casque.
     day = _on_site_day(page, first, f"Sur chantier : {name} – {step}")
     _screen_ok(page, f"/planning/jour/?jour={day.isoformat()}", screen)
     _screen_ok(page, f"/planning/mois/?mois={day:%Y-%m}", screen)
-    expect(page.get_by_text("Repère vert : sur chantier.")).to_be_attached()
+    # D-521 : le repère du chantier se désigne par sa forme (un casque), plus par sa couleur.
+    expect(page.get_by_text("Repère avec un casque : sur chantier.")).to_be_attached()
     # La phrase du jour, et non un repère vert visible : le planning de démonstration remplit
     # chaque jour du mois en cours (seed_demo_planning) et la case montre d'abord qui est en
     # intervention ; le vert passe alors dans « +n ». Le premier mois qui finit un dimanche
@@ -309,12 +347,14 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
 
     # Le premier les termine sans photo : rappel, sans blocage (FR-012) ; le chantier est terminé.
     for rank, label in enumerate((step, f"Colonnes {token}", f"Finitions {token}"), start=1):
-        page.get_by_role("button", name=f"Terminer l'étape {rank}").click()
+        _finish_button(page, rank).click()
         expect(page.get_by_role("heading", name="Étape sans photo")).to_be_visible()
         if rank == 1:
             _accessible(page)
         page.get_by_role("button", name="Terminer quand même").click()
         expect(page.get_by_text(f"Étape « {label} » terminée.")).to_be_visible()
+        if rank == 1 and screen == "telephone":
+            _reopen_is_in_the_menu(page, 1)
     expect(page.locator(".ws-head")).to_contain_text("Terminé")
     if screen == "telephone":
         _fits_narrow(page)
@@ -356,7 +396,7 @@ def _links(page: Page, path: str, selector: str) -> list[str]:
 
 def _observe(page: Page, sheet: str, text: str) -> None:
     page.goto(f"{BASE_URL}{sheet}observations/nouvelle/")
-    page.get_by_label(_label("Votre remarque")).fill(text)
+    page.get_by_label(_label("Votre observation")).fill(text)
     page.get_by_role("button", name="Enregistrer l'observation").click()
     expect(page.get_by_text("Observation enregistrée.")).to_be_visible()
 
@@ -373,13 +413,22 @@ def _photo(page: Page, sheet: str, step: str) -> None:
 
 def _document(page: Page, sheet: str, word: str) -> None:
     page.goto(f"{BASE_URL}{sheet}documents/ajouter/?nature=plan")
-    page.get_by_label(_label("Fichier (PDF ou image)")).set_input_files(
+    # Plusieurs fichiers à la fois : « Choisir des fichiers », comme la rubrique (C-G11, D-409).
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(
         files=[{"name": f"{word}.pdf", "mimeType": "application/pdf", "buffer": PDF}]
     )
-    page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {word}")
+    page.get_by_label(_label("Titre (facultatif)")).fill(f"Plan {word}")
     page.get_by_label("Montré à l'équipe").check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(page.get_by_text(f"« Plan {word} » ajouté.")).to_be_visible()
+    # Son fichier sur une seule ligne, sa fin lisible (« Wmm…mmmm.pdf »).
+    page.goto(f"{BASE_URL}{sheet}?onglet=plans")
+    name = page.locator(".ws-doc .file-name")
+    expect(name.locator(".file-name-end")).to_be_visible()
+    box, sheet_box = name.bounding_box(), page.locator(".ws-doc").bounding_box()
+    assert box["x"] + box["width"] <= sheet_box["x"] + sheet_box["width"]
+    lines = "(n) => n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)"
+    assert round(name.evaluate(lines)) == 1
 
 
 @pytest.mark.browser_context_args(viewport=NARROW)
@@ -445,13 +494,13 @@ def test_long_words_never_scroll_sideways(page: Page):
         _narrow(page, path, wide)
     # La première étape, sans photo, passe par le rappel ; la seconde a la sienne.
     page.goto(f"{BASE_URL}{sheet}")
-    page.get_by_role("button", name="Terminer l'étape 1").click()
+    _finish_button(page, 1).click()
     expect(page.get_by_role("heading", name="Étape sans photo")).to_be_visible()
     _narrow(page, "", wide)
     page.get_by_role("button", name="Terminer quand même").click()
     expect(page.get_by_text(f"Étape « {WIDE} » terminée.")).to_be_visible()
     _narrow(page, "", wide)
-    page.get_by_role("button", name="Terminer l'étape 2").click()
+    _finish_button(page, 2).click()
     expect(page.get_by_text(f"Étape « {current} » terminée.")).to_be_visible()
     expect(page.locator(".ws-head")).to_contain_text("Terminé")
     _narrow(page, "", wide)
@@ -468,3 +517,190 @@ def test_long_words_never_scroll_sideways(page: Page):
     _narrow(page, "", wide)
     logout(page)
     assert not wide, wide
+
+
+PHONES = ({"width": 440, "height": 956}, {"width": 390, "height": 844})
+PERIODS_ON_ONE_LINE = """[...document.querySelectorAll('.ws-step .stp-period')].every(period => {
+    const rects = period.getClientRects();
+    const line = period.closest('.ws-line').getBoundingClientRect();
+    return rects.length === 1 && rects[0].right <= line.right + 0.5;
+})"""
+
+
+def test_the_current_step_shows_on_arrival_on_a_phone(page: Page):
+    """Haut de la fiche au téléphone, rapproché de s1-10 : à 440 × 956 (le plus grand iPhone),
+    trois étapes et les quatre tuiles se voient en entier à l'arrivée (R31-5, R33-9, D-803) ; à
+    390 × 844, le titre, les dates et la pastille de l'étape en cours, la deuxième. Deux photos
+    sur les deux premières étapes, comme la maquette ; onglets sur une ligne ; rien ne défile de
+    côté."""
+    today = _today()
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    done, current = f"Dépose {token}", f"Colonnes {token}"
+    _login(page, "bureau.demo")
+    number = _create(page, token, f"Rénovation {token}")
+    sheet = f"/chantiers/{number}/"
+    _add_step(page, done, today - timedelta(days=6), today - timedelta(days=2))
+    _add_step(page, current, today - timedelta(days=1), today + timedelta(days=5))
+    _add_step(page, f"Appareillage {token}", today + timedelta(days=6), today + timedelta(days=9))
+    for step in (done, done, current, current):
+        _photo(page, sheet, step)
+    page.goto(f"{BASE_URL}{sheet}")
+    _finish_button(page, 1).click()
+    expect(page.get_by_text(f"Étape « {done} » terminée.")).to_be_visible()
+    logout(page)
+
+    _login(page, "technicien.demo")
+    for size in PHONES:
+        page.set_viewport_size(size)
+        page.goto(f"{BASE_URL}{sheet}")
+        bar = page.locator(".tabbar").bounding_box()["y"]
+        step = page.locator(".ws-step--current")
+        expect(step).to_contain_text(current)
+        if size["width"] == 440:
+            tiles = page.locator(".ws-main .ws-actions")
+            expect(tiles.locator(".ws-action")).to_have_count(4)
+            box = tiles.bounding_box()
+            assert box["y"] + box["height"] <= bar
+        else:
+            for part in (".ws-step-title", ".ws-step-body > .ws-line", ".ws-step-state .status"):
+                box = step.locator(part).first.bounding_box()
+                assert box["y"] + box["height"] <= bar, part
+            _accessible(page)
+        assert page.evaluate(
+            "[...document.querySelectorAll('.ws-tab')].every(t => t.scrollWidth <= t.clientWidth)"
+        )
+        # La période d'une étape tient sur une ligne (détail de s1-10) : un seul morceau de texte,
+        # qui ne dépasse pas de sa ligne, pour chacune des trois étapes.
+        expect(page.locator(".ws-step .stp-period")).to_have_count(3)
+        assert page.evaluate(PERIODS_ON_ONE_LINE), size
+        assert _no_horizontal_scroll(page)
+
+
+GESTURES_ABOVE_THE_TABS = """() => {
+  const list = document.querySelector('.ws-gestures[open] > .ws-gestures-list');
+  const bar = document.querySelector('.tabbar').getBoundingClientRect();
+  return list && list.getBoundingClientRect().bottom <= bar.top;
+}"""
+JUST_ABOVE_THE_TABS = """(dots) => window.scrollBy(0, dots.getBoundingClientRect().bottom + 8
+  - document.querySelector('.tabbar').getBoundingClientRect().top)"""
+
+
+def test_the_gestures_come_into_view_and_the_notes_stay_folded(page: Page):
+    """D-803, au téléphone : « ⋯ » ouvert tout en bas de l'écran amène ses gestes au-dessus des
+    onglets, sans perdre « ⋯ » de vue ; de retour sur « Étapes » par un onglet (échange HTMX), les
+    observations sont encore repliées. À l'ordinateur, elles restent ouvertes."""
+    today = _today()
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    number = _create(page, token, f"Cuisine {token}")
+    sheet = f"/chantiers/{number}/"
+    for rank in range(4):
+        _add_step(page, f"Pose {rank} {token}", today, today + timedelta(days=rank))
+    _observe(page, sheet, f"Vanne à revoir {token}")
+
+    page.set_viewport_size(PHONES[0])
+    page.goto(f"{BASE_URL}{sheet}")
+    dots = page.locator(".ws-step").last.locator(".ws-gestures > summary")
+    dots.evaluate(JUST_ABOVE_THE_TABS)
+    dots.click()
+    page.wait_for_function(GESTURES_ABOVE_THE_TABS, timeout=5000)
+    assert dots.bounding_box()["y"] >= 0
+
+    notes = page.locator(".ws-step-notes")
+    for width, folded in ((PHONES[0], True), ({"width": 1280, "height": 800}, False)):
+        page.set_viewport_size(width)
+        page.goto(f"{BASE_URL}{sheet}")
+        for _ in range(2):  # à l'arrivée, puis de retour par les onglets
+            expect(page.locator(".ws-step-notes:not([open])")).to_have_count(1 if folded else 0)
+            expect(notes).to_have_count(1)
+            page.locator(".ws-tab", has_text="Photos").click()
+            expect(notes).to_have_count(0)
+            page.locator(".ws-tab", has_text="Étapes").click()
+            expect(notes).to_have_count(1)
+        expect(page.locator(".ws-step-notes:not([open])")).to_have_count(1 if folded else 0)
+    logout(page)
+
+
+def test_a_priced_document_says_why_the_team_cannot_see_it(page: Page):
+    """Recette R34-1 : « Contient des prix » coché, « Montré à l'équipe » est grisé et la raison
+    est écrite avec les deux choix ; décochée, l'aide du groupe revient."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    number = _create(page, token, f"Atelier {token}")
+    page.goto(f"{BASE_URL}/chantiers/{number}/documents/ajouter/")
+    choices = page.get_by_role("group", name="Visibilité")
+    prices = page.get_by_label(_label("Contient des prix"))
+    office, team = (
+        choices.get_by_label(name, exact=True) for name in ("Bureau seulement", "Montré à l'équipe")
+    )
+    usual = "Montré à l'équipe : l'équipe du chantier le voit au téléphone."
+    why = "Montré à l'équipe : impossible avec des prix."
+    colour = "(input) => getComputedStyle(input.closest('label')).color"
+    expect(choices).to_contain_text(usual)
+    assert team.evaluate(colour) == office.evaluate(colour)
+    prices.check()
+    expect(team).to_be_disabled()
+    expect(choices).to_contain_text(why)
+    expect(choices).not_to_contain_text(usual)
+    assert team.evaluate(colour) != office.evaluate(colour)
+    _accessible(page)
+    prices.uncheck()
+    expect(team).to_be_enabled()
+    expect(choices).to_contain_text(usual)
+    expect(choices).not_to_contain_text(why)
+    logout(page)
+
+
+def test_the_usual_steps_open_apart_and_keep_the_new_worksite(page: Page):
+    """Relecture iOS R-127 (D-539) : « Modifier la liste des étapes habituelles », dans « Nouveau
+    chantier », s'ouvre dans un nouvel onglet ; ce qui est déjà tapé reste dans le premier. La
+    page des étapes a son titre et sa flèche de retour, sans onglet seul au Bureau."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    _worksites(page)
+    # Une liste vide a aussi « Nouveau chantier » dans sa carte (D-535) : celui de l'en-tête.
+    page.locator("main").get_by_role("link", name="Nouveau chantier").first.click()
+    name = page.get_by_label(_label("Nom du chantier"))
+    name.fill(f"Villa {token}")
+    with page.expect_popup() as opened:
+        page.get_by_role(
+            "link", name=re.compile("Modifier la liste des étapes habituelles")
+        ).click()
+    usual = opened.value
+    heading = usual.get_by_role("heading", name="Étapes habituelles des chantiers", level=1)
+    expect(heading).to_be_visible()
+    expect(usual.locator("nav.section-tabs")).to_have_count(0)
+    expect(usual.locator(".page-head a.back")).to_have_count(1)
+    usual.close()
+    expect(page.get_by_role("heading", name="Nouveau chantier")).to_be_visible()
+    expect(name).to_have_value(f"Villa {token}")
+    logout(page)
+
+
+def test_the_paper_has_nothing_to_touch(page: Page):
+    """Imprimés, les chantiers, une fiche, le planning et le dépôt n'ont ni bouton, ni lien en
+    bouton, ni champ de recherche (recette du 22.12.2026) ; des filtres, seul celui qui est choisi
+    reste. Un numéro à appeler se lit encore."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    number = _create(page, token, f"Villa {token}")
+    touch = "main :is(button, .button, .link-button, input[type=search], .ws-actions a)"
+    for path in ("/chantiers/", f"/chantiers/{number}/", "/planning/", "/depot/"):
+        page.goto(f"{BASE_URL}{path}")
+        expect(page.locator(touch).filter(visible=True).first).to_be_visible()
+        page.emulate_media(media="print")
+        expect(page.locator(touch).filter(visible=True)).to_have_count(0)
+        page.emulate_media(media="screen")
+    page.goto(f"{BASE_URL}/chantiers/")
+    page.emulate_media(media="print")
+    chosen = page.locator(".filter-links a").filter(visible=True)
+    expect(chosen).to_have_text([re.compile("Actifs")])
+    page.locator("main h1").evaluate(PHONE_LINK)
+    expect(page.locator("main a.call")).to_be_visible()
+    # La semaine sur une feuille couchée : « Démo / Technicien », jamais « Technicie / n ».
+    page.set_viewport_size({"width": 1000, "height": 700})
+    page.goto(f"{BASE_URL}/planning/")
+    name = page.locator("table.planning th .worker-name", has_text=TEAM[0]).first
+    expect(name).to_be_visible()
+    lines = "(n) => n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)"
+    assert round(name.evaluate(lines)) <= 2

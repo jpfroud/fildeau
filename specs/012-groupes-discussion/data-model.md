@@ -78,3 +78,34 @@ Types ajoutés (texte de la cloche ; texte de l'appareil) :
 | `chat_added` | personne ajoutée (FR-017) | « Ajout à un groupe » ; nom du groupe lu à l'affichage pour un membre | « Ajout à un groupe » |
 
 Contraintes : la contrainte des types (`notifications_notification_kind_valid`) est refaite avec les deux valeurs ; contrainte unique partielle `(recipient, chat_group)` pour `kind = chat_message` et `read_at IS NULL` (une seule ligne non lue par personne et par groupe, D-235). Effacement : 90 jours après `created_at` (FR-008 de F2), comme les autres ; une ligne reprise remonte à l'heure du dernier message.
+
+## Compléments du 22.12.2026 (lot L7, rang 19 ; et rang 14, spec 018)
+
+### MessageFile : vidéos (D-510)
+
+`content_type` reçoit aussi `video/mp4` et `video/quicktime` : vidéo gardée telle quelle (ni réduite ni convertie), nom enregistré `discussions/<année>/<aléatoire>.mp4` ou `.mov` (extension du contenu reconnu, donnée par `core.video` : `core.uploads.EXTENSIONS` n'a pas les vidéos et ne change pas, `CheckedFile.extension` lèverait `KeyError` ; revue du 22.12.2026, Q1, D-518) ; `size` jusqu'à 50 Mo. La contrainte `chat_messagefile_type_valid` est refaite avec les quatre types. Propriété `is_video` (MP4 ou MOV) à côté de `is_photo`.
+
+### Group : archivé par Fildeau (spec 018, groupe de l'entreprise, D-513)
+
+`archived_by` peut rester vide pour un groupe archivé : le groupe d'une entreprise fermé la nuit par Fildeau (date de fin atteinte d'elle-même) n'a pas d'auteur. La contrainte `chat_group_archived_by_set` (les deux vides ou les deux remplis) est remplacée par `chat_group_archived_by_only_archived` : une personne seulement pour un groupe archivé (`archived_by IS NULL OR archived_at IS NOT NULL`). Rien ne lit `archived_by` hors des services d'archivage.
+
+### ThumbsUp (`chat_thumbsup`) : un pouce (D-511)
+
+| Champ | Type | Règle |
+|---|---|---|
+| `message` | → `Message`, CASCADE | un message (sorte `message`, non retiré : contrôlé par le service, sous le verrou du groupe) |
+| `user` | → `accounts.User`, PROTECT | le membre qui l'a mis ; jamais l'auteur du message (service) |
+| `created_at` | date et heure | défaut maintenant ; ordre des noms affichés |
+
+Contrainte unique `chat_thumbsup_unique` sur `(message, user)` : un seul pouce par personne et par message, même pour deux demandes simultanées. Le retrait d'un message efface ses pouces dans la même transaction. Ni notification, ni non-lu, ni journal, ni `Group.last_message_at`.
+
+### Lectures
+
+- Page, « Messages précédents », envoi et rafraîchissement : une lecture de plus, les pouces des messages montrés avec leurs comptes (index de la contrainte unique, sur `message`) ; nombre de lectures fixe quel que soit le nombre de messages ou de pouces. Seuls les pouces des messages non retirés sont lus (revue A6 : l'ancienne version retire un message sans effacer ses pouces).
+- Rafraîchissement : les pouces des messages d'identifiant au moins égal au plus ancien affiché (`depuis`, comme les retraits, research.md R2), dans l'historique de la personne (sous-traitant : depuis son arrivée).
+
+### Migration `chat.0002_videos_thumbs`
+
+| Contenu | Compatibilité (D-071) |
+|---|---|
+| contrainte des types des fichiers refaite (quatre types) ; contrainte d'`archived_by` relâchée ; table `ThumbsUp` | l'ancienne version n'écrit que des photos et des PDF, archive toujours avec une personne, ignore la table nouvelle. En retour arrière, une vidéo s'affiche comme un document marqué « PDF » (gabarit de l'ancienne version : lien vers le fichier, servi en entier), les pouces ne se voient plus, et un message retiré par l'ancienne version garde ses pouces en base : la nouvelle version ne les montre ni ne les compte (Lectures) ; rien ne casse. |

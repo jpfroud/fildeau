@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Employés{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -8,18 +9,20 @@
   {# initiales, nom et fonction, pastille de l'état du jour, chevron), puis les quatre tuiles. #}
   {# Identifiant, dernière connexion et double authentification : « Compte et accès » (D-201). #}
   {# Le Bureau ne voit que les employés actifs (revue R2). #}
-  <div class="list-bar">
+  <div class="list-bar emp-list-bar">
     {% include "core/_list_search.html" with label="Rechercher un employé" placeholder="Rechercher un employé…" %}
-    {% if direction %}<a class="button i-plus" href="{% url 'accounts:create' %}">Ajouter un employé</a>{% endif %}
+    {% if direction %}<a class="button i-plus" href="{% url 'staff:new' %}">Ajouter un employé</a>{% endif %}
   </div>
+  {# Au téléphone, les tuiles passent avant la liste (B-G15), sauf pendant une recherche. #}
+  <div{% if not search %} class="emp-list-page"{% endif %}>
   {% if rows %}
     <ul class="staff-list">
       {% for row in rows %}
         <li>
           <a class="person{% if not row.user.is_active %} person--off{% endif %}" href="{% url 'staff:detail' row.user.pk %}">
             {% include "staff/_avatar.html" with person=row.user url=row.photo_url %}
-            <span class="person-name"><span class="person-title">{{ row.user.display_name }}</span><span class="person-role">{{ row.subtitle }}</span></span>
-            <span class="status status--{{ row.state.tone }}">{{ row.state.label }}</span>
+            <span class="person-name"><span class="person-title">{{ row.user.display_name }}</span><span class="person-role">{{ row.subtitle }}{% if row.note %}{% dot %}{{ row.note }}{% endif %}</span></span>
+            {% include "staff/_presence.html" with state=row.state %}
           </a>
         </li>
       {% endfor %}
@@ -33,4 +36,5 @@
     <a class="staff-tile i-plane" href="{% url 'staff:leave' %}">Congés / Vacances</a>
     <a class="staff-tile i-aid" href="{% url 'planning:absences' %}">Absences</a>
   </nav>
+  </div>
 {% endblock %}

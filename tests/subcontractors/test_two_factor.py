@@ -75,8 +75,10 @@ def test_the_first_page_is_the_activation_and_says_why(newcomer):
     content = first.content.decode()
     assert CONTINUE in content
     # Ni le rappel du délai des comptes du bureau, ni « délai dépassé » : il n'en a aucun.
-    assert "la connexion sera refusée" not in content
+    assert "après cette date" not in content
     assert "délai" not in content.lower()
+    # Aucune autre page ne s'ouvre avant l'activation : ni retour ni « Annuler ».
+    assert "Annuler" not in content and 'class="back"' not in content
 
 
 CLOSED = ("home", "accounts:profile", "search", "staff:list", "accounts:list")

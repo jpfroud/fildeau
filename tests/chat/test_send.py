@@ -15,11 +15,12 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
 
-from apps.chat import files, notify, services
+from apps.chat import display, files, notify, services
 from apps.chat.models import Message, MessageFile
+from apps.core import office_files, video
 from apps.notifications.models import Kind as NotificationKind
 from apps.notifications.models import Notification
-from tests import factories
+from tests import factories, videos
 from tests.files import big_pdf, image, pdf
 
 pytestmark = pytest.mark.django_db
@@ -123,7 +124,10 @@ def test_photos_are_reduced_without_position_and_documents_kept(media, technicie
 @pytest.mark.parametrize(
     ("upload", "fragment"),
     [
-        (lambda: SimpleUploadedFile("IMG_0002.HEIC", HEIC), "« IMG_0002.heic » est une photo HEIC"),
+        (
+            lambda: SimpleUploadedFile("IMG_0002.HEIC", HEIC),
+            "«\u00a0IMG_0002.heic\u00a0» est une photo HEIC",
+        ),
         (lambda: SimpleUploadedFile("script.pdf", b"<script>alert(1)</script>"), "script.pdf"),
         (lambda: SimpleUploadedFile("vide.pdf", b""), "vide.pdf"),
         (lambda: image("anime.gif", fmt="GIF"), "anime.gif"),
@@ -259,6 +263,8 @@ def test_a_missing_or_reused_token_asks_to_reload(login_client, technicien, bure
     )
     assert response.status_code == 400
     assert json.loads(response.content)["errors"] == [services.STALE_FORM]
+    # Le script ajoute « Ouvrir la dernière version » (liste C2, R26-7).
+    assert json.loads(response.content)["latest"] is True
 
 
 def test_sending_to_an_archived_group_is_409(login_client, direction, technicien, group):
@@ -298,3 +304,71 @@ def test_a_refused_files_only_send_to_an_archived_group_keeps_nothing_to_copy(
     response = _send(login_client(technicien), group, text="   ")
     assert response.status_code in (400, 409)
     assert "chat-kept-text" not in response.content.decode()
+
+
+# Vidéos (lot L7, US6 ; FR-008, FR-027, D-510, revue R7 et Q1) ----------------------------------
+
+
+def test_mp4_and_mov_videos_are_kept_as_they_are(media, technicien, group):
+    sent = [videos.upload(videos.mp4()), videos.upload(videos.mov(), "IMG_0003.MOV", "")]
+    message = _post(group, technicien, uploads=sent).message
+    stored = list(message.files.order_by("position"))
+    assert [item.content_type for item in stored] == ["video/mp4", "video/quicktime"]
+    assert [item.original_name for item in stored] == ["visite.mp4", "IMG_0003.mov"]
+    assert [item.is_video for item in stored] == [True, True]
+    assert stored[0].file.name.endswith(".mp4") and stored[1].file.name.endswith(".mov")
+    assert "visite" not in stored[0].file.name and "IMG_0003" not in stored[1].file.name
+    assert stored[1].file.name.startswith("discussions/")
+    with default_storage.open(stored[1].file.name) as handle:
+        assert handle.read() == videos.mov()
+    assert display.preview(message, viewer=technicien) == "Vous : Vidéo"
+
+
+def _too_big_video():
+    upload = videos.upload(videos.mp4(), "longue.mp4")
+    upload.size = video.VIDEO_MAX_SIZE + 1
+    return upload
+
+
+@pytest.mark.parametrize(
+    ("upload", "expected"),
+    [
+        (_too_big_video, "La vidéo « longue.mp4 » dépasse 50 Mo : raccourcissez-la"),
+        (lambda: SimpleUploadedFile("faux.mp4", factories.FICTITIOUS_PDF), "faux.mp4"),
+        (lambda: videos.upload(videos.mp4(), "visite.mov"), "visite.mov"),
+        (
+            lambda: SimpleUploadedFile("note.txt", b"simple texte"),
+            video.UNKNOWN.format(name="note.txt"),
+        ),
+    ],
+    ids=["over-50-mb", "fake-mp4", "contrary-extension", "unknown-type"],
+)
+def test_refused_videos_write_nothing(media, technicien, group, upload, expected):
+    with pytest.raises(ValidationError) as found:
+        _post(group, technicien, text="Avec une vidéo", uploads=[upload()])
+    assert any(expected in text for text in found.value.messages)
+    assert not Message.objects.exists()
+    assert _stored(media) == []
+
+
+def test_200_megabytes_at_most_per_sending_with_the_message_of_documents(media, technicien, group):
+    heavy = []
+    for index in range(5):
+        upload = pdf(f"bon-{index}.pdf")
+        upload.size = 41 * 1024 * 1024
+        heavy.append(upload)
+    with pytest.raises(ValidationError) as found:
+        _post(group, technicien, uploads=heavy)
+    assert found.value.messages == [video.TOO_LARGE]
+    assert _stored(media) == []
+
+
+def test_an_unknown_type_gets_the_message_of_the_shared_rule(media, technicien, group):
+    """Une seule règle des vidéos (D-518) : son message ; « Documents » nomme en plus les
+    tableurs, qu'un groupe n'accepte pas (lot L5, D-489)."""
+    with pytest.raises(ValidationError) as found:
+        _post(group, technicien, uploads=[SimpleUploadedFile("note.txt", b"simple texte")])
+    assert found.value.messages == [video.UNKNOWN.format(name="note.txt")]
+    with pytest.raises(ValidationError) as in_documents:
+        office_files.check(SimpleUploadedFile("note.txt", b"simple texte"))
+    assert in_documents.value.messages == [office_files.UNKNOWN.format(name="note.txt")]

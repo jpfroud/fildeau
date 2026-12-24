@@ -1,6 +1,7 @@
 """Connexion avec la double authentification : délai, code, appareil reconnu (US1 à US3)."""
 
 import html
+import re
 from datetime import timedelta
 
 import pytest
@@ -61,6 +62,45 @@ def test_first_office_login_sets_the_deadline_and_reminds(bureau):
     assert 'href="/profil/double-authentification/"' in content
 
 
+def test_with_a_provisional_password_the_reminder_follows_the_change(make_user):
+    """Spécification 008, cas limites : « le changement passe d'abord ; le message de rappel
+    suit ». Posé à la connexion, le rappel paraissait sur la page imposée, où son lien ramenait
+    à cette même page : aucune autre ne s'ouvre avant le changement."""
+    make_user("nouveau.bureau", role="bureau", must_change_password=True)
+    client = Client()
+    assert post_login(client, "nouveau.bureau", PASSWORD).status_code == 302
+    for _ in range(2):  # la page imposée, puis rechargée
+        page = client.get("/", follow=True)
+        assert page.redirect_chain == [("/mot-de-passe/", 302)]
+        assert "Activez la double authentification" not in page.content.decode()
+    chosen = "Nouveau-Siphon-2027!"
+    page = client.post(
+        "/mot-de-passe/",
+        {"old_password": PASSWORD, "new_password1": chosen, "new_password2": chosen},
+        follow=True,
+    )
+    assert page.redirect_chain == [("/", 302)]
+    content = page.content.decode()
+    assert "Votre mot de passe a été modifié." in content
+    assert "Activez la double authentification avant le" in content
+    assert 'href="/profil/double-authentification/"' in content
+    # Ailleurs qu'à l'accueil, une fois par jour, comme après une connexion.
+    elsewhere = client.get("/interventions/").content.decode()
+    assert "Activez la double authentification" not in elsewhere
+
+
+def test_the_reminder_is_said_once_wherever_the_login_leads(bureau):
+    """Une connexion qui mène ailleurs qu'à l'accueil rappelle le délai sur cette page, une seule
+    fois ; à l'accueil, la phrase n'est jamais en double."""
+    client = Client()
+    assert _password(client, bureau, next_url="/profil/").url == "/profil/"
+    assert client.get("/profil/").content.decode().count("Activez la double auth") == 1
+    assert "Activez la double auth" not in client.get("/profil/").content.decode()
+    other = Client()
+    page = other.get(_password(other, bureau).url)
+    assert len(page.context["messages"]) == 1
+
+
 def test_later_logins_keep_the_first_deadline(bureau):
     post_login(Client(), "bureau.test", PASSWORD)
     first = TwoFactor.objects.get(user=bureau).deadline
@@ -79,7 +119,10 @@ def test_office_account_without_app_is_refused_after_the_deadline(bureau):
     assert _actions("auth.2fa_refused", "auth.login") == ["auth.2fa_refused"]
 
 
-def test_direction_is_refused_too_but_a_technician_never(direction, technicien):
+def test_direction_is_refused_too_but_a_technician_never(make_user, direction, technicien):
+    """Une autre personne de la Direction peut réinitialiser la sienne ; seule, elle l'active après
+    son mot de passe (``test_two_factor_alone.py``, D-720)."""
+    make_user("autre.direction", role="direction")
     past = timezone.now() - timedelta(days=1)
     TwoFactor.objects.create(user=direction, deadline=past)
     TwoFactor.objects.create(user=technicien, deadline=past)
@@ -140,6 +183,37 @@ def test_wrong_code_is_refused_and_journaled(clock, enroll, bureau):
     )
     assert not _signed_in(client)
     assert _actions("auth.2fa_failed") == ["auth.2fa_failed"]
+
+
+def _code_field(response) -> str:
+    (field,) = re.findall(r'<input[^>]*name="code"[^>]*>', response.content.decode())
+    return field
+
+
+def test_the_cursor_waits_in_the_code_field(clock, enroll, bureau):
+    """R58-8 : il fallait cliquer dans le champ à chaque connexion, alors que le code change toutes
+    les 30 secondes."""
+    enroll(bureau)
+    client = Client()
+    post_login(client, "bureau.test", PASSWORD)
+    field = _code_field(client.get(CODE_URL))
+    for attribute in (" autofocus", 'inputmode="numeric"', 'autocomplete="one-time-code"'):
+        assert attribute in field
+    # Code faux : il ne ressert pas, le champ vide attend celui qui s'affiche maintenant.
+    wrong = _code_field(client.post(CODE_URL, {"code": "000000"}))
+    assert " autofocus" in wrong and "value=" not in wrong
+    # Un chiffre oublié : ce qui est tapé reste, à corriger.
+    assert 'value="12345"' in _code_field(client.post(CODE_URL, {"code": "12345"}))
+
+
+def test_the_cursor_waits_for_a_recovery_code_too(enroll, bureau):
+    """Des lettres et des chiffres : le clavier habituel. Faux, il reste, à comparer au papier."""
+    enroll(bureau)
+    client = Client()
+    post_login(client, "bureau.test", PASSWORD)
+    field = _code_field(client.get(RECOVERY_URL))
+    assert " autofocus" in field and "inputmode" not in field
+    assert 'value="AAAAA-AAAAA"' in _code_field(client.post(RECOVERY_URL, {"code": "AAAAA-AAAAA"}))
 
 
 def test_badly_typed_code_is_a_form_error_and_not_counted(enroll, bureau):
@@ -215,7 +289,7 @@ def test_unreadable_secret_shows_a_message_never_an_error(clock, enroll, bureau)
     TwoFactor.objects.filter(user=bureau).update(secret="jeton-abime")
     response = client.post(CODE_URL, {"code": enrolled.code()})
     assert response.status_code == 200
-    assert "demandez à la direction de la réinitialiser" in response.content.decode()
+    assert "demandez à la Direction de la réinitialiser" in response.content.decode()
 
 
 # Code de secours ----------------------------------------------------------------------------
@@ -241,6 +315,19 @@ def test_last_recovery_codes_invite_to_make_new_ones(enroll, bureau):
     response = client.post(RECOVERY_URL, {"code": enrolled.codes[8]}, follow=True)
     content = response.content.decode()
     assert "il ne vous en reste que 1" in content
+    assert 'href="/profil/double-authentification/codes-de-secours/"' in content
+
+
+def test_the_last_recovery_code_says_that_none_is_left(enroll, bureau):
+    """R-74 (D-548) : jamais « que 0 »."""
+    enrolled = enroll(bureau)
+    for code in enrolled.codes[:9]:
+        two_factor.check_code(bureau, two_factor.normalize_recovery_code(code), "recovery")
+    client = Client()
+    post_login(client, "bureau.test", PASSWORD)
+    response = client.post(RECOVERY_URL, {"code": enrolled.codes[9]}, follow=True)
+    content = response.content.decode()
+    assert "Code de secours accepté ; c'était le dernier." in content
     assert 'href="/profil/double-authentification/codes-de-secours/"' in content
 
 

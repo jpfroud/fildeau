@@ -23,6 +23,11 @@ class MonthHours:
     extra: str
     url: str
 
+    @property
+    def has_extra(self) -> bool:
+        """Vrai s'il y a des heures en plus (« + 6 h ») : elles seules sont en vert."""
+        return self.extra.startswith("+")
+
 
 class EmptyProvider:
     """Sans app des heures : aucune carte."""

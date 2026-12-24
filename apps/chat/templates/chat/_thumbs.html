@@ -1,0 +1,16 @@
+{# Pouce d'un message (lot L7, FR-028, FR-029, D-511, D-517) : sur le message d'un autre, dans un groupe actif, un bouton (enfoncé : le sien est mis) ; sinon le nombre seul, quand il y en a. Deux noms écrits au plus, puis « et n autres » ; la liste entière au survol et pour les lecteurs d'écran. chat.js met à jour les mêmes éléments. #}
+{% with state=message.thumbs %}
+{% if not message.mine and group.is_active %}
+  <form class="chat-thumbs" method="post" action="{% url 'chat:thumbs_up' group.pk message.pk %}" data-thumbs="{{ message.pk }}" data-thumb>
+    {% csrf_token %}
+    <input type="hidden" name="pouce" value="{% if state.mine %}0{% else %}1{% endif %}">
+    <button type="submit" class="chat-thumb i-thumb" aria-pressed="{% if state.mine %}true{% else %}false{% endif %}"><span class="visually-hidden">Pouce</span> <span class="chat-thumb-count"{% if not state.count %} hidden{% endif %}>{{ state.count }}</span></button>
+    <span class="chat-thumb-names" title="{{ state.names }}"{% if not state.count %} hidden{% endif %}><span aria-hidden="true" data-shown>{{ state.shown }}</span><span class="visually-hidden" data-names>Pouces : {{ state.names }}</span></span>
+  </form>
+{% else %}
+  <p class="chat-thumbs chat-thumbs--read" data-thumbs="{{ message.pk }}"{% if not state.count %} hidden{% endif %}>
+    <span class="chat-thumb-read i-thumb"><span class="chat-thumb-count">{{ state.count }}</span></span>
+    <span class="chat-thumb-names" title="{{ state.names }}"><span aria-hidden="true" data-shown>{{ state.shown }}</span><span class="visually-hidden" data-names>Pouces : {{ state.names }}</span></span>
+  </p>
+{% endif %}
+{% endwith %}

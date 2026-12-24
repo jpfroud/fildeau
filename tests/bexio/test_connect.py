@@ -1,5 +1,6 @@
 """US1 : la Direction relie le compte bexio (FR-001 à FR-008, research.md R3, revue RV1)."""
 
+from html import unescape
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -146,6 +147,40 @@ def test_article_is_searched_then_read_again_before_being_kept(
     assert (connection.labour_article_id, connection.labour_article_code) == (501, "MO-01")
     assert bexio_fake.seen("/2.0/article/501")
     assert AuditEntry.objects.filter(action="bexio.article", new_value="MO-01").exists()
+
+
+def test_the_article_search_says_what_happened(bexio_on, bexio_fake, login_client, direction):
+    """Constat R57-12 : la recherche suit la frappe et garde « Chercher » ; sans résultat elle le
+    dit, une seule lettre ne demande rien à bexio, et une panne n'est jamais « aucun article »."""
+    client = login_client(direction)
+    finish(client, bexio_fake, start(client))
+
+    def found(text: str) -> str:
+        answer = client.get("/reglages/bexio/articles/", {"q": text})
+        page = unescape(answer.content.decode()).replace("\xa0", " ")
+        assert '<button type="submit" class="secondary">Chercher</button>' in page
+        return page[page.index('id="bx-found"') : page.index("</main>")]
+
+    assert "Aucun article bexio ne correspond à « introuvable »." in found("introuvable")
+    sent = len(bexio_fake.requests)
+    assert "Aucun article" not in found("m") and "Aucun article" not in found("")
+    assert len(bexio_fake.requests) == sent
+    bexio_fake.mode = "down"
+    failed = found("main")
+    assert "bexio ne répond pas pour l'instant." in failed and "Aucun article" not in failed
+
+
+def test_typing_after_a_lost_access_opens_the_tab_again(
+    bexio_on, bexio_fake, login_client, direction
+):
+    """L'accès retiré dans bexio se découvre pendant la frappe : la page se rouvre et le dit, au
+    lieu d'une liste qui se vide sans un mot."""
+    client = login_client(direction)
+    finish(client, bexio_fake, start(client))
+    bexio_fake.mode = "unauthorized"
+    answer = client.get("/reglages/bexio/articles/", {"q": "main"}, headers={"HX-Request": "true"})
+    assert answer.headers["HX-Redirect"] == SETTINGS
+    assert "Connexion à renouveler" in client.get(SETTINGS).content.decode()
 
 
 @pytest.mark.parametrize("posted", ["²", "١", "1" * 5000, "-3", "0", ""])

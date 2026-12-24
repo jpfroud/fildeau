@@ -3,18 +3,20 @@
 {% block content %}
   <div class="page-head">
     {% include "interventions/billing/_back.html" %}
-    <h1 class="i-wrench">Journal de l'intervention {{ intervention.number }}</h1>
+    <h1 class="i-wrench"><span>Journal de l'intervention <span class="nobr">{{ intervention.number }}</span></span></h1>
   </div>
   <p class="hint">Toutes les modifications de l'intervention et de ses pièces jointes, la plus récente d'abord. Rien ne s'y efface.</p>
   {% if rows %}
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Journal, défilement horizontal">
-      <table class="journal">
-        <thead>
-          <tr><th scope="col">Date</th><th scope="col">Qui</th><th scope="col">Action</th><th scope="col">Élément</th><th scope="col">Avant</th><th scope="col">Après</th></tr>
+    {% include "interventions/billing/_pages.html" with at_top=True %}
+    {# Un changement par ligne, « avant → après » (N-F8, liste t1 n° 20) : plus de défilement de côté. #}
+    <div class="table-wrap">
+      <table class="journal" role="table">
+        <thead role="rowgroup">
+          <tr role="row"><th scope="col" role="columnheader">Date</th><th scope="col" role="columnheader">Qui</th><th scope="col" role="columnheader">Action</th><th scope="col" role="columnheader">Élément</th><th scope="col" role="columnheader">Avant</th><th scope="col" role="columnheader">Après</th></tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {% for row in rows %}
-            <tr><td>{{ row.at|date:"d.m.Y à H:i" }}</td><td>{{ row.who }}</td><td>{{ row.action }}</td><td>{{ row.field }}</td><td>{{ row.old|linebreaksbr }}</td><td>{{ row.new|linebreaksbr }}</td></tr>
+            <tr role="row"><td role="cell">{{ row.at|date:"d.m.Y à H:i" }}</td><td role="cell">{{ row.who }}</td><td role="cell">{{ row.action }}</td><td role="cell">{{ row.field }}</td><td role="cell">{{ row.old|linebreaksbr }}</td><td role="cell">{{ row.new|linebreaksbr }}{% if row.prints %}<details class="journal-prints"><summary>Empreintes</summary><ul>{% for value in row.prints %}<li>{{ value }}</li>{% endfor %}</ul></details>{% endif %}</td></tr>
           {% endfor %}
         </tbody>
       </table>

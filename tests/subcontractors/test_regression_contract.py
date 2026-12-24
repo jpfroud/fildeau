@@ -21,7 +21,7 @@ from apps.staff.models import Employee
 from apps.staff.search import EmployeeSearch
 from apps.worksites import files
 from apps.worksites.models import DocumentKind
-from tests import factories
+from tests import factories, pages
 from tests import files as test_files
 from tests.conftest import PASSWORD, post_login
 from tests.worksites import make
@@ -80,11 +80,12 @@ def test_2_technician_sees_his_worksites_and_404_elsewhere(login_client, technic
     assert client.get(reverse("worksites:detail", args=[other.number])).status_code == 404
 
 
-def test_2_technician_detail_keeps_its_boxes(login_client, technicien, sites):
+def test_2_technician_detail_keeps_its_building_documents(login_client, bureau, technicien, sites):
     in_step = sites[2]
+    factories.document(bureau, building=in_step.building, label="Notice", team_visible=True)
     url = reverse("worksites:detail", args=[in_step.number])
     page = login_client(technicien).get(url, {"onglet": "documents"}).content.decode()
-    assert "Documents de l'immeuble" in page or "Documents de l&#x27;immeuble" in page
+    assert "Documents (1)" in page and "Notice" in page and "Immeuble" in page
 
 
 def test_2_technician_files_answer_as_before(login_client, bureau, technicien, sites):
@@ -205,7 +206,7 @@ def test_7_groups_and_members_are_unchanged_for_the_staff(
     for user in (bureau, technicien):
         client = login_client(user)
         assert "Equipe Membres" in client.get(reverse("chat:groups")).content.decode()
-    manager_page = login_client(bureau).get(members_url).content.decode()
+    manager_page = pages.as_read(login_client(bureau).get(members_url).content.decode())
     assert "Tom Terrain" in manager_page and "Technicien · ajouté par" in manager_page
     assert "Retirer" in manager_page and "Ajouter des membres" in manager_page
     member_page = login_client(technicien).get(members_url).content.decode()

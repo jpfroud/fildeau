@@ -4,23 +4,23 @@
 {% block top_search %}{% endblock %}
 {% block content %}
   <h1 class="page-title i-helmet">Chantiers</h1>
-  {# Onglet « Sous-traitants » de la rubrique « Chantiers » (FR-007, D-304), au style des listes de s1-16 comme la liste des chantiers : onglets de la rubrique, puis filtres en pastilles, recherche et « Ajouter un sous-traitant » ; une rangée par personne (initiales, nom, entreprise et métier, chantiers et double authentification, fin d'accès en mots, chevron). #}
-  <div class="list-bar">{% section_tabs %}</div>
-  <div class="list-bar ws-list-bar sub-list-bar">
-    <nav class="filter-links ws-filters" aria-label="Filtrer les sous-traitants">
-      {% for name, label, count in filters %}
-        <a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>
-      {% endfor %}
-    </nav>
-    <form method="get" role="search" class="list-search list-search--bar i-search">
+  {# Onglet « Sous-traitants » de la rubrique « Chantiers » (FR-007, D-304), au style des listes de s1-16 comme la liste des chantiers : onglets de la rubrique, recherche et « Ajouter un sous-traitant », puis filtres (R-48, D-409) ; une rangée par personne (initiales, nom, entreprise et métier, chantiers et double authentification, fin d'accès en mots, chevron). #}
+  <div class="list-bar">
+    {% section_tabs %}
+    <form method="get" role="search" class="list-search list-search--bar list-search--long i-search">
       <input type="hidden" name="etat" value="{{ chosen }}">
       <label class="visually-hidden" for="id_q">Rechercher un sous-traitant</label>
       <input type="search" id="id_q" name="q" value="{{ query }}" maxlength="100" placeholder="Rechercher un sous-traitant…">
       {% if query %}<a class="list-search-clear" href="?etat={{ chosen }}">Effacer<span class="visually-hidden"> la recherche</span></a>{% endif %}
     </form>
-    <a class="button i-plus" href="{% url 'subcontractors:create' %}">Ajouter un sous-traitant</a>
+    {# « Ajouter » tient à droite des filtres et de la recherche sur tablette ; le nom complet reste pour les lecteurs d'écran (relecture iPad R-121, D-539). #}
+    <a class="button i-plus" href="{% url 'subcontractors:create' %}">Ajouter<span class="visually-hidden"> un sous-traitant</span></a>
   </div>
+  <nav class="filter-links" aria-label="Filtrer les sous-traitants">
+    {% for name, label, count in filters %}<a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }} ({{ count|count_text }})</a>{% endfor %}
+  </nav>
   {% if rows %}
+    {% include "interventions/billing/_pages.html" with query=page_query at_top=True %}
     <ul class="staff-list">
       {% for row in rows %}{% include "subcontractors/_row.html" %}{% endfor %}
     </ul>
@@ -28,6 +28,7 @@
   {% elif query %}
     <p>Aucun sous-traitant ne correspond à « {{ query }} ».</p>
   {% else %}
-    <p>Aucun sous-traitant à afficher.{% if chosen == "actifs" %} Ajoutez le premier avec « Ajouter un sous-traitant ».{% endif %}</p>
+    {# Liste vide en carte, le bouton dedans (D-535, point 11 de f4 ; style : branche du look). #}
+    <div class="card empty-state"><span class="row-icon i-helmet" aria-hidden="true"></span><p>Aucun sous-traitant à afficher.</p>{% if chosen == "actifs" %}<a class="button secondary" href="{% url 'subcontractors:create' %}">Ajouter<span class="visually-hidden"> un sous-traitant</span></a>{% endif %}</div>
   {% endif %}
 {% endblock %}

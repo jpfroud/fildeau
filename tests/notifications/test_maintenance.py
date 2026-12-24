@@ -7,6 +7,8 @@ seulement : ni objet, ni lieu (FR-007, FR-018, TM-053). Le passage lui-même est
 """
 
 import json
+from datetime import date
+from types import SimpleNamespace
 
 import pytest
 from django.db import IntegrityError, transaction
@@ -60,9 +62,12 @@ def test_the_database_accepts_the_new_kinds_and_the_old_ones(bureau):
 
 
 def test_texts_for_one_and_several(requests):
+    """Pour quand, et l'objet une seule fois : la cloche l'écrit déjà en titre (R08-5, D-779)."""
     one = requests[0]
-    assert due_text([one]) == f"Entretien à planifier : {SUBJECT}"
-    assert due_text([one, one, one]) == "3 entretiens à planifier"
+    assert due_text([one]) == "Entretien à planifier avant le 31.08.2027"
+    sooner = SimpleNamespace(due_date=date(2027, 8, 20))
+    several = "3 entretiens à planifier, le premier avant le 20.08.2027"
+    assert due_text([one, sooner, one]) == several
     rule = factories.maintenance_rule(one.created_by, subject="Contrôle des vannes")
     assert failed_text([rule]) == "Entretien non créé : Contrôle des vannes"
     assert failed_text([rule, rule]) == "2 entretiens non créés"
@@ -76,7 +81,7 @@ def test_every_office_account_is_told_once_never_a_worker(
     notes = _notes(Kind.MAINTENANCE_DUE)
     # L'auteur de l'entretien (bureau) est prévenu comme les autres : personne n'a fait le geste.
     assert [note.recipient for note in notes] == sorted([bureau, direction], key=lambda u: u.pk)
-    assert {note.text for note in notes} == {f"Entretien à planifier : {SUBJECT}"}
+    assert {note.text for note in notes} == {"Entretien à planifier avant le 31.08.2027"}
     assert {note.intervention_id for note in notes} == {requests[0].pk}
 
 
@@ -91,9 +96,17 @@ def test_one_request_opens_its_detail_several_open_to_plan(committed, requests, 
     ).intervention
     committed(notify.requests_created, [requests[0], second])
     note = Notification.objects.filter(recipient=direction).order_by("-pk").first()
-    assert note.text == "2 entretiens à planifier"
+    assert note.text == "2 entretiens à planifier, le premier avant le 31.08.2027"
     assert note.intervention_id is None
-    assert notifications.rows(direction, [note])[0].url == reverse("planning:to_plan")
+    assert notifications.rows(direction, [note])[0].url == reverse("interventions:list")
+
+
+def test_the_bell_writes_the_subject_once(committed, requests, direction, login_client):
+    """Ce qui est à faire en titre, puis pour quand (constat R08-5)."""
+    committed(notify.requests_created, requests)
+    page = login_client(direction).get(reverse("notifications:list")).content.decode()
+    assert page.count(SUBJECT) == 1
+    assert "Entretien à planifier avant le 31.08.2027" in page
 
 
 def test_a_failure_opens_the_maintenance_list(committed, requests, direction):

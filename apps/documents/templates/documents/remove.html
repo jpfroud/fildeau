@@ -1,16 +1,17 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Retirer le document{% endblock %}
 {# Page avec « ‹ » sans recherche générale : l'en-tête est dans « doc-page », la règle de la feuille commune ne le voit pas. #}
 {% block top_search %}{% endblock %}
 {% block content %}<div class="doc-page">
   <div class="page-head">
     <a class="back" href="{% url 'documents:detail' document.pk %}"><span class="visually-hidden">Retour au document {{ document.title }}</span></a>
-    <h1 class="page-title i-trash">Retirer « {{ document.title }} » ?</h1>
+    <h1 class="page-title i-trash"><span>Retirer « {{ document.title|whole_numbers }} » ?</span></h1>
   </div>
   {# Retrait (FR-008) : la ligne et le journal restent, le fichier est effacé ; rien ne se supprime sans cette confirmation. #}
-  <p>Le document n'apparaîtra plus nulle part et son fichier sera effacé. Le journal garde la trace du retrait.</p>
-  <form method="post" class="request-form">
+  <form method="post" class="stack card">
     {% csrf_token %}
+    <p>Le document n'apparaîtra plus nulle part et son fichier sera effacé. Le journal garde la trace du retrait.</p>
     <div class="actions">
       <button type="submit" class="danger">Retirer le document</button>
       <a class="button secondary" href="{% url 'documents:detail' document.pk %}">Annuler</a>

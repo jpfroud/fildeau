@@ -81,7 +81,19 @@ def test_the_action_is_only_for_whoever_goes_to_the_field(rf, bureau, job):
 def test_an_empty_box_offers_the_take_to_the_team(field, site):
     html = _sheet(field, site)
     assert "Matériel pris au dépôt (0)" in html and "Aucune prise pour ce chantier." in html
-    assert f'href="{reverse("stock:take")}?chantier={site.number}"' in html
+    take = f'href="{reverse("stock:take")}?chantier={site.number}"'
+    assert take in html
+    # Relecture du 22.12.2026 : l'information d'abord, puis le bouton.
+    assert html.index("Aucune prise pour ce chantier.") < html.index(take)
+
+
+def test_the_button_follows_the_takes(field, technicien, item, site):
+    _take(technicien, item, site, "2")
+    html = _sheet(field, site)
+    box = html[html.index('<section class="stock-box"') :]
+    box = box[: box.index("</section>")]
+    assert box.index("Joint d&#x27;essai 40 mm") < box.index("J'ai pris au dépôt</a>")
+    assert '<div class="actions stock-box-actions"><a class="button secondary i-plus"' in box
 
 
 def test_the_box_lists_the_takes_of_the_worksite(field, technicien, item, site):

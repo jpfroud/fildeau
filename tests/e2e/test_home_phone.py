@@ -47,7 +47,15 @@ def test_each_role_has_its_phone_home_and_the_office_keeps_its_dashboard(new_con
     expect(phone.get_by_role("list", name="Chiffres du bureau")).to_be_visible()
     quick = phone.get_by_role("region", name="Accès rapide")
     expect(quick.get_by_role("link", name="Employés", exact=True)).to_be_visible()
-    expect(phone.get_by_role("region", name="Dernières activités")).to_be_visible()
+    # R-138 (décision 10) : « Carte » sur la tuile ; « Géo-localisation » s'y coupait en deux.
+    expect(quick.get_by_role("link", name="Carte", exact=True)).to_be_visible()
+    activities = phone.get_by_role("region", name="Dernières activités")
+    expect(activities).to_be_visible()
+    # A-F15 (look-c n° 15) : chaque ligne qui s'ouvre a sa flèche, comme les autres rangées.
+    first = activities.locator("a.activity").first
+    expect(first).to_be_visible()
+    arrow = first.evaluate("row => getComputedStyle(row).backgroundImage")
+    assert "svg" in arrow, arrow
     _checked(phone)
     phone.get_by_role("link", name="Nouvelle intervention").click()
     expect(phone).to_have_url(re.compile(r"/interventions/nouvelle/$"))
@@ -59,8 +67,10 @@ def test_each_role_has_its_phone_home_and_the_office_keeps_its_dashboard(new_con
     expect(phone.get_by_role("heading", name="Mes interventions du jour")).to_be_visible()
     quick = phone.get_by_role("region", name="Accès rapide")
     expect(quick.get_by_role("link")).to_have_text(
-        ["Chantiers", "Mon planning", "Documents", "Dépôt", "Groupes de discussion"]
+        ["Chantiers", "Mon planning", "Documents", "Dépôt", "Groupes"]
     )
+    # Cinq tuiles, une seule rangée, leurs icônes à la même hauteur (R-104, D-409).
+    assert len({round(tile.bounding_box()["y"]) for tile in quick.get_by_role("link").all()}) == 1
     expect(phone.get_by_role("link", name="Nouvelle intervention")).to_have_count(0)
     expect(phone.get_by_role("region", name="Dernières activités")).to_have_count(0)
     _checked(phone)

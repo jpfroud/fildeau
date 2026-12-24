@@ -14,7 +14,7 @@ from django.urls import reverse
 
 from apps.interventions import closures, planning, schedules
 from apps.interventions.absences import add_absence
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -38,11 +38,18 @@ def wednesday(monkeypatch):
 
 def _week(field):
     page = field.get(reverse("field:week"), {"semaine": MONDAY.isoformat()})
-    return page.content.decode()
+    return pages.as_read(page.content.decode())
 
 
 def _days(page):
     """(jour, aujourd'hui, raison, cartes) de chaque jour montré, dans l'ordre."""
+    # Un jour passé replié (recette R30-6, D-832) se lit comme les autres.
+    page = re.sub(
+        r'<details class="week-fold"><summary class="day"><h3>([^<]+)</h3>.*?</summary>',
+        r'<h3 class="day">\1</h3>',
+        page,
+        flags=re.S,
+    )
     found = DAY.findall(page)
     return [(name, bool(today), note, bool(cards)) for name, today, note, cards in found]
 
@@ -120,6 +127,14 @@ def test_week_bar_of_my_hours_and_day_or_week_switch(field):
     assert f'<a class="switch-link i-calendar" href="{week}">Semaine</a>' in planning_page
     # Le seul accès à la semaine était un bouton en bas de page (T-A8).
     assert "Voir ma semaine" not in planning_page
+    # Deux onglets d'une page : le même titre, sans flèche de retour (R-103) ; une icône par sens
+    # (T-A23, look-c n° 14) : le calendrier de l'onglet « Planning » (s1-07) pour la page, la
+    # semaine, l'entrée du menu et la tuile « Mon planning ».
+    heading = '<h1 class="i-calendar">Mon planning</h1>'
+    assert heading in page and heading in planning_page
+    assert 'class="back"' not in page and "Ma semaine" not in page
+    for found in (planning_page, page):
+        assert "i-calendar-check" not in found
 
 
 def test_planning_columns_keep_the_phone_order(field, bureau, technicien):

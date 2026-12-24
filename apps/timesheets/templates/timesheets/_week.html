@@ -1,4 +1,4 @@
-{# Semaine d'une personne (FR-009, FR-011) : barre de semaine, état, grille des sept jours (au téléphone, libellés courts et nom complet caché), totaux, puis chaque jour en détail. #}
+{# Semaine d'une personne (FR-009, FR-011, D-425) : la barre de semaine, l'état et, à côté, « Valider » ou « Rouvrir » pour la Direction ; puis un seul tableau de sept lignes et son total. La fiche des heures donne « person », « direction » et « refusal » ; « Mes heures » donne « request_url ». #}
 <section class="card ts-week" aria-labelledby="ts-week-title">
   <div class="week-head ts-week-head">
     <nav class="week-nav" aria-label="Semaines">
@@ -6,20 +6,57 @@
       <h2 id="ts-week-title" class="week-title"><span class="week-title-lead">Semaine du </span>{{ week.dates }}</h2>
       <a class="week-step i-chevron-right" href="{{ week_url }}?semaine={{ week.next|date:'Y-m-d' }}"><span class="visually-hidden">Semaine suivante</span></a>
     </nav>
-    <span class="status status--{{ week.state.tone }}">{{ week.state.label }}</span>
+    <div class="ts-week-state">
+      <span class="status status--{{ week.state.tone }}">{{ week.state.label }}</span>
+      {% if person and direction %}
+        {% if week.validation %}
+          <form method="post" action="{% url 'timesheets:reopen' person.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
+            <button type="submit" class="button secondary i-refresh">Rouvrir la semaine</button>
+          </form>
+        {% elif week.state.due and not refusal %}
+          <form method="post" action="{% url 'timesheets:validate' person.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}"><input type="hidden" name="total" value="{{ week.totals.total }}">
+            <button type="submit" class="button i-check">Valider la semaine</button>
+          </form>
+        {% endif %}
+      {% endif %}
+    </div>
   </div>
   {% if week.state.detail %}<p class="hint ts-state-detail">{{ week.state.detail }}</p>{% endif %}
-  <ul class="ts-grid" aria-label="Total de chaque jour">
-    {% for day in week.days %}
-      <li><a class="ts-cell{% if day.today %} is-today{% endif %}{% if day.count.total %} has-hours{% endif %}" href="#{{ day.anchor }}"{% if day.today %} aria-current="date"{% endif %}><span class="ts-cell-day" aria-hidden="true">{{ day.short_name }}</span><span class="visually-hidden">{{ day.full_name }} : </span><span class="ts-cell-value">{{ day.count.short }}</span></a></li>
-    {% endfor %}
-  </ul>
-  <dl class="ts-totals">
-    <div><dt>Total de la semaine</dt><dd>{{ week.total }}</dd></div>
-    <div><dt>Heures supplémentaires</dt><dd>{{ week.extra }}</dd></div>
-    {% if week.surplus %}<div><dt>Au-delà de 16 h, non compté</dt><dd>{{ week.surplus }}</dd></div>{% endif %}
-  </dl>
-  <ol class="ts-days">
-    {% for day in week.days %}{% include "timesheets/_day.html" %}{% endfor %}
-  </ol>
+  {% if person %}
+    {% if differs %}<p class="notice ts-differs">Écart avec le calcul du moment : {{ differs|join:", " }}. Le relevé validé reste ce qui est affiché et exporté.</p>{% endif %}
+    {% if refusal and not refusal_told %}<p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>{% endif %}
+    {% if pending %}<p class="hint ts-state-detail">{{ pending }} demande{{ pending|pluralize }} de correction en attente pour cette semaine. <a href="#ts-person-requests">Voir les demandes</a></p>{% endif %}
+    {% if not direction and week.state.due and not week.validation and not refusal %}<p class="hint ts-state-detail">La Direction valide les semaines.</p>{% endif %}
+  {% endif %}
+  <table class="ts-days{% if request_url %} ts-days--ask{% endif %}" role="table" aria-labelledby="ts-week-title">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">Jour</th>
+        <th scope="col" role="columnheader">Nature</th>
+        <th scope="col" role="columnheader" class="ts-num"><span class="ts-head-full">Journée de base</span><span class="ts-head-short" aria-hidden="true">Base</span></th>
+        <th scope="col" role="columnheader">Interventions</th>
+        <th scope="col" role="columnheader" class="ts-num"><span class="ts-head-full">Heures supplémentaires</span><span class="ts-head-short" aria-hidden="true">Suppl.</span></th>
+        <th scope="col" role="columnheader" class="ts-num">Total</th>
+        {% if request_url %}<th scope="col" role="columnheader" class="ts-day-ask"><span class="visually-hidden">Demander une correction</span></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody role="rowgroup">
+      {% for day in week.days %}{% include "timesheets/_day.html" %}{% endfor %}
+    </tbody>
+    <tfoot role="rowgroup">
+      <tr role="row" class="ts-day ts-day--sum">
+        <th scope="row" role="rowheader" class="ts-day-name">Total de la semaine</th>
+        <td role="cell" class="ts-day-kind"></td>
+        <td role="cell" class="ts-num ts-day-base"><span class="ts-label" aria-hidden="true">Base </span>{{ week.base }}</td>
+        <td role="cell" class="ts-day-items">{% if week.surplus %}<p class="ts-surplus">Au-delà de 16 h, non compté : {{ week.surplus }}</p>{% endif %}</td>
+        <td role="cell" class="ts-num ts-day-extra{% if week.totals.extra %} ts-plus{% endif %}">{{ week.extra }}<span class="ts-label" aria-hidden="true"> suppl.</span></td>
+        <td role="cell" class="ts-num ts-day-total">{{ week.total }}</td>
+        {% if request_url %}<td role="cell" class="ts-day-ask"></td>{% endif %}
+      </tr>
+    </tfoot>
+  </table>
 </section>

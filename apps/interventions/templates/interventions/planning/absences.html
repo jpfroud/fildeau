@@ -2,9 +2,19 @@
 {% load texts %}
 {% block title %}Absences{% endblock %}
 {% block content %}
-  <h1 class="i-calendar">Planning</h1>
-  {% include "interventions/planning/_tabs.html" %}
-  <section aria-labelledby="ajouter">
+  <h1 class="i-calendar planning-title">Planning</h1>
+  {% comment %}R-118 (relecture sur le vrai iPad, D-527) : « Ajouter une absence » à droite des onglets, comme
+     « Nouvelle intervention » sur les autres vues. R-33 (relecture sur iPhone) : la liste d'abord ; la saisie
+     s'ouvre par ce bouton, après une erreur, depuis un jour du planning (?jour=) ou quand rien n'est listé.{% endcomment %}
+  <div class="planning-bar">
+    {% include "interventions/planning/_tabs.html" %}
+    {% if can_add and not nobody %}<a class="button i-plus" href="{% url 'planning:absences' %}?ajouter{% if person_keep %}&amp;{{ person_keep }}{% endif %}#ajouter">Ajouter une absence</a>{% endif %}
+  </div>
+  {% include "interventions/planning/_person.html" %}
+  {% if nobody %}
+  <p class="notice">Personne n'intervient encore sur le terrain{% if direction %} : ajoutez d'abord un employé. <a href="{% url 'staff:list' %}">Ouvrir « Employés »</a>{% else %} : la Direction ajoute les employés. <a href="{% url 'staff:list' %}">Voir « Employés »</a>{% endif %}</p>
+  {% elif add_open and can_add %}
+  <section class="add-absence" aria-labelledby="ajouter">
     <h2 id="ajouter">Ajouter une absence</h2>
     <form method="post" class="request-form" novalidate>
       {% csrf_token %}
@@ -13,47 +23,26 @@
       {% elif form.errors %}
         <div class="errors" role="alert"><p>L'absence n'est pas enregistrée : corrigez les éléments signalés.</p></div>
       {% endif %}
-      {% if form.worker.field.queryset.exists %}
-        <div class="field{% if form.worker.errors %} has-error{% endif %}">{{ form.worker.as_field_group }}</div>
-      {% else %}
-        <p><strong>Intervenant</strong> : aucun compte n'intervient sur le terrain. La Direction l'indique sur la fiche du compte.</p>
-      {% endif %}
-      <div class="field-row">
+      <div class="field{% if form.worker.errors %} has-error{% endif %}">{{ form.worker.as_field_group }}</div>
+      <div class="field-row aligned pair">
         <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
         <div class="field{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>
       </div>
       <div class="field{% if form.period.errors %} has-error{% endif %}">{{ form.period.as_field_group }}</div>
       <div class="field{% if form.reason.errors %} has-error{% endif %}">{{ form.reason.as_field_group }}</div>
       {# E-B1 (D-394) : les vacances se saisissent ailleurs, où elles sont déduites du solde. #}
-      <p class="hint">Des vacances ? {% if can_enter_leave %}Saisissez-les dans <a href="{% url 'staff:leave' %}">« Congés / Vacances »</a>{% else %}Demandez à la Direction de les saisir dans « Congés / Vacances »{% endif %} : elles sont déduites du solde.</p>
-      <div class="actions"><button type="submit" class="cta i-check">Enregistrer l'absence</button></div>
+      <p class="hint">Des vacances ? {% if direction %}Saisissez-les dans <a href="{% url 'staff:leave' %}">« Congés / Vacances »</a>{% else %}Demandez à la Direction de les saisir dans « Congés / Vacances »{% endif %} : elles sont déduites du solde.</p>
+      <div class="actions"><button type="submit" class="cta i-check">Enregistrer l'absence</button>{% if worker %}<a class="button secondary" href="{% url 'staff:employee_absences' worker.pk %}">Annuler</a>{% elif absences or person %}<a class="button secondary" href="{% url 'planning:absences' %}{% if person_keep %}?{{ person_keep }}{% endif %}">Annuler</a>{% endif %}</div>
     </form>
   </section>
+  {% endif %}
   <section aria-labelledby="liste">
     <h2 id="liste">Absences récentes et à venir</h2>
     {% if absences %}
-      <ul class="appointments">
-        {% for absence in absences %}
-          <li>
-            <p><strong>{{ absence.worker.display_name }}</strong> · {{ absence.span.label }} · {{ absence.reason_label }}</p>
-            {% if absence.from_leave %}
-              <p class="hint">Se retire avec le congé, dans « Congés / Vacances ».</p>
-            {% else %}
-            <details class="remove">
-              <summary class="button secondary">Retirer<span class="visually-hidden"> l'absence {{ absence.worker.display_name|de }}, {{ absence.span.label }}</span></summary>
-              <form method="post" action="{% url 'planning:absence_remove' absence.pk %}">
-                {% csrf_token %}
-                <p>Retirer l'absence {{ absence.worker.display_name|de }}, {{ absence.span.label }} ? Elle quitte le planning ; il faudrait la ressaisir.</p>
-                <div class="actions"><button type="submit" class="danger">Retirer l'absence<span class="visually-hidden"> {{ absence.worker.display_name|de }}, {{ absence.span.label }}</span></button>{% include "core/_cancel.html" %}</div>
-              </form>
-            </details>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-      <p class="hint">Les absences finies depuis plus de 30 jours ne sont plus listées. Une absence ne se modifie pas : retirez-la, puis saisissez-la de nouveau.</p>
+      {% include "interventions/planning/_absence_lines.html" with show_worker=True %}
     {% else %}
       <p class="hint">Aucune absence en cours ni à venir.</p>
     {% endif %}
+    <p class="hint">Les absences finies depuis plus de 30 jours sont sur la fiche de l'employé, page « Absences ». Une absence ne se modifie pas : retirez-la, puis saisissez-la de nouveau.</p>
   </section>
 {% endblock %}

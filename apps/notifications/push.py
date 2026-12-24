@@ -9,18 +9,21 @@ l'alerte au bureau couvre une urgence sans réponse. Le journal ne contient que 
 
 Après la validation, ``start`` lance un fil d'exécution court (non démon) : la page répond sans
 attendre les services de notification, même lents ou en panne (revue technique, R12) ; un
-processus de gunicorn qui s'arrête attend ce fil. La commande de la minute envoie elle-même
+processus qui s'arrête (gunicorn, tâche du serveur) attend ce fil. Les envois en parallèle sont de
+simples fils : une réserve de fils (``ThreadPoolExecutor``) refuse tout nouvel envoi dès que le
+processus se termine, et l'alerte serait perdue. La commande de la minute envoie elle-même
 (``deferred`` puis ``deliver``). Sans clés, rien n'est envoyé, sans erreur.
 """
 
 import http.client
 import json
 import logging
+import queue
 import threading
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
@@ -31,7 +34,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import webpush
-from .models import GROUPED, KINDS, Device, Notification, kind_info
+from .models import GROUPED, KINDS, Device, Kind, Notification, kind_info
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +86,33 @@ def push_text(kind: str, number: str) -> str:
     return kind_info(kind).device.format(number=number)
 
 
+# Une décision de congé n'est pas toujours une réponse (constats R44-3 et R46-6, D-641) : le
+# téléphone dit le geste d'après le début du texte de la cloche, jamais les dates ni le motif.
+LEAVE_DEVICE = (
+    ("Un congé vous a été ajouté", "Un congé vous a été ajouté"),
+    ("Votre congé est retiré", "Votre congé a été retiré"),
+    ("Votre absence est ajoutée", "Absence ajoutée"),
+    ("Votre absence est retirée", "Absence retirée"),
+    # Textes d'avant la recette R60-12, encore dans la cloche.
+    ("Congé ajouté", "Un congé vous a été ajouté"),
+    ("Congé retiré", "Votre congé a été retiré"),
+    # Absence notée au planning (constat R28-11, D-642) : jamais le motif ni les jours.
+    ("Absence ajoutée", "Absence ajoutée"),
+    ("Absence retirée", "Absence retirée"),
+)
+
+
+def _device(notification: Notification, number: str) -> str:
+    if notification.kind == Kind.LEAVE_DECISION:
+        for start, said in LEAVE_DEVICE:
+            if notification.text.startswith(start):
+                return said
+    # Fin annoncée trop tard par un sous-traitant : l'étape n'est pas encore en retard (R39-11).
+    if notification.kind == Kind.WORKSITE_LATE and ", fin annoncée le " in notification.text:
+        return f"Fin de chantier repoussée n° {number}"
+    return push_text(notification.kind, number)
+
+
 def _payload(body: str, url: str, tag: str) -> bytes:
     return json.dumps({"body": body, "url": url, "tag": tag}, ensure_ascii=False).encode()
 
@@ -99,7 +129,7 @@ def payload_for(notification: Notification) -> bytes:
     if notification.kind in GROUPED:
         tag = f"{tag}-{notification.count}"
     return _payload(
-        push_text(notification.kind, number),
+        _device(notification, number),
         reverse("notifications:open", args=[notification.pk]),
         tag,
     )
@@ -165,21 +195,48 @@ def _post(device: Device, body: bytes, urgent: bool, found: Keys, now) -> int | 
         return None
 
 
+def _post_all(jobs: list[tuple[Device, bytes, bool]], found: Keys, now) -> list[int | None]:
+    """Le statut de chaque envoi, dans l'ordre ; ``None`` pour un échec ou un envoi pas fini à
+    l'échéance. Des fils simples, qui marchent aussi pendant l'arrêt du processus."""
+    statuses: list[int | None] = [None] * len(jobs)
+    waiting: queue.SimpleQueue[int] = queue.SimpleQueue()
+    for rank in range(len(jobs)):
+        waiting.put(rank)
+    over = threading.Event()
+
+    def work() -> None:
+        while not over.is_set():
+            try:
+                rank = waiting.get_nowait()
+            except queue.Empty:
+                return
+            device, body, urgent = jobs[rank]
+            try:
+                statuses[rank] = _post(device, body, urgent, found, now)
+            except Exception as error:  # un envoi raté n'arrête pas les autres
+                logger.error("notifications web : un envoi raté (%s)", type(error).__name__)
+
+    limit = time.monotonic() + DEADLINE
+    # Démons : passé l'échéance, un service qui ne répond pas ne retient pas le processus.
+    helpers = [
+        threading.Thread(target=work, name="push-envoi", daemon=True)
+        for _ in range(min(PARALLEL, len(jobs)))
+    ]
+    for helper in helpers:
+        helper.start()
+    for helper in helpers:
+        helper.join(max(0.0, limit - time.monotonic()))
+    over.set()
+    return list(statuses)
+
+
 def _send(jobs: list[tuple[Device, bytes, bool]], found: Keys) -> Report:
     report = Report()
     if not jobs:
         return report
     now = timezone.now()
-    executor = ThreadPoolExecutor(max_workers=min(PARALLEL, len(jobs)), thread_name_prefix="push")
-    futures = {
-        executor.submit(_post, device, body, urgent, found, now): device
-        for device, body, urgent in jobs
-    }
-    done, _ = wait(futures, timeout=DEADLINE)
-    executor.shutdown(wait=False, cancel_futures=True)
     ok, failed, gone = set(), set(), set()
-    for future, device in futures.items():
-        status = future.result() if future in done and future.exception() is None else None
+    for (device, _, _), status in zip(jobs, _post_all(jobs, found, now), strict=True):
         if status is not None and 200 <= status < 300:
             ok.add(device.pk)
         elif status in (404, 410):

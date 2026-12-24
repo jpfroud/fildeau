@@ -5,21 +5,23 @@ pause dans les tests.
 """
 
 import threading
+import uuid
 from datetime import date, time, timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
-from apps.interventions import absences
-from apps.interventions.appointments import Appointment, AppointmentSlot
+from apps.interventions import absences, fieldwork
+from apps.interventions.appointments import Appointment, AppointmentSlot, long_date
 from apps.interventions.extensions import UrgentState
 from apps.interventions.models import AbsenceReason, Priority, Status
 from apps.interventions.services import NotPlannableError, StaleVersionError
-from apps.notifications import services, urgent
+from apps.notifications import boxes, services, urgent
 from apps.notifications.models import (
     OPEN_STATES,
     Device,
@@ -29,7 +31,7 @@ from apps.notifications.models import (
     State,
     UrgentDispatch,
 )
-from tests import factories
+from tests import factories, field_ends
 from tests.notifications.conftest import at
 
 pytestmark = pytest.mark.django_db
@@ -153,7 +155,8 @@ def test_designated_send_plans_today_with_that_worker_only(
     assert dispatch.message == "Fuite au 2e"
     assert dispatch.alert_due_at == dispatch.sent_at + timedelta(minutes=10)
     texts = list(Notification.objects.filter(recipient=technicien).values_list("text", flat=True))
-    assert texts == [f"Urgence n° {job.number} : aujourd'hui à 09:05"]
+    # Le jour écrit, jamais « aujourd'hui » (constat R19-3).
+    assert texts == [f"Urgence n° {job.number} : {long_date(today, False)}, 09:05"]
     # L'intervenant remplacé apprend son retrait ; pas d'« Affectation » pour l'urgence.
     assert _kinds(technicien_b) == [Kind.REMOVED]
     assert _kinds(bureau) == []
@@ -493,6 +496,84 @@ def test_a_finished_intervention_closes_its_dispatch_at_the_next_minute(
     assert urgent.close_finished() == 0
 
 
+# Le travail vaut la réponse (constat R16-4, D-645) -------------------------------------------
+
+
+def test_starting_the_work_counts_as_the_answer(bureau, technicien, open_request):
+    """« Démarrer » par l'intervenant désigné vaut « J'ai pris connaissance » : même état, même
+    notification à qui a envoyé, plus rien à confirmer ; la suite ne renvoie rien."""
+    dispatch = _send(open_request, technicien, bureau).dispatch
+    Notification.objects.all().delete()
+    fieldwork.start(_fresh(open_request), actor=technicien, token=uuid.uuid4())
+    dispatch.refresh_from_db()
+    assert dispatch.state == State.ACKNOWLEDGED
+    assert dispatch.answered_at is not None
+    assert _kinds(bureau) == [Kind.URGENT_ACK]
+    assert boxes.waiting_for(technicien) == []
+    fieldwork.record_hours(
+        _fresh(open_request),
+        actor=technicien,
+        token=uuid.uuid4(),
+        day=timezone.localdate(),
+        workers=[technicien],
+        duration_minutes=30,
+    )
+    assert _kinds(bureau) == [Kind.URGENT_ACK]
+
+
+def test_hours_noted_by_the_worker_count_as_the_answer(bureau, technicien, open_request):
+    dispatch = _send(open_request, technicien, bureau).dispatch
+    fieldwork.record_hours(
+        _fresh(open_request),
+        actor=technicien,
+        token=uuid.uuid4(),
+        day=timezone.localdate(),
+        workers=[technicien],
+        duration_minutes=30,
+    )
+    dispatch.refresh_from_db()
+    assert dispatch.state == State.ACKNOWLEDGED
+    assert boxes.waiting_for(technicien) == []
+
+
+def test_finishing_answers_and_closes_at_once(login_client, bureau, technicien, open_request):
+    """Terminée par l'intervenant désigné : l'urgence est répondue et fermée aussitôt, sans
+    attendre la tâche de la minute ; la fiche du bureau ne dit plus « Sans réponse »."""
+    dispatch = _send(open_request, technicien, bureau).dispatch
+    Notification.objects.all().delete()
+    field_ends.finish(_fresh(open_request), actor=technicien, token=uuid.uuid4())
+    dispatch.refresh_from_db()
+    assert (dispatch.state, dispatch.closed_by) == (State.CLOSED, technicien)
+    assert dispatch.answered_at is not None
+    assert _kinds(bureau) == [Kind.URGENT_ACK]
+    assert boxes.waiting_for(technicien) == []
+    url = reverse("interventions:detail", args=[open_request.number])
+    page = login_client(bureau).get(url).content.decode()
+    assert "Sans réponse" not in page
+    assert "Renvoyer" not in page
+
+
+def test_a_finished_or_cancelled_urgency_is_never_to_answer(
+    login_client, bureau, technicien, open_request
+):
+    """Avant la tâche de la minute, une urgence d'une intervention terminée ou annulée n'est
+    plus « à traiter » : ni sur l'accueil, ni sur la fiche ; le bureau ne lit plus « Sans
+    réponse » ni « Renvoyer »."""
+    dispatch = _send(open_request, technicien, bureau).dispatch
+    for status in (Status.TERMINEE, Status.ANNULEE):
+        factories.force_status(open_request, status)
+        dispatch.refresh_from_db()
+        assert dispatch.state == State.SENT
+        assert boxes.waiting_for(technicien) == []
+        url = reverse("interventions:detail", args=[open_request.number])
+        office = login_client(bureau).get(url).content.decode()
+        assert "Sans réponse" not in office
+        assert "Renvoyer" not in office
+        field = login_client(technicien).get(url).content.decode()
+        assert "J&#x27;ai pris connaissance" not in field
+        assert "J'ai pris connaissance" not in field
+
+
 # Alerte au bureau (FR-021, FR-022, D-212, SC-003) -------------------------------------------------
 
 
@@ -634,6 +715,7 @@ def test_states_read_once_and_give_only_the_page(
     _send(first, technicien, bureau)
     _send(second, technicien_b, bureau)
     page = [_fresh(first), _fresh(third)]
+    urgent.states(page)  # l'équipe, pour les noms courts, se lit une fois par page (D-768)
     with django_assert_num_queries(1):
         found = urgent.states(page)
     assert set(found) == {first.pk}

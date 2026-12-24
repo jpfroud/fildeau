@@ -5,6 +5,10 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
+from django.template import Context, Template
+from django.utils import translation
+
 APPS = Path(__file__).resolve().parents[2] / "apps"
 BASE = APPS / "core" / "templates" / "base.html"
 
@@ -21,6 +25,50 @@ def test_template_comments_stay_on_one_line():
         if line.count("{#") > line.count("#}")
     ]
     assert not broken, broken
+
+
+@pytest.mark.parametrize(
+    ("count", "written"),
+    [
+        (0, "0 article local"),
+        (1, "1 article local"),
+        ("1", "1 article local"),
+        (1.5, "1.5 article local"),
+        (2, "2 articles locaux"),
+        (1200, "1200 articles locaux"),
+    ],
+)
+def test_the_plural_begins_at_two(count, written):
+    # Recette, P50-11 (D-770) : Django écrit « 0 articles » ; le français, « 0 article ». Le filtre
+    # de l'application remplace le sien dans tous les gabarits, sans rien charger.
+    page = Template('{{ n }} article{{ n|pluralize }} loc{{ n|pluralize:"al,aux" }}')
+    with translation.override(None):
+        assert page.render(Context({"n": count})) == written
+
+
+def test_the_plural_of_a_list_follows_its_length():
+    page = Template("ligne{{ rows|pluralize }}")
+    assert [page.render(Context({"rows": rows})) for rows in ([], ["a"], ["a", "b"], None)] == [
+        "ligne",
+        "ligne",
+        "lignes",
+        "ligne",
+    ]
+
+
+def test_a_file_size_is_written_the_same_way_everywhere():
+    # R52-7, D-697 : « Kio » et « Mio » viennent du filtre de Django ; la seule écriture d'une
+    # taille est « |file_size » dans les pages, et la même règle dans les scripts.
+    pages = [*APPS.rglob("templates/**/*.html"), *APPS.rglob("static/**/*.js")]
+    assert pages
+    refused = re.compile(r"\bKio\b|\bMio\b|filesizeformat")
+    found = [
+        f"{path.relative_to(APPS.parent)}:{number}"
+        for path in sorted(pages)
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
+        if refused.search(line)
+    ]
+    assert not found, found
 
 
 def _names_around_content() -> set[str]:

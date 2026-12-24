@@ -1,0 +1,7 @@
+{# Les personnes d'un rendez-vous du jour (FR-007) ; prise ailleurs à la même heure (N-G2) ou absente (D-626) : la rangée et son nom en rouge, et la phrase écrite sous la rangée, jamais la couleur seule. #}
+<ul class="people">
+  {% for marker in visit.people %}<li{% if marker.worker.pk in visit.clashes or marker.worker.pk in visit.away_ids %} class="clash"{% endif %}>{% include "interventions/planning/_chip.html" %} {{ marker.name }}{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}</li>{% endfor %}
+</ul>
+{% if visit.clashes %}<p class="clash-line i-alert">{{ visit.clash_names }} : deux rendez-vous à la même heure</p>{% endif %}
+{# Absent à ce moment-là (recette R28-6, D-626) : comme deux rendez-vous à la même heure. #}
+{% for sentence in visit.away_lines %}<p class="clash-line i-alert">{{ sentence }}</p>{% endfor %}

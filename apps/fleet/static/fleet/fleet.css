@@ -11,7 +11,22 @@
 @media (min-width: 64rem) {
   .day-map { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
   .day-map-lists { grid-column: 1; grid-row: 1; }
-  .day-map-card { grid-column: 2; grid-row: 1; }
+  /* La carte reste en vue pendant qu'on lit la liste (G5) : « Sur la carte » ne fait plus
+     remonter la page. */
+  .day-map-card { position: sticky; top: 1rem; grid-column: 2; grid-row: 1; }
+}
+/* Tablette droite (TAB-G11) : la carte, plus basse, reste en haut ; les lieux sur deux colonnes,
+   chacun dans sa forme étroite. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  /* Fond plein (la règle commune des sections est plus forte qu'une classe seule) : la liste
+     passe dessous sans se voir au travers. */
+  .day-map .day-map-card { position: sticky; z-index: 5; top: 0; background: linear-gradient(180deg, #11283a, #08121b); }
+  .day-map-card .day-map-area { height: 14rem; }
+  .day-place-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .day-place-list .day-place { grid-template-columns: 2.2rem minmax(0, 1fr); column-gap: 0.75rem; row-gap: 0.45rem; padding: 0.6rem 0.75rem; }
+  .day-place-list .day-place-icon { width: 2.2rem; height: 2.2rem; }
+  .day-place-list .day-place-side { grid-column: 2; flex-flow: row wrap; align-items: center; justify-content: space-between; }
+  .day-place-list :is(.day-place-title, .day-place-line) { white-space: normal; overflow-wrap: anywhere; }
 }
 /* Au téléphone, onglets « Carte du jour » et « Véhicules » en cibles de 44 px (FR-033), comme la
    rubrique « Documents » (40 px dans la barre de la liste de référence, réglée pour le bureau). */
@@ -32,10 +47,17 @@
   .day-map-area { height: 19rem; }
 }
 .day-map-failed { margin: 0.6rem 0 0; color: var(--amber-text); font-weight: 600; }
+.day-map-none { margin: 0.25rem 0 0; }
+/* Légende (G5) : une goutte de chaque couleur, puis le compte des lieux placés. */
+.day-map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; margin: 0.6rem 0 0; color: var(--muted); font-size: 0.9375rem; }
+.day-map-key::before { content: ""; display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: 0.45rem; vertical-align: -0.05rem; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+.day-map-key--job::before { background: #24c8ff; }
+.day-map-key--step::before { background: #5ed14a; }
+.day-map-count:empty { display: none; }
 .day-map-empty { margin: 1rem 0; }
 /* Lien vers le planning du jour sous la liste des lieux (FR-001, D-313) : cible tactile de 44 px. */
 .day-map-planning { margin: 0.75rem 0 0; }
-.day-map-planning a { display: inline-flex; align-items: center; min-height: 44px; }
+.day-map-planning a { display: inline-flex; align-items: center; min-height: var(--touch); }
 
 /* Leaflet dans le look « Noir Premium » : fond sombre, commandes et mention aux couleurs du site. */
 .day-map-area.leaflet-container { font: inherit; background: #061521; }
@@ -46,7 +68,8 @@
   background: linear-gradient(180deg, #11283a, #0a1b28);
   border-bottom-color: var(--edge);
 }
-.day-map-area .leaflet-bar a:hover, .day-map-area .leaflet-bar a:focus { color: #ffffff; background: #163550; }
+.day-map-area .leaflet-bar a:focus { color: #ffffff; background: #163550; }
+@media (hover: hover) { .day-map-area .leaflet-bar a:hover { color: #ffffff; background: #163550; } }
 .day-map-area .leaflet-control-attribution {
   color: var(--muted);
   background: rgba(2, 14, 24, 0.82);
@@ -62,28 +85,31 @@
 /* Commandes de la carte en cibles de 44 px (FR-033) : zoom et fermeture des fenêtres. Les repères
    ont leur équivalent de 44 px dans la liste (« Sur la carte », toute la rangée). */
 .day-map-area .leaflet-control-zoom a,
-.day-map-area.leaflet-touch .leaflet-control-zoom a { width: 44px; height: 44px; font-size: 24px; line-height: 44px; }
+.day-map-area.leaflet-touch .leaflet-control-zoom a { width: var(--touch); height: var(--touch); font-size: 1.5rem; line-height: var(--touch); }
 .day-map-area.leaflet-container a.leaflet-popup-close-button {
-  width: 44px;
-  height: 44px;
+  width: var(--touch);
+  height: var(--touch);
   color: var(--muted);
-  font: 26px/44px Tahoma, Verdana, sans-serif;
+  font: 1.625rem/var(--touch) Tahoma, Verdana, sans-serif;
 }
-.day-map-area .leaflet-popup-content { margin-right: 44px; }
+.day-map-area .leaflet-popup-content { margin-right: var(--touch); }
 .day-map-popup p { margin: 0.35rem 0; overflow-wrap: anywhere; }
 .day-map-popup .day-map-popup-address { margin-top: 0; color: var(--label); font-weight: 600; }
 .day-map-popup a { display: block; color: var(--accent); font-weight: 700; }
 .day-map-popup span { color: #d4e0e9; font-size: 0.875rem; }
 
-/* Repère doré : une goutte, le nombre de lieux quand l'adresse en a plusieurs (FR-004). */
+/* Repère doré : une goutte, le nombre de lieux quand l'adresse en a plusieurs (FR-004). Elle grandit
+   avec l'écran (D-726) ; la marge garde sa pointe sur le point de la carte, que map.js place à
+   15 et 36 px du coin de son cadre. */
 .day-map-marker { background: none; border: 0; }
 .day-map-pin {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 1.875rem;
+  height: 1.875rem;
+  margin: calc(36px - 2.25rem) 0 0 calc(15px - 0.9375rem);
   color: #241a00;
   font-size: 0.8125rem;
   font-weight: 800;
@@ -95,12 +121,27 @@
 }
 .day-map-pin:empty::after {
   content: "";
-  width: 9px;
-  height: 9px;
+  width: 0.5625rem;
+  height: 0.5625rem;
   background: #241a00;
   border-radius: 999px;
 }
 .day-map-pin:not(:empty) { line-height: 1; }
+/* Deux couleurs (G5) : bleu pour une intervention, vert pour une étape de chantier. */
+.day-map-pin--job {
+  color: #04263d;
+  background: radial-gradient(circle at 35% 30%, #d8f6ff, #24c8ff 45%, #0077b3);
+  border-color: #e8f7ff;
+  box-shadow: 0 0 10px rgba(36, 200, 255, 0.75), 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+.day-map-pin--job:empty::after { background: #04263d; }
+.day-map-pin--step {
+  color: #0c2a06;
+  background: radial-gradient(circle at 35% 30%, #e9ffd6, #5ed14a 45%, #2e8a1f);
+  border-color: #effff0;
+  box-shadow: 0 0 10px rgba(94, 209, 74, 0.75), 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+.day-map-pin--step:empty::after { background: #0c2a06; }
 .leaflet-marker-icon:focus-visible .day-map-pin { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* Lieux du jour : une rangée par lieu, au style de la liste « Employés » (s1-16). */
@@ -130,7 +171,13 @@
 .day-place-icon::before { margin: 0; }
 .day-place-text { display: flex; flex-direction: column; min-width: 0; }
 .day-place-title { overflow: hidden; color: var(--text); font-weight: 700; line-height: 1.3; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-.day-place-title:hover, .day-place-title:focus-visible { color: #ffffff; text-decoration: underline; }
+.day-place-title:focus-visible { color: #ffffff; text-decoration: underline; }
+@media (hover: hover) { .day-place-title:hover { color: #ffffff; text-decoration: underline; } }
+/* Au doigt, le titre d'un lieu ou d'un véhicule fait 44 px (D-357, lot L7) ; la marge négative
+   garde la carte telle quelle (toute la carte reste touchable par son « ::after »). */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .day-place-title { padding-block: calc((44px - 1.3em) / 2); margin-block: calc((1.3em - 44px) / 2); }
+}
 /* Toute la rangée ouvre la fiche (cible bien plus grande que 44 px, FR-033) ; « Sur la carte »
    reste au-dessus. */
 .day-place, .day-vehicle { position: relative; }
@@ -143,7 +190,7 @@
 .day-place-side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; }
 .day-place-side .status { min-height: 1.6rem; padding: 0 0.7rem; font-size: 0.8125rem; }
 .day-place-show {
-  min-height: 44px;
+  min-height: var(--touch);
   padding: 0.15rem 0.6rem;
   color: var(--accent);
   font: inherit;
@@ -152,9 +199,11 @@
   background: none;
   border: 1px solid rgba(92, 200, 255, 0.45);
   border-radius: 8px;
+  box-shadow: none;
   cursor: pointer;
 }
-.day-place-show:hover, .day-place-show:focus-visible { color: #ffffff; border-color: var(--accent); }
+.day-place-show:focus-visible { color: #ffffff; border-color: var(--accent); }
+@media (hover: hover) { .day-place-show:hover { color: #ffffff; border-color: var(--accent); } }
 /* Liste étroite (à côté de la carte sur un écran de bureau, ou au téléphone) : l'état et « Sur
    la carte » passent sous le texte, et les lignes se replient au lieu d'être coupées. */
 .day-places, .day-vehicles { container: day-list / inline-size; }
@@ -184,14 +233,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: calc(14px - 0.875rem) 0 0 calc(14px - 0.875rem);
   background: radial-gradient(circle at 35% 30%, #e3f6ff, #5cc8ff 45%, #1d6a99);
   border: 2px solid #e8f7ff;
   border-radius: 8px;
   box-shadow: 0 0 10px rgba(92, 200, 255, 0.7), 0 3px 8px rgba(0, 0, 0, 0.6);
 }
-.day-map-van::before { width: 16px; height: 16px; margin: 0; background-color: #04263d; }
+.day-map-van::before { width: 1rem; height: 1rem; margin: 0; background-color: #04263d; }
 .leaflet-marker-icon:focus-visible .day-map-van { outline: 3px solid var(--focus); outline-offset: 2px; }
 @container day-list (max-width: 34rem) {
   .day-vehicle .day-place-title, .day-vehicle .day-place-line { white-space: normal; overflow-wrap: anywhere; }
@@ -204,36 +254,68 @@
    plaque et conducteur, état en mots avec la date la plus proche (assez large pour « Échéance
    dépassée »), chevron ; tuiles comme le tableau de bord (s1-13) : le parc en bleu, les
    échéances proches en ambre, les dépassées en rouge, chacune avec son libellé. */
-.i-van { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2'/%3E%3Cpath d='M15 18H9'/%3E%3Cpath d='M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3C/svg%3E"); }
-.vehicle-row { grid-template-columns: 3.05rem minmax(0, 1fr) max-content; padding-right: 3rem; }
+/* État dans une colonne de largeur fixe : les pastilles alignées d'une rangée à l'autre ; un peu
+   d'air en haut et en bas (F6). */
+.vehicle-row { grid-template-columns: 3.05rem minmax(0, 1fr) 16rem; padding-top: 0.5rem; padding-bottom: 0.5rem; padding-right: 3rem; }
 .vehicle-avatar { color: #9fe6ff; }
 .vehicle-avatar::before { width: 1.5rem; height: 1.5rem; }
 .vehicle-plate { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 .vehicle-state { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
-.vehicle-due { color: #d4e0e9; font-size: 0.875rem; white-space: nowrap; }
+.vehicle-due { color: #d4e0e9; font-size: 0.875rem; }
+/* Date passée sur la fiche (G4) : en rouge, et « dépassé » en mots. */
+.vehicle-date--late { color: var(--danger-text); font-weight: 600; }
+.vehicle-filter { margin: -0.3rem 0 0.9rem; color: var(--muted); }
+.vehicle-done-said { margin: 0 0 1rem; }
 .vehicle-list-title { margin: 0.5rem 0 0.75rem; }
 /* Un nom long (pire cas des mots longs) passe à la ligne dans le titre de la fiche : jamais de
    défilement de côté à 320 px. Le retour est le bouton carré de l'en-tête commun (D-365). */
 h1.vehicle-heading { overflow-wrap: anywhere; }
 .vehicle-heading { min-width: 0; }
 .vehicle-retired-link { margin: 1rem 0 0; }
+/* Fiche du véhicule et positions (F4) : un seul cadre, la carte ; sa liste n'en a pas d'autre,
+   et la carte garde la largeur de lecture (décision 14, D-368 : toute la largeur sous 1024 px). */
+.vehicle-card, .reception-card { max-width: var(--form-width); }
+.card > dl:is(.vehicle-details, .reception-details) { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 /* Liens sous la liste : cibles de 44 px (FR-033), comme « Voir tout ». */
-.vehicle-retired-link a { display: inline-flex; align-items: center; min-height: 44px; }
-.vehicle-tiles .tile { cursor: default; }
-.summary .vehicle-tile--fleet { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2'/%3E%3Cpath d='M15 18H9'/%3E%3Cpath d='M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3C/svg%3E"); }
+.vehicle-retired-link a { display: inline-flex; align-items: center; min-height: var(--touch); }
+/* Tuiles qui filtrent (G4) : celle de la liste montrée est entourée. */
+.vehicle-tiles a.tile[aria-current="true"] { outline: 2px solid var(--tile, var(--cyan)); outline-offset: 3px; }
+/* Mêmes dessins et même lumière que les tuiles du tableau de bord (« --tile-… », site.css, L8) :
+   seules les couleurs changent. */
+.summary .vehicle-tile--fleet { --icon: var(--i-van); --tile-icon: 2.15rem; }
 .summary .vehicle-tile--soon {
-  --tile: #f5c400;
-  --tile-glow: rgba(245, 196, 0, 0.5);
+  --icon: var(--i-clock);
+  --tile-near: 255, 190, 0;
+  --tile-far: 140, 96, 0;
+  --tile-left: 132, 92, 0;
+  --tile-core: linear-gradient(#191100, #191100) padding-box;
+  --tile-rim: linear-gradient(90deg, #f5c400, #ffb21a 30%, #ffd95c 60%, #f5c400) border-box;
+  --tile-ink: linear-gradient(180deg, #ffe58a, #ffd23a);
   --tile-box: linear-gradient(180deg, #8a6a00 0%, #5c4600 48%, #3a2c00 100%);
-  --tile-box-edge: #ffd85a;
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffe58a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+  --tile-mark: 255, 216, 90;
 }
 .summary .vehicle-tile--overdue {
-  --tile: #ff4b55;
-  --tile-glow: rgba(255, 60, 70, 0.5);
+  --icon: var(--i-alert);
+  --tile-near: 255, 52, 46;
+  --tile-far: 136, 10, 14;
+  --tile-left: 128, 8, 12;
+  --tile-core: linear-gradient(#1b0305, #1b0305) padding-box;
+  --tile-rim: linear-gradient(90deg, #ff5a55, #ff2f2c 30%, #ff7068 60%, #ff4440) border-box;
+  --tile-ink: linear-gradient(180deg, #ffd2d0, #ff9c96);
   --tile-box: linear-gradient(180deg, #b0141f 0%, #7a0d16 48%, #4d070d 100%);
-  --tile-box-edge: #ff8a85;
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffd2d0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+  --tile-mark: 255, 118, 112;
+}
+/* Téléphone (A-F7) : trois petits compteurs sur une ligne, comme à l'accueil. Recette R54-2
+   (D-791) : le carré et son icône ont la même taille, l'icône au milieu (le camion compris) ;
+   le nombre en bas de chaque tuile, sur la même ligne que ses voisins, que le libellé tienne
+   sur une ligne ou deux. */
+@media (max-width: 40rem) {
+  .summary.vehicle-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+  .summary.vehicle-tiles .tile { --tile-icon: 1.15rem; grid-template-rows: auto 1fr auto; padding: 0.6rem 0.55rem; row-gap: 0.2rem; }
+  .vehicle-tiles .tile::before, .vehicle-tiles .tile::after { width: 2rem; height: 2rem; }
+  .vehicle-tiles .tile::before { background-size: 1.1rem, 100%; }
+  .vehicle-tiles .label { align-self: start; font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .vehicle-tiles .count { align-self: end; font-size: 1.35rem; }
 }
 @media (max-width: 48rem) {
   .vehicle-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
@@ -243,3 +325,26 @@ h1.vehicle-heading { overflow-wrap: anywhere; }
 @media (forced-colors: active) {
   .summary .vehicle-tile--soon, .summary .vehicle-tile--overdue { border: 2px solid CanvasText; }
 }
+
+/* A-F15 : la flèche des autres listes sur chaque lieu du jour : toucher la rangée ouvre sa fiche.
+   À la fin du fichier : la marge de droite passe devant celles des formes étroites. */
+.day-place-list .day-place { padding-right: 2.9rem; }
+.day-place::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0.55rem;
+  width: 2rem;
+  height: 2rem;
+  margin-top: -1rem;
+  background: var(--chevron) center / var(--chevron-size) no-repeat;
+  pointer-events: none;
+}
+
+/* Recette R54-3 : la remise au parc se confirme comme un retrait, sans son rouge (bouton
+   ordinaire, « button secondary ») ; ouverte, sa confirmation passe sous le bouton. */
+details.restore > summary { list-style: none; }
+details.restore > summary::-webkit-details-marker { display: none; }
+details.restore[open] > summary { margin-bottom: 0.5rem; }
+/* À 320 px, « Échéance dépassée » et « Échéance proche » tiennent sur une ligne. */
+@media (max-width: 22.5rem) { .vehicle-state .status { padding: 0 0.55rem 0 0.5rem; font-size: 0.8125rem; white-space: nowrap; } }

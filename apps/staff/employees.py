@@ -2,7 +2,7 @@
 
 Tout compte est un employé (spec, Assumptions). Une fiche manquante (compte créé par l'ancienne
 version pendant un déploiement) se lit vide et naît à la première modification. Le journal
-note les champs changés, sans la valeur du téléphone.
+note les champs changés, sans la valeur du téléphone ni de l'e-mail.
 """
 
 from django.core.exceptions import PermissionDenied
@@ -13,9 +13,9 @@ from apps.core.audit import record
 from .models import Employee
 
 # Champs de la fiche modifiables, dans l'ordre du formulaire.
-FIELDS = ("job_title", "work_phone", "start_date", "activity_rate")
+FIELDS = ("job_title", "work_phone", "work_email", "start_date", "activity_rate")
 # Valeurs jamais écrites au journal (seul le changement est noté).
-PRIVATE = frozenset({"work_phone"})
+PRIVATE = frozenset({"work_phone", "work_email"})
 
 
 def employee_of(user) -> Employee:

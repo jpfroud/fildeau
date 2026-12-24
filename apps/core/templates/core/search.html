@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Recherche{% endblock %}
 {# La page a son propre champ en tête : pas de second champ dans la barre du haut (D-140). #}
 {% block top_search %}{% endblock %}
@@ -7,23 +8,29 @@
   {# Lot F8 (FR-016 à FR-021, D-283) : un groupe par type, dans un ordre fixe ; chaque groupe montre son nombre, dix résultats au plus en rangées de s1-16 et « Voir tout » vers sa liste filtrée. #}
   <form method="get" role="search" class="list-search search-field i-search" action="{% url 'search' %}">
     <label class="visually-hidden" for="recherche">Rechercher dans Fildeau</label>
-    <input type="search" id="recherche" name="q" value="{{ text }}" maxlength="100" placeholder="Rechercher (intervention, chantier, document…)" aria-describedby="recherche-aide">
-    <p id="recherche-aide" class="hint">Numéro, adresse ou nom : tapez le début des mots ; les accents et les majuscules ne comptent pas.</p>
+      {# Un bouton « Rechercher » à côté du champ (B-F20, liste t1 n° 16) ; sur un petit téléphone, une loupe : le texte du champ tient (recette, R09-20). #}
+      <div class="search-line">
+        <input type="search" id="recherche" name="q" value="{{ text }}" maxlength="100" placeholder="Nom, adresse, numéro…" aria-describedby="recherche-aide">
+        <button type="submit" class="i-search"><span>Rechercher</span></button>
+      </div>
+    <p id="recherche-aide" class="hint">Interventions, chantiers, bons, documents, personnes, immeubles… Tapez le début des mots ; les accents et les majuscules ne comptent pas.</p>
   </form>
   {% if short %}
     <p class="notice" role="status">Tapez au moins deux lettres ou chiffres.</p>
   {% elif searched and not groups %}
     <p class="search-empty" role="status">Aucun résultat pour « {{ text }} ».</p>
+    {% include "core/_closest.html" %}
   {% endif %}
   {% for group in groups %}
     <section class="card search-group" aria-labelledby="groupe-{{ group.key }}">
       <div class="card-head">
-        <h2 class="search-group-title" id="groupe-{{ group.key }}"><span class="search-group-name">{{ group.title }}</span> <span class="search-count">{{ group.total }} résultat{{ group.total|pluralize }}</span></h2>
+        <h2 class="search-group-title" id="groupe-{{ group.key }}"><span class="search-group-name">{{ group.title }}</span> <span class="search-count">{{ group.total|count_text }} résultat{{ group.total|pluralize }}</span></h2>
         {% if group.more_url %}<a class="see-all" href="{{ group.more_url }}">Voir tout<span class="visually-hidden"> : {{ group.title|lower }}</span></a>{% endif %}
       </div>
       <ul class="row-list">
         {% for hit in group.hits %}
-          <li><a class="row-card" href="{{ hit.url }}"><span class="row-icon {{ hit.icon }}" aria-hidden="true"></span><span class="row-name"><span class="row-card-title clamp-2">{{ hit.title|truncatechars:100 }}</span>{% if hit.detail %} <span class="hint clamp-2">{{ hit.detail|truncatechars:100 }}</span>{% endif %}</span></a></li>
+            {% if hit.card %}<li>{% include hit.card with item=hit.item %}</li>{% else %}
+            <li><a class="row-card" href="{{ hit.url }}"><span class="row-icon {{ hit.icon }}" aria-hidden="true"></span><span class="row-name"><span class="row-card-title clamp-2">{{ hit.title }}</span>{% if hit.detail %} <span class="hint clamp-2">{{ hit.detail|dotted }}</span>{% endif %}</span></a></li>{% endif %}
         {% endfor %}
       </ul>
     </section>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Matériel · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -6,6 +7,7 @@
     <h1 class="i-box">Matériel</h1>
     {# Pour quelle intervention l'on saisit, sous le titre (T-A2). #}{% include "interventions/_head_context.html" %}
   </div>
+  {% include "interventions/field/_forgotten.html" %}
   {# Tablette, dès 768 px (TAB-G7) : saisir à gauche, ce qui est déjà noté à droite ; au téléphone, l'un sous l'autre. #}
   <div class="entry-columns">
     <div class="entry-main">
@@ -22,17 +24,18 @@
       <datalist id="unites">{% for unit in units %}<option value="{{ unit }}">{% endfor %}</datalist>
       <datalist id="libelles">{% for label in suggestions %}<option value="{{ label }}">{% endfor %}</datalist>
       {% include "interventions/field/_send.html" %}
-      <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button></div>
+      <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button> {% include "interventions/field/_cancel.html" %}</div>
     </form>
     </div>
     <section class="entry-noted" aria-labelledby="lignes">
       <h2 id="lignes">Matériel de l'intervention</h2>
       {% if lines %}
         <ul class="attachments">
-          {% for line, removable in lines %}
+          {% for line, removable, origin in lines %}
             <li>
-              <span class="name">{{ line }}</span>
-              {% if removable %}{% url 'field:material_remove' intervention.number line.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=line.label %}{% endif %}
+              {# Une prise d'un autre jour : la raison à la place de « Retirer » (R50-5, D-689). #}
+              <span class="name">{{ line|dotted }}{% if origin.kept %}<span class="hint">{{ origin.kept }}</span>{% endif %}</span>
+              {% if removable and not origin.kept %}{% url 'field:material_remove' intervention.number line.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=line.label asks=origin.asks %}{% endif %}
             </li>
           {% endfor %}
         </ul>

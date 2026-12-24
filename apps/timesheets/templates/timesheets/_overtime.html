@@ -1,4 +1,4 @@
-{# Heures supplémentaires notées de la semaine (US4, FR-025, FR-026) : l'auteur se lit toujours (FR-009) ; « Retirer » quand il est permis, jamais dans une semaine validée. #}
+{% load texts %}{# Heures supplémentaires notées de la semaine (US4, FR-025, FR-026) : l'auteur se lit toujours (FR-009) ; « Retirer » quand il est permis, jamais dans une semaine validée. Retirées, elles restent lisibles, barrées (constat R43-2). #}
 <section class="card ts-overtime" aria-labelledby="ts-overtime-title">
   <div class="ts-month-head">
     <h2 id="ts-overtime-title" class="ts-card-title i-plus">Heures supplémentaires notées à la main</h2>
@@ -7,14 +7,14 @@
   {% if rows %}
     <ul class="ts-overtime-list">
       {% for row in rows %}
-        <li>
-          <span class="ts-overtime-text">{{ row.text|capfirst }} <span class="hint">· notées par {{ row.author }}</span></span>
+        <li{% if row.removed %} class="is-removed"{% endif %}>
+          <span class="ts-overtime-text">{% if row.removed %}<s>{{ row.text|capfirst|unbroken }}</s>{% else %}{{ row.text|capfirst|unbroken }}{% endif %}<span class="hint">{% dot %}notées par {{ row.author }}{% if row.removed %}{% dot %}{{ row.removed }}, pas comptées{% endif %}</span></span>
           {% if row.remove_url %}
             <details class="remove">
               <summary>Retirer<span class="visually-hidden"> {{ row.text }}</span></summary>
               <form method="post" action="{{ row.remove_url }}">
                 {% csrf_token %}
-                <p>Retirer {{ row.text }} ?</p>
+                <p>Retirer {{ row.text|unbroken }}&nbsp;?</p>
                 <div class="actions"><button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> {{ row.text }}</span></button>{% include "core/_cancel.html" %}</div>
               </form>
             </details>

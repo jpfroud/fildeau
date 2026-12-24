@@ -6,7 +6,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from apps.core import search
+from apps.core import back, search
 from apps.core.policies import access_policy, public_view
 from apps.core.sections import FOR_EVERYONE, SOON
 
@@ -52,6 +52,7 @@ def coming_soon_office(request, slug):
 
 @access_policy("office")
 @require_GET
+@back.remembered("Retour à la recherche")
 def search_page(request):
     """Recherche globale du bureau (lot F8, FR-016 à FR-021, D-283) : un groupe par type,
     dans l'ordre du socle ; chaque fournisseur applique les droits et le prédicat de sa liste
@@ -64,5 +65,8 @@ def search_page(request):
             group = provider.search(request.user, text)
             if group is not None and group.total:
                 groups.append(replace(group, key=key))
-    context = {"text": text, "short": short, "searched": bool(text) and not short}
-    return render(request, "core/search.html", context | {"groups": groups})
+    searched = bool(text) and not short
+    context = {"text": text, "short": short, "searched": searched, "groups": groups}
+    if searched and not groups:
+        context["closest"] = search.closest(text)
+    return render(request, "core/search.html", context)

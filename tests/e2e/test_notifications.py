@@ -7,6 +7,7 @@ de clés de notifications web : la page des appareils le dit, la cloche marche s
 """
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -102,7 +103,7 @@ def _new_request(page: Page, token: str) -> str:
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
     page.get_by_label(_label("Étage")).fill("3e")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 31")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 31")
     page.get_by_label(_label("Description de la demande")).fill(f"Fuite d'essai {token}.")
     page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
@@ -176,7 +177,8 @@ def test_urgent_sent_to_a_worker_then_acknowledged(page: Page, screen: str):
     _send(page, number, team=False, message=f"Clé chez le concierge {token}")
     _message(page, re.compile(rf"^Urgence {number} envoyée à Démo Technicien, aujourd'hui à"))
     box = page.locator(".urg-box")
-    expect(box.locator(".urg-state")).to_have_text(re.compile(rf"^Envoyée à Démo T\. · {CLOCK}$"))
+    # Le « · » entre deux informations est dessiné, pas écrit (D-407).
+    expect(box.locator(".urg-state")).to_have_text(re.compile(rf"^Envoyée à Démo T\. {CLOCK}$"))
     expect(page.locator(".badge.urgent").first).to_be_visible()
     _checked(page)
     if screen == "bureau":
@@ -196,8 +198,8 @@ def test_urgent_sent_to_a_worker_then_acknowledged(page: Page, screen: str):
     _login(page, "technicien.demo")
     if screen == "telephone":
         waiting = page.locator(".urg-waiting")
-        expect(waiting).to_contain_text(f"À confirmer · n° {number}")
-    _open_from_bell(page, f"Urgence n° {number} : aujourd'hui à")
+        expect(waiting).to_contain_text(f"À confirmer n° {number}")
+    _open_from_bell(page, f"Urgence n° {number} : ")
     expect(page.get_by_role("heading", name="Urgence", exact=True)).to_be_visible()
     card = page.locator(".urg-card")
     expect(card).to_contain_text(f"Clé chez le concierge {token}")
@@ -231,17 +233,17 @@ def test_urgent_offered_to_the_team_first_one_takes_it(page: Page):
     _send(page, number, team=True, message=f"Dégât d'eau {token}")
     _message(page, re.compile(rf"^Urgence {number} proposée à \d+ intervenants"))
     expect(page.locator(".urg-box .urg-state")).to_have_text(
-        re.compile(rf"^Proposée à l'équipe · {CLOCK}$")
+        re.compile(rf"^Proposée à l'équipe {CLOCK}$")
     )
     logout(page)
 
     # Le second technicien la prend le premier : elle est planifiée pour lui (FR-018).
     _login(page, "technicien2.demo")
-    expect(page.locator(".urg-waiting")).to_contain_text(f"À prendre · n° {number}")
+    expect(page.locator(".urg-waiting")).to_contain_text(f"À prendre n° {number}")
     _open_from_bell(page, f"Urgence à prendre n° {number}")
     expect(page.locator(".urg-card")).to_contain_text("Proposée à l'équipe")
     page.get_by_role("button", name="Je la prends").click()
-    _message(page, re.compile(rf"^C'est noté : l'intervention {number} est à vous"))
+    _message(page, re.compile(rf"^C'est noté\s: l'intervention {number} est à vous"))
     expect(page).to_have_url(re.compile(rf"/mes-interventions/{number}/$"))
     _checked(page)
     logout(page)
@@ -249,7 +251,8 @@ def test_urgent_offered_to_the_team_first_one_takes_it(page: Page):
     # L'autre technicien arrive trop tard : rien à faire.
     _login(page, "technicien.demo")
     _open_from_bell(page, f"Urgence à prendre n° {number}")
-    expect(page.locator(".urg-closed")).to_have_text("Déjà prise par Démo T.")
+    # « Démo T. 2 » : le nom court de chacun, quand deux comptes s'écriraient pareil.
+    expect(page.locator(".urg-closed")).to_have_text("Déjà prise par Démo T. 2.")
     expect(page.get_by_role("button", name="Je la prends")).to_have_count(0)
     _checked(page)
     logout(page)
@@ -258,8 +261,64 @@ def test_urgent_offered_to_the_team_first_one_takes_it(page: Page):
     _login(page, "bureau.demo")
     page.goto(f"{BASE_URL}/interventions/{number}/")
     expect(page.locator(".urg-box .urg-state")).to_have_text(
-        re.compile(rf"^Prise par Démo T\. à {CLOCK}$")
+        re.compile(rf"^Prise par Démo T\. 2 à {CLOCK}$")
     )
+
+
+@DESK
+def test_the_state_of_each_worker_is_read_whole_before_sending(page: Page):
+    """P43-14 (vu dans le vrai Safari d'un iPad) : « Envoyer en urgence », la pastille d'état de
+    chaque personne tient sur deux lignes au plus, sans jamais couper un mot, du petit téléphone à
+    l'ordinateur, et un nom long se lit en entier. L'état le plus long est écrit dans la page :
+    celui du jour change avec l'heure de l'essai."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    number = _new_request(page, token)
+    longest = """() => document.querySelectorAll('.urg-person .status').forEach((state) => {
+      state.className = 'status status--live status--moment';
+      state.innerHTML = '<span class="status-moment">Rendez-vous '
+        + '<small>aujourd\u2019hui, après-midi</small></span>';
+    })"""
+    # Une ligne de texte par rectangle : deux au plus dans la pastille, chaque mot sur une seule.
+    lines = """() => [...document.querySelectorAll('.urg-person .status-moment')].map((state) => {
+      const walker = document.createTreeWalker(state, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const tops = new Set();
+      let cut = '';
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        for (const word of node.data.matchAll(/\\S+/g)) {
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const boxes = [...range.getClientRects()].filter((box) => box.width);
+          boxes.forEach((box) => tops.add(Math.round(box.top)));
+          if (new Set(boxes.map((box) => Math.round(box.top))).size > 1) cut += word[0] + ' ';
+        }
+      }
+      return { lines: tops.size, cut: cut };
+    })"""
+    names = """() => [...document.querySelectorAll('.urg-person .person-title')]
+      .filter((name) => name.scrollWidth > name.clientWidth + 1).map((name) => name.textContent)"""
+    # Le texte de la carte s'arrête avant le rond du choix, avec un peu d'air (R15-2, D-812).
+    air = """() => Math.min(...[...document.querySelectorAll('.person--pick')].map((row) => {
+      const ring = getComputedStyle(row, '::after');
+      const text = row.querySelector('.person-name');
+      const end = text.getBoundingClientRect().right
+        - parseFloat(getComputedStyle(text).paddingRight);
+      return row.getBoundingClientRect().right - parseFloat(ring.right)
+        - parseFloat(ring.width) - end;
+    }))"""
+    page.goto(f"{BASE_URL}/urgences/{number}/envoyer/")
+    page.evaluate(longest)
+    for width in (320, 360, 440, 768, 820, 1024, 1280, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        found = page.evaluate(lines)
+        assert found, width
+        assert all(one["lines"] <= 2 and not one["cut"] for one in found), (width, found[:3])
+        assert not page.evaluate(names), width
+        assert page.evaluate(air) >= 8, width
+        _checked(page)
+    logout(page)
 
 
 @DESK
@@ -275,10 +334,12 @@ def test_alert_delay_and_devices_page(page: Page):
     expect(page.locator(".errors")).to_contain_text("Choisissez au plus 60 minutes.")
     _checked(page)
     delay = page.get_by_label(_label("Délai avant l'alerte au bureau (minutes)"))
-    delay.fill("10")
-    page.get_by_role("button", name="Enregistrer").click()
-    _message(page, "Délai d'alerte enregistré.")
-    expect(delay).to_have_value("10")
+    for minutes in ("12", "10"):  # puis comme au départ
+        delay.fill(minutes)
+        with page.expect_navigation():
+            page.get_by_role("button", name="Enregistrer").click()
+        _message(page, "Délai d'alerte enregistré.")
+        expect(delay).to_have_value(minutes)
 
     # Page des appareils : sans clés sur ce serveur, elle le dit ; la cloche reste (FR-005).
     page.locator(".account-chip").click()
@@ -313,7 +374,8 @@ def test_the_bell_changes_in_place_and_urgent_screens_stay_quick(page: Page):
         page.goto(f"{BASE_URL}/notifications/")
         read_all = page.get_by_role("button", name="Tout marquer comme lu")
         if read_all.count():
-            read_all.click()
+            with page.expect_navigation():  # l'envoi vérifie d'abord la session (D-662)
+                read_all.click()
         page.goto(f"{BASE_URL}/")
         dot = page.locator("a.bell .bell-dot")
         expect(dot).to_be_hidden()
@@ -331,7 +393,7 @@ def test_the_bell_changes_in_place_and_urgent_screens_stay_quick(page: Page):
         assert page.evaluate("window.sameDocument === true")
 
         # Écrans de l'urgence en « 4G lente » : accueil, cloche, fiche réduite, fiche.
-        _open_from_bell(page, f"Urgence n° {number} : aujourd'hui à")
+        _open_from_bell(page, f"Urgence n° {number} : ")
         expect(page).to_have_url(re.compile(r"/urgences/\d+/$"))
         screens = [
             f"{BASE_URL}/",
@@ -470,6 +532,71 @@ FAKE_BROWSER = """(() => {
     new Response(step.body, {status: step.status, headers: {"Content-Type": step.type}}),
   );
 })();"""
+# Appareil déjà inscrit qu'on tient (constat R58-4) : autorisation accordée et abonnement
+# existant ; la page réunit la zone d'activation, la liste des appareils et le lien de la cloche,
+# réduits à ce que lisent devices.js et site.css.
+HELD_BROWSER = """(() => {
+  const registration = {pushManager: {getSubscription: () => Promise.resolve(
+    {endpoint: "https://fcm.googleapis.com/fcm/send/tenu"})}};
+  Object.defineProperty(navigator, "serviceWorker", {
+    configurable: true,
+    value: {
+      getRegistration: () => Promise.resolve(registration),
+      ready: Promise.resolve(registration),
+    },
+  });
+  window.PushManager = window.PushManager || function PushManager() {};
+  window.Notification = {
+    permission: "granted",
+    requestPermission: () => Promise.resolve("granted"),
+  };
+})();"""
+HELD_PAGE = """<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Appareils</title><style>{css}</style></head>
+<body><section id="ntf-activate" data-key="{point}" data-endpoints="{other} {mine}">
+<p data-state="unsupported">Navigateur sans notifications</p>
+<div data-state="ready" hidden><button type="button" data-activate>Activer</button></div>
+<p data-state="active" hidden>Cet appareil reçoit les notifications</p></section>
+<ul class="ntf-devices">
+<li class="card ntf-device" data-endpoint="{other}"><div class="ntf-device-text">
+<p class="ntf-device-name">Chrome sur Android<span class="ntf-this"
+data-this hidden><span class="dot"> </span>Cet appareil</span></p></div>
+</li><li class="card ntf-device" data-endpoint="{mine}"><div class="ntf-device-text">
+<p class="ntf-device-name">Safari sur iPhone<span class="ntf-this"
+data-this hidden><span class="dot"> </span>Cet appareil</span></p></div>
+<div class="ntf-device-actions"><form><button type="submit" class="button secondary">Essayer
+</button></form><details class="remove"><summary class="button secondary">Retirer</summary>
+</details></div></li></ul>
+<p class="hint ntf-devices-hint" data-endpoints="{mine}"><a href="#">Recevoir aussi</a></p>
+<script>{script}</script>
+</body></html>"""
+# Rappel de l'accueil (notifications/boxes/reminder.html), réduit à ce que lit devices.js.
+REMINDER_PAGE = """<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Accueil</title></head><body>
+<div id="ntf-reminder" data-endpoints="{known}" hidden>
+<p>Les alertes n'arrivent pas sur ce téléphone.</p>
+<a href="/profil/notifications/">Activer</a>
+<button type="button" data-close>Fermer</button>
+</div>
+<script>{script}</script>
+</body></html>"""
+# Appareil simulé : au doigt ou à la souris, autorisation, abonnement présent ou non.
+FAKE_PHONE = """(() => {
+  const phone = %s;
+  const subscription = phone.endpoint ? { endpoint: phone.endpoint } : null;
+  const registration = { pushManager: { getSubscription: () => Promise.resolve(subscription) } };
+  Object.defineProperty(navigator, "serviceWorker", {
+    configurable: true,
+    value: { getRegistration: () => Promise.resolve(registration) },
+  });
+  window.PushManager = function PushManager() {};
+  window.Notification = { permission: phone.permission };
+  const real = window.matchMedia.bind(window);
+  window.matchMedia = (query) =>
+    query === "(pointer: coarse)" ? { matches: phone.touch, media: query } : real(query);
+})();"""
+ENDPOINT = "https://fcm.googleapis.com/fcm/send/essai"
+SITE_CSS = Path(__file__).resolve().parents[2] / "apps/core/static/core/site.css"
 GENERAL_FAILURE = "L'activation n'a pas abouti. Réessayez dans un moment."
 SERVER_REFUSAL = "Ce navigateur n'a pas pu être activé : essayez avec un navigateur à jour."
 
@@ -516,3 +643,102 @@ def test_device_activation_errors_stay_in_plain_french(page: Page, step: dict, s
     error = page.get_by_role("alert")
     expect(error).to_have_text(shown)
     expect(error).to_be_visible()
+
+
+def _reminder(page: Page, phone: dict, known: str = ""):
+    """L'accueil d'un appareil simulé ; rend la ligne une fois la décision prise."""
+    html = REMINDER_PAGE.format(known=known, script=DEVICES_JS.read_text(encoding="utf-8"))
+    page.route(
+        "https://fildeau.test/**",
+        lambda route: route.fulfill(status=200, content_type="text/html", body=html),
+    )
+    page.add_init_script(FAKE_PHONE % json.dumps(phone))
+    page.goto("https://fildeau.test/")
+    line = page.locator("#ntf-reminder")
+    expect(line).to_have_attribute("data-checked", "1")
+    return line
+
+
+@DESK
+@pytest.mark.parametrize(
+    ("phone", "known", "shown"),
+    [
+        pytest.param({"touch": True, "permission": "default"}, False, True, id="jamais-activees"),
+        pytest.param({"touch": True, "permission": "denied"}, False, True, id="refusees"),
+        pytest.param(
+            {"touch": True, "permission": "granted", "endpoint": ENDPOINT},
+            False,
+            True,
+            id="appareil-retire",
+        ),
+        pytest.param(
+            {"touch": True, "permission": "granted", "endpoint": ENDPOINT},
+            True,
+            False,
+            id="activees",
+        ),
+        pytest.param({"touch": False, "permission": "default"}, False, False, id="ordinateur"),
+    ],
+)
+def test_the_home_reminder_shows_when_this_phone_gets_no_alerts(
+    page: Page, phone: dict, known: bool, shown: bool
+):
+    """Constat R48-5 (D-644) : la ligne de l'accueil se montre quand ce téléphone ne reçoit pas
+    les alertes (jamais activées, refusées, ou appareil retiré par la Direction) ; jamais sur un
+    ordinateur ni quand l'appareil est inscrit. Navigateur simulé : seul devices.js est en jeu."""
+    digest = hashlib.sha256(ENDPOINT.encode()).hexdigest() if known else ""
+    line = _reminder(page, phone, digest)
+    expect(line).to_be_visible(visible=shown)
+
+
+@DESK
+def test_the_home_reminder_closes_for_this_phone_until_alerts_arrive(page: Page):
+    """« Fermer » cache la ligne sur ce téléphone, aux visites suivantes aussi ; une fois les
+    alertes activées puis l'appareil retiré, elle revient."""
+    line = _reminder(page, {"touch": True, "permission": "granted", "endpoint": ENDPOINT})
+    line.get_by_role("button", name="Fermer").click()
+    expect(line).to_be_hidden()
+    page.reload()
+    expect(line).to_have_attribute("data-checked", "1")
+    expect(line).to_be_hidden()
+
+    page.unroute_all()
+    digest = hashlib.sha256(ENDPOINT.encode()).hexdigest()
+    expect(
+        _reminder(page, {"touch": True, "permission": "granted", "endpoint": ENDPOINT}, digest)
+    ).to_be_hidden()
+    page.unroute_all()
+    expect(
+        _reminder(page, {"touch": True, "permission": "granted", "endpoint": ENDPOINT})
+    ).to_be_visible()
+
+
+@DESK
+def test_the_device_in_hand_is_named_and_the_bell_stops_offering_it(page: Page):
+    """Constat R58-4 : l'appareil qu'on tient, déjà inscrit, est « Cet appareil » dans la liste,
+    et lui seul ; le lien de la cloche ne le propose plus ; « Essayer » et « Retirer », côte à
+    côte, ont la même hauteur. Navigateur simulé : seuls devices.js et site.css sont en jeu."""
+    point = base64.urlsafe_b64encode(b"\x04" + bytes(64)).rstrip(b"=").decode()
+    mine = hashlib.sha256(b"https://fcm.googleapis.com/fcm/send/tenu").hexdigest()
+    other = hashlib.sha256(b"https://fcm.googleapis.com/fcm/send/autre").hexdigest()
+    html = HELD_PAGE.format(
+        point=point,
+        mine=mine,
+        other=other,
+        css=SITE_CSS.read_text(encoding="utf-8"),
+        script=DEVICES_JS.read_text(encoding="utf-8"),
+    )
+    page.route(
+        "https://fildeau.test/**",
+        lambda route: route.fulfill(status=200, content_type="text/html", body=html),
+    )
+    page.add_init_script(HELD_BROWSER)
+    page.goto("https://fildeau.test/appareils/")
+    expect(page.get_by_text("Cet appareil reçoit les notifications")).to_be_visible()
+    marks = page.locator("[data-this]")
+    expect(marks.nth(1)).to_be_visible()
+    expect(marks.nth(0)).to_be_hidden()
+    expect(page.locator(".ntf-devices-hint")).to_be_hidden()
+    tried = page.get_by_role("button", name="Essayer").bounding_box()
+    removed = page.locator("summary", has_text="Retirer").bounding_box()
+    assert tried and removed and tried["height"] == removed["height"], (tried, removed)

@@ -15,7 +15,7 @@ from apps.interventions.models import MaterialLine
 from apps.stock import notify, services
 from apps.stock.models import Article, Kind, Movement, StockSettings
 from apps.worksites import services as worksite_services
-from tests import factories
+from tests import factories, field_ends
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -73,9 +73,9 @@ def test_a_take_for_an_intervention_adds_its_material_line(technicien, item, job
 
 
 def test_a_take_for_a_worksite_of_the_team(technicien, item, site):
-    movement = take(technicien, item, "1,5", worksite=site).movement
+    movement = take(technicien, item, "2", worksite=site).movement
     assert (movement.worksite, movement.intervention, movement.material_line) == (site, None, None)
-    assert stock(item) == Decimal("8.5")
+    assert stock(item) == Decimal("8")
     assert not MaterialLine.objects.exists()
 
 
@@ -116,14 +116,32 @@ def test_an_archived_article_is_refused(technicien, bureau, item):
     nothing_recorded(item)
 
 
-@pytest.mark.parametrize("status", ["terminee", "a_poursuivre"])
+@pytest.mark.parametrize("status", ["a_poursuivre", "facturee", "non_facturable"])
 def test_an_intervention_still_his_but_closed_gives_the_v1_message(technicien, item, job, status):
+    """Close par le bureau : un refus neutre, jamais un mot de la facture (D-809)."""
     factories.force_status(job, status)
     job.refresh_from_db()
     with pytest.raises(fieldwork.FieldLockedError) as caught:
         take(technicien, item, intervention=job)
-    assert caught.value.messages == [fieldwork.locked_message(job)]
+    expected = fieldwork.CLOSED_BY_OFFICE
+    if status == "a_poursuivre":
+        expected = fieldwork.locked_message(job)
+    assert caught.value.messages == [expected]
     nothing_recorded(item)
+
+
+def test_a_forgotten_take_is_noted_on_a_finished_intervention(technicien, item, job):
+    """Recette R60-1 (D-809) : le stock baisse et la ligne s'ajoute, à part du rapport signé ;
+    annulée le jour même, la prise revient au dépôt."""
+    field_ends.finish(job, actor=technicien, token=uuid.uuid4())
+    summary = job.visits.get().summary
+    movement = take(technicien, item, "2", intervention=job).movement
+    line = MaterialLine.objects.get()
+    assert (stock(item), line.visit_id, line.pk) == (Decimal("8"), None, movement.material_line_id)
+    services.cancel_take(movement.pk, actor=technicien)
+    line.refresh_from_db()
+    assert stock(item) == Decimal("10") and line.is_removed
+    assert job.visits.get().summary == summary
 
 
 def test_a_cancelled_intervention_is_no_longer_among_his(technicien, item, job):
@@ -243,13 +261,17 @@ def test_the_events_leave_after_the_commit_only(
     heard = []
     with notify.use(taken=[heard.append], low=[heard.append]):
         with django_capture_on_commit_callbacks() as callbacks:
-            take(technicien, article, "1")
+            movement = take(technicien, article, "1").movement
             assert heard == []
         for callback in callbacks:
             callback()
     assert heard == [
-        notify.Taken(actor_id=technicien.pk, text="1 pce Joint d'essai 40 mm (Tom T.)"),
-        notify.Low(article_id=article.pk, text="À racheter : Joint d'essai 40 mm, 5 pce"),
+        notify.Taken(
+            take_id=movement.pk,
+            actor_id=technicien.pk,
+            text="1 pce Joint d'essai 40 mm (Tom T.)",
+        ),
+        notify.Low(article_id=article.pk),
     ]
 
 
@@ -273,11 +295,11 @@ def test_a_refused_take_sends_nothing(technicien, item, django_capture_on_commit
 @pytest.mark.parametrize(
     ("before", "threshold", "taken", "alert"),
     [
-        ("6", "5", "1", "À racheter : Joint, 5 pce"),
-        ("6", "5", "8", "À racheter : Joint, \u22122 pce"),
+        ("6", "5", "1", "À racheter : Joint, il en reste 5 (seuil 5)"),
+        ("6", "5", "8", "À racheter : Joint, stock à \u22122 pce (seuil 5)"),
         ("5", "5", "1", None),
         ("4", "5", "6", None),
-        ("1", "0", "1", "À racheter : Joint, 0 pce"),
+        ("1", "0", "1", "À racheter : Joint, il n'en reste plus (seuil 0)"),
         ("1", None, "2", "Stock négatif : Joint, \u22121 pce"),
         ("0", None, "1", "Stock négatif : Joint, \u22121 pce"),
         ("-1", None, "1", None),
@@ -294,7 +316,7 @@ def test_the_alert_rule_of_fr_024(
     heard = []
     with notify.use(low=[heard.append]), django_capture_on_commit_callbacks(execute=True):
         take(technicien, article, taken)
-    assert [event.text for event in heard] == ([alert] if alert else [])
+    assert [notify.alert(event.article_id).text for event in heard] == ([alert] if alert else [])
 
 
 def test_the_line_takes_the_whole_article_name(technicien, bureau, job):

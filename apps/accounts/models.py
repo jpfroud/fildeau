@@ -8,7 +8,10 @@ from django.db.models.functions import Lower, Now
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.models import AuditEntry
 from apps.core.normalize import NAME_KEY_LENGTH, name_key
+
+from . import devices, lockout
 
 
 class Role(models.TextChoices):
@@ -33,7 +36,18 @@ SUBCONTRACTOR_POLICIES = frozenset({"authenticated", "subcontractor", "worksite"
 # session fermée. Fin d'accès (D-303, FR-011) ou mot de passe provisoire pas changé à temps (D-556).
 REFUSED_CODE = "refused"
 ACCESS_ENDED = "Votre accès a pris fin le {}. Demandez au bureau de le prolonger."
+ACCOUNT_CLOSED = "Ce compte est désactivé\u00a0: demandez {}."
+# Au journal, « Mettre fin à l'accès » : fermé tout de suite, la veille devient son dernier jour.
+END_ACCESS = "subcontractor.end_access"
 PROVISIONAL_AGE = timedelta(days=30)
+
+
+def provisional_change(since: datetime) -> str:
+    """La règle d'un mot de passe provisoire, la même phrase partout (constat R45-4, D-843)."""
+    until = timezone.localtime(since + PROVISIONAL_AGE)
+    return f"à changer à la première connexion, avant le {until:%d.%m.%Y}"
+
+
 PROVISIONAL_ENDED = (
     "Votre mot de passe provisoire n'est plus valable : il fallait le changer dans les "
     f"{PROVISIONAL_AGE.days} jours. Demandez-en un nouveau {{}}."
@@ -45,6 +59,21 @@ COMPANY_NAME_EMPTY = "Indiquez le nom de l'entreprise."
 
 def normalize_username(value) -> str:
     return (value or "").strip().lower()
+
+
+def access_end_days(people) -> dict[int, date]:
+    """Jour où l'accès de chaque sous-traitant a pris fin, tel qu'il se lit (recette R40-6, D-685) :
+    celui du geste « Mettre fin à l'accès », où il travaillait encore ; sinon son dernier jour. Une
+    lecture du journal pour tous."""
+    ends = {person.pk: person.access_ends_on for person in people if person.access_ends_on}
+    gestures = AuditEntry.objects.filter(
+        action=END_ACCESS, object_type="account", object_id__in=[str(pk) for pk in ends]
+    )
+    closed = {
+        (int(pk), timezone.localdate(at)) for pk, at in gestures.values_list("object_id", "at")
+    }
+    after = {pk: day + timedelta(days=1) for pk, day in ends.items()}
+    return {pk: after[pk] if (pk, after[pk]) in closed else ends[pk] for pk in ends}
 
 
 class FildeauUserQuerySet(models.QuerySet):
@@ -175,7 +204,7 @@ class User(AbstractUser):
 
     def access_ended_message(self) -> str:
         """« Votre accès a pris fin le 31.12.2026. Demandez au bureau de le prolonger. »"""
-        return ACCESS_ENDED.format(self.access_ends_on.strftime("%d.%m.%Y"))
+        return ACCESS_ENDED.format(access_end_days([self])[self.pk].strftime("%d.%m.%Y"))
 
     @property
     def provisional_until(self) -> datetime | None:
@@ -190,11 +219,17 @@ class User(AbstractUser):
     def provisional_ended_message(self) -> str:
         """Dit à qui en demander un nouveau : à la Direction, qui seule en donne un à un employé
         (FR-006), ou au bureau, qui gère les sous-traitants (D-300)."""
-        return PROVISIONAL_ENDED.format("au bureau" if self.is_subcontractor else "à la direction")
+        return PROVISIONAL_ENDED.format("au bureau" if self.is_subcontractor else "à la Direction")
+
+    def closed_message(self) -> str:
+        """« Ce compte est désactivé : demandez à la Direction. » (R58-6)"""
+        return ACCOUNT_CLOSED.format("au bureau" if self.is_subcontractor else "à la Direction")
 
     def refusal(self) -> str:
         """Pourquoi ce compte n'entre plus, même avec le bon mot de passe ; vide s'il entre. Dit
         après un mot de passe juste seulement, ou à la personne dont la session se ferme."""
+        if not self.is_active:
+            return self.closed_message()
         if not self.access_open():
             return self.access_ended_message()
         return self.provisional_ended_message() if self.provisional_ended else ""
@@ -221,27 +256,33 @@ class User(AbstractUser):
             return self.allows("office_or_field")
         return False
 
+    def close_sessions(self, *changed: str) -> None:
+        """Ferme toute session ouverte de ce compte et retire ses appareils des notifications
+        (téléphone perdu, D-541), en un seul enregistrement avec les champs ``changed``. À
+        appeler dans une transaction."""
+        self.sessions_revoked_at = timezone.now()
+        self.save(update_fields=[*changed, "sessions_revoked_at"])
+        devices.forget(self)
+
     def set_provisional_password(self, password: str) -> None:
         """Mot de passe provisoire donné par le bureau ou la Direction : à changer à la
         connexion suivante, dans les 30 jours (D-556) ; toute session ouverte est fermée (revue
-        technique R1) et l'attente du mot de passe actuel, s'il y en a une, est levée (D-555)."""
-        now = timezone.now()
+        technique R1), les appareils quittent les notifications (D-541), et la personne entre
+        aussitôt : l'attente du mot de passe actuel est levée (D-555), la connexion débloquée
+        (D-712)."""
         self.set_password(password)
         self.must_change_password = True
-        self.provisional_since = now
+        self.provisional_since = timezone.now()
         self.password_failures = 0
         self.last_password_failure_at = None
-        self.sessions_revoked_at = now
-        self.save(
-            update_fields=[
-                "password",
-                "must_change_password",
-                "provisional_since",
-                "password_failures",
-                "last_password_failure_at",
-                "sessions_revoked_at",
-            ]
+        self.close_sessions(
+            "password",
+            "must_change_password",
+            "provisional_since",
+            "password_failures",
+            "last_password_failure_at",
         )
+        lockout.forget(self.username)
 
     @property
     def is_office(self) -> bool:

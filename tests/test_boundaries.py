@@ -344,6 +344,10 @@ STOCK_DOORS = ("apps.stock.notify",)
 # La porte de la géolocalisation pour les notifications (lot F12, revue D4) : les échéances
 # réservées par ``fleet`` ; ni ses modèles, ni ses vues, ni ses services.
 FLEET_DOORS = ("apps.fleet.deadlines",)
+# Les portes des chantiers pour les notifications : l'inscription des auditeurs des messages
+# d'équipe (spec 024, D-499), et depuis le lot F5 les chantiers visibles et les retards à
+# signaler. Ni les modèles, ni les services, ni les vues des chantiers.
+WORKSITE_DOORS = ("apps.worksites.notify", "apps.worksites.access", "apps.worksites.late")
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -353,6 +357,12 @@ EXPORT_BUTTONS = {
         "exports:list_xlsx",
     ],
     "interventions/templates/interventions/detail.html": ["exports:report_pdf"],
+    # « Envoyer le rapport » (rang 9, D-469) : le PDF et la note de son envoi, deux routes
+    # d'exports ; le bouton est en haut de la fiche et dans sa carte « Rapport » au téléphone.
+    "interventions/templates/interventions/_send_report_button.html": [
+        "exports:report_pdf",
+        "exports:report_sent",
+    ],
     # bexio (spec 022, FR-024) : le lien « Rapport PDF » d'une ligne préparée et de la page de
     # préparation, pour l'envoi depuis bexio (D-380).
     "bexio/templates/bexio/_intervention_note.html": ["exports:report_pdf"],
@@ -363,23 +373,40 @@ EXPORT_BUTTONS = {
 # nomment les routes de ``staff``. Un renommage casserait ces pages : ce test le montre.
 LOWER_APPS = ("core", "accounts", "directory", "interventions")
 STAFF_LINKS = {
-    "accounts/templates/accounts/account_create.html": ["staff:list"],
     "accounts/templates/accounts/account_detail.html": ["staff:detail"],
-    "accounts/templates/accounts/profile.html": ["staff:my_leave"],
-    "accounts/views_manage.py": ["staff:detail", "staff:list"],
+    "accounts/templates/accounts/profile.html": ["staff:my_documents", "staff:my_leave"],
+    "accounts/views_manage.py": ["staff:list", "staff:new"],
     "core/sections.py": [
         "staff:closure_add",
         "staff:closure_remove",
         "staff:holidays",
         "staff:list",  # « Employés » de l'« Accès rapide » du téléphone (D-119), comme le menu
+        "staff:my_document_file",
+        "staff:my_documents",
         "staff:my_leave",
         "staff:my_leave_cancel",
         "staff:my_leave_new",
+        "staff:retention",
     ],
     "core/templates/base.html": ["staff:list"],
     "interventions/templates/interventions/planning/_holidays_notice.html": ["staff:holidays"],
-    # E-B1 (D-394) : « Des vacances ? Saisissez-les dans « Congés / Vacances » ».
-    "interventions/templates/interventions/planning/absences.html": ["staff:leave"],
+    # Absences (E-G7, D-429) : le nom ouvre la fiche, « Voir le congé » mène au congé accepté ;
+    # venu de la fiche, on y revient.
+    "interventions/templates/interventions/planning/_absence_lines.html": [
+        "staff:detail",
+        "staff:employee_leave",
+    ],
+    # E-B1 (D-394) : « Des vacances ? Saisissez-les dans « Congés / Vacances » » ; personne sur le
+    # terrain : « Employés » (R28-19).
+    "interventions/templates/interventions/planning/absences.html": [
+        "staff:employee_absences",
+        "staff:leave",
+        "staff:list",
+    ],
+    # Planning sans personne (cahier de recette, partie 5.3 ; D-535) : le lien vers « Employés ».
+    "interventions/templates/interventions/planning/_week.html": ["staff:list"],
+    "interventions/templates/interventions/planning/day.html": ["staff:list"],
+    "interventions/views_planning.py": ["staff:employee_absences"],
 }
 
 # Liens des autres apps vers les notifications (spec 004) : la cloche du menu, le lien du
@@ -407,6 +434,8 @@ WORKSITE_LINKS = {
     "bexio/templates/bexio/_invoice_header.html": ["worksites:detail"],
     # « Utiliser ce devis » rouvre « Nouveau chantier » avec ses valeurs de départ (R10).
     "bexio/quotes.py": ["worksites:create"],
+    # « Voir les jours » d'une personne mène à chacun de ses chantiers (D-683).
+    "timesheets/sites.py": ["worksites:detail"],
 }
 
 # Liens des autres apps vers les heures (lot F6) : les tuiles « Heures » de la liste et de la
@@ -439,7 +468,8 @@ DOCUMENT_LINKS = {
 # Liens des couches inférieures vers les groupes (spec 012) : le menu, la rubrique et la tuile
 # « Groupes de discussion » de l'accueil du téléphone, avec sa pastille (D-119, FR-025).
 CHAT_LINKS = {
-    "core/sections.py": ["chat:groups"],
+    # F11 de la relecture du bureau (D-439) : onglets « Mes groupes » et « Tous les groupes ».
+    "core/sections.py": ["chat:all", "chat:groups"],
     "core/templates/base.html": ["chat:groups"],
     "interventions/templates/interventions/_home_quick.html": ["chat:groups"],
 }
@@ -454,7 +484,8 @@ USUAL_STEPS_LINKS = {"core/sections.py": ["usual_steps:settings"]}
 # Liens des autres apps vers les entretiens (spec 014) : l'onglet « Entretiens » de la rubrique
 # « Demandes ». L'encadré de la fiche et le bloc de la fiche d'un lieu viennent de l'app elle-même.
 MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
-# Lot F9 (spec 017) : le menu, les rubriques et l'accès rapide du téléphone (US6).
+# Lot F9 (spec 017) : le menu, les rubriques et l'accès rapide du téléphone (US6). Et l'import des
+# articles, qui crée par les fonctions du dépôt : « Voir les articles créés » (R56-6, D-733).
 STOCK_LINKS = {
     "core/sections.py": [
         "stock:families",
@@ -464,6 +495,7 @@ STOCK_LINKS = {
         "stock:take",
     ],
     "core/templates/base.html": ["stock:index", "stock:take"],
+    "tables/imports/articles.py": ["stock:index"],
 }
 
 # Liens des autres apps vers la géolocalisation (lot F12, D-319) : le menu, la rubrique ouverte,
@@ -510,8 +542,12 @@ BEXIO_LINKS = {
 # Liens des autres apps vers les pages des sous-traitants (lot F11) : l'onglet « Sous-traitants »
 # de la rubrique « Chantiers » et la rubrique de son accueil (D-304) ; la route ``home`` mène à
 # son accueil par l'intergiciel de la liste fermée (apps/subcontractors). Le bloc de la fiche
-# d'une entreprise vient de l'app du dessus (apps/directory/history.py).
-SUBCONTRACTOR_LINKS = {"core/sections.py": ["subcontractors:home", "subcontractors:list"]}
+# d'une entreprise vient de l'app du dessus (apps/directory/history.py). « Prolonger l'accès », sur
+# une étape qui finit après lui (R40-4, D-684), mène à la page qui en change la date.
+SUBCONTRACTOR_LINKS = {
+    "core/sections.py": ["subcontractors:home", "subcontractors:list"],
+    "worksites/crew.py": ["subcontractors:edit"],
+}
 
 
 def _imports(path: Path):
@@ -547,7 +583,8 @@ def test_directory_does_not_even_name_intervention_routes():
 
 
 def test_only_the_export_buttons_name_the_export_routes():
-    """Aucune app n'importe ``exports`` ; seuls deux gabarits d'interventions nomment ses routes."""
+    """Aucune app n'importe ``exports`` ; seuls les boutons d'export et d'envoi du rapport nomment
+    ses routes."""
     assert _named(sorted(set(FORBIDDEN) - TOP - {"exports"}), r"exports:\w+") == EXPORT_BUTTONS
 
 
@@ -627,8 +664,8 @@ def test_other_apps_name_only_these_fleet_routes():
 
 
 def test_other_apps_name_only_these_stock_routes():
-    """Aucune app du dessous n'importe ``stock`` ; seuls le menu et les rubriques nomment ses
-    routes (contracts/routes.md, « Rubriques, menu et tuile »)."""
+    """Aucune app du dessous n'importe ``stock`` ; seuls le menu, les rubriques et l'import de ses
+    articles nomment ses routes (contracts/routes.md, « Rubriques, menu et tuile »)."""
     others = sorted(set(FORBIDDEN) - TOP - {"stock", "notifications"})
     assert _named(others, r"stock:\w+") == STOCK_LINKS
 
@@ -754,18 +791,39 @@ def test_other_apps_name_only_these_table_routes():
 
 
 def test_only_the_subcontractors_call_the_linked_group_services():
-    """Les groupes liés à un chantier (lot F11, R6) s'écrivent sans les contrôles « gère le
-    groupe » ni « groupe actif » : seuls les sous-traitants (réconciliation) les appellent."""
+    """Les groupes liés à un chantier ou à une entreprise (lot F11, R6 ; lot L7, D-512)
+    s'écrivent sans les contrôles « gère le groupe » ni « groupe actif » : seuls les
+    sous-traitants (réconciliation) appellent un service lié, présent ou futur (revue A7)."""
     callers = sorted(
         path.relative_to(APPS).as_posix()
         for path in APPS.rglob("*.py")
-        if re.search(r"\blinked_(create|add|remove)\(", path.read_text(encoding="utf-8"))
+        if re.search(r"\blinked_\w+\(", path.read_text(encoding="utf-8"))
     )
     assert all(
         name == "chat/services.py" or name.startswith("subcontractors/") for name in callers
     ), callers
     # Le test ne passe pas à vide : la réconciliation des groupes les appelle bien.
     assert "subcontractors/groups.py" in callers
+
+
+def test_only_the_import_creates_a_closed_intervention():
+    """``create_closed_intervention`` crée une intervention déjà close, sans les étapes du
+    terrain ni du bureau (lot L7, D-476) : seuls son module et l'import des tableaux la nomment."""
+    callers = sorted(
+        path.relative_to(APPS).as_posix()
+        for path in APPS.rglob("*.py")
+        if "create_closed_intervention" in path.read_text(encoding="utf-8")
+    )
+    assert callers == ["interventions/services.py", "tables/imports/interventions.py"]
+
+
+def test_notifications_read_the_worksites_only_through_their_doors():
+    """Les notifications ne lisent des chantiers que leurs portes (spec 024, D-499) : ni les
+    modèles, ni les services, ni les vues de ``worksites``."""
+    found = _read_by_notifications("apps.worksites")
+    assert {name for _, name in found} <= set(WORKSITE_DOORS), found
+    # Le test ne passe pas à vide : les messages d'équipe passent bien par cette porte.
+    assert ("notifications/crews.py", "apps.worksites.notify") in found
 
 
 def test_no_app_imports_bexio_and_only_its_tab_names_its_routes():

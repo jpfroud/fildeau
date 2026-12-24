@@ -30,14 +30,19 @@ pytestmark = pytest.mark.django_db
 
 DEPOSIT_AMOUNT = Decimal("3172.45")
 HOURLY_RATE = Decimal("67.85")
-HOURS_BUDGET = 4371
+# Au-delà des numéros de rue de la fabrique : dans la suite entière, le chantier de l'essai a reçu
+# l'adresse « Chemin des Essais 4371 », et l'essai prenait ce numéro pour le budget d'heures.
+HOURS_BUDGET = 94371
 EXTRA_TEXT = "Remplacement d'une vanne d'arrêt"
 # Mots du lot (R9) : aucun ne paraît dans une page du terrain.
 LOT_WORDS = (
     "À facturer",
     "Non facturable",
     "À classer",
+    "À décider",
     "Noté après la facture",
+    "ompris dans la facture",
+    "Classer",
     "Acompte",
     "Budget",
     "Rentabilité",
@@ -47,7 +52,7 @@ LOT_WORDS = (
     "CHF",
 )
 # Valeurs machine des états et préfixe des classes du bureau (TM-080).
-MACHINE_VALUES = ("to_classify", "billable", "not_billable", "after_invoice", "fin-")
+MACHINE_VALUES = ("to_classify", "billable", "not_billable", "included", "after_invoice", "fin-")
 SEPARATORS = ("", " ", "'", "&#x27;", "’", "\u00a0", "\u202f")  # &#x27; : HTML (D-391)
 
 

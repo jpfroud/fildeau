@@ -62,17 +62,9 @@ def _no_horizontal_scroll(page: Page) -> bool:
     return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
-@pytest.mark.parametrize("screen", VIEWPORTS)
-def test_account_lifecycle(page: Page, screen: str):
-    page.goto(f"{BASE_URL}/")
-    expect(page).to_have_url(re.compile(r"/connexion/\?next=/$"))
-    expect(page.get_by_role("heading", name="Connexion")).to_be_visible()
-    assert _no_horizontal_scroll(page)
-
-    # La Direction crée un compte technicien avec un mot de passe provisoire.
-    _login(page, "direction.demo", DEMO_PASSWORD)
-    home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
-    expect(home).to_be_visible()
+def _new_technician(page: Page, screen: str) -> tuple[str, str]:
+    """Un compte créé par la Direction, déjà connectée : identifiant et mot de passe provisoire.
+    La fiche du nouvel employé est ouverte."""
     # Les comptes sont la rubrique « Employés » du menu (D-144, D-141).
     menu(page).get_by_role("link", name="Employés", exact=True).click()
     page.get_by_role("link", name="Ajouter un employé").click()
@@ -84,8 +76,23 @@ def test_account_lifecycle(page: Page, screen: str):
     page.get_by_label(_label("Rôle")).select_option("technicien")
     page.get_by_label(_label("Mot de passe provisoire")).fill(provisional)
     page.get_by_label(_label("Confirmation du mot de passe provisoire")).fill(provisional)
-    page.get_by_role("button", name="Créer le compte").click()
+    page.get_by_role("button", name="Ajouter l'employé").click()
     expect(page.get_by_text(f"Compte « {username} » créé.")).to_be_visible()
+    return username, provisional
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_account_lifecycle(page: Page, screen: str):
+    page.goto(f"{BASE_URL}/")
+    expect(page).to_have_url(re.compile(r"/connexion/\?next=/$"))
+    expect(page.get_by_role("heading", name="Connexion")).to_be_visible()
+    assert _no_horizontal_scroll(page)
+
+    # La Direction crée un compte technicien avec un mot de passe provisoire.
+    _login(page, "direction.demo", DEMO_PASSWORD)
+    home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
+    expect(home).to_be_visible()
+    username, provisional = _new_technician(page, screen)
     assert _no_horizontal_scroll(page)
     _logout(page)
 
@@ -115,4 +122,33 @@ def test_lockout_after_five_failures(page: Page, screen: str):
         _login(page, unknown, "mauvais-mot-de-passe")
     _login(page, unknown, "mauvais-mot-de-passe")
     expect(page.get_by_role("heading", name="Connexion bloquée")).to_be_visible()
-    expect(page.get_by_text("15 minutes")).to_be_visible()
+    expect(page.get_by_text(re.compile(r"15.minutes, jusqu'à.\d\d:\d\d\."))).to_be_visible()
+    # Dans l'application installée, il n'y a ni adresse ni flèche : le bouton est la seule sortie.
+    page.get_by_role("link", name="Revenir à la connexion").click()
+    expect(page.get_by_label("Identifiant")).to_be_visible()
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_the_direction_unlocks_a_blocked_account(page: Page, screen: str):
+    """Recette R58-1 et R58-2 (D-712, D-713) : bloquée après cinq mots de passe faux, la personne
+    entre dès que la Direction touche « Débloquer »."""
+    _login(page, "direction.demo", DEMO_PASSWORD)
+    username, provisional = _new_technician(page, screen)
+    account = re.search(r"/employes/(\d+)/", page.url)[1]
+    _logout(page)
+    for _ in range(5):
+        _login(page, username, "mauvais-mot-de-passe")
+    _login(page, username, provisional)
+    expect(page.get_by_role("heading", name="Connexion bloquée")).to_be_visible()
+
+    _login(page, "direction.demo", DEMO_PASSWORD)
+    page.goto(f"{BASE_URL}/comptes/{account}/")
+    expect(page.get_by_text(re.compile(r"Connexion bloquée jusqu'à.\d\d:\d\d"))).to_be_visible()
+    assert _no_horizontal_scroll(page)
+    page.get_by_role("button", name="Débloquer").click()
+    expect(page.get_by_text("Connexion débloquée")).to_be_visible()
+    expect(page.get_by_role("button", name="Débloquer")).to_have_count(0)
+    _logout(page)
+
+    _login(page, username, provisional)
+    expect(page.get_by_text("Votre mot de passe est provisoire")).to_be_visible()

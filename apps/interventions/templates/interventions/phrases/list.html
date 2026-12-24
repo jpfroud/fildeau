@@ -5,42 +5,39 @@
   <h1 class="page-title i-gear">Paramètres</h1>
   {# Onglet de la rubrique « Paramètres » du menu (D-144, F1 D-196). #}
   <div class="list-bar">{% section_tabs %}</div>
-  <p class="hint">Les intervenants ajoutent ces phrases en un toucher au compte rendu, à la fin du texte. {{ max_active }} phrases actives au plus. Une phrase modifiée ou désactivée ne change pas les comptes rendus déjà écrits.</p>
-  <form method="post" class="phrase-add" novalidate>
+  <form method="post" class="card stack set-split" novalidate>
     {% csrf_token %}
+    <div class="card-head"><h2 class="card-title i-plus">Nouvelle phrase</h2></div>
     {% if form.errors %}
-      <div class="errors" role="alert"><p>La phrase n'est pas ajoutée : corrigez l'élément signalé.</p></div>
+      <div class="errors" role="alert"><p>La phrase n'est pas ajoutée&nbsp;: corrigez l'élément signalé.</p></div>
     {% endif %}
-    <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
-    <div class="actions"><button type="submit" class="cta i-plus">Ajouter la phrase</button></div>
+    <div class="set-help"><p>Les intervenants ajoutent ces phrases en un toucher au compte rendu, à la fin du texte. {{ max_active }} phrases actives au plus. Une phrase modifiée ou désactivée ne change pas les comptes rendus déjà écrits.</p></div>
+    <div class="set-fields">
+      <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
+      <div class="actions"><button type="submit" class="cta i-plus">Ajouter la phrase</button></div>
+    </div>
   </form>
-
-  <section aria-labelledby="phrases">
-    <h2 id="phrases">Phrases ({{ active_count }} active{{ active_count|pluralize }} sur {{ max_active }} au plus)</h2>
-    {% if phrases %}
+  {% if phrases %}
+    <section class="phrase-card set-wide" aria-labelledby="phrases">
+      <div class="card-head"><h2 class="card-title i-list" id="phrases">Phrases ({{ active_count }} active{{ active_count|pluralize }} sur {{ max_active }} au plus)</h2></div>
+      {# Une ligne par phrase (B-G18, D-428) : la phrase ouvre sa page, où elle se modifie et se désactive ; deux flèches changent sa place. #}
       <ol class="phrase-list">
         {% for phrase in phrases %}
-          <li{% if not phrase.active %} class="is-inactive"{% endif %}>
-            <p class="phrase-text">{{ phrase.text }}{% if not phrase.active %} <span class="badge">Désactivée</span>{% endif %}</p>
-            <div class="phrase-actions">
-              <a class="button secondary" href="{% url 'phrases:update' phrase.pk %}">Modifier<span class="visually-hidden"> : {{ phrase.text }}</span></a>
+          <li id="phrase-{{ phrase.pk }}"{% if not phrase.active %} class="is-inactive"{% endif %}>
+            <a class="phrase-open" href="{% url 'phrases:update' phrase.pk %}"><span class="phrase-text">{{ phrase.text }}{% if not phrase.active %} <span class="status status--off">Désactivée</span>{% endif %}</span> <span class="phrase-edit">Modifier</span></a>
+            <div class="phrase-moves">
               {% if not forloop.first %}
-                <form method="post" action="{% url 'phrases:move' phrase.pk %}">{% csrf_token %}<input type="hidden" name="direction" value="up"><button type="submit" class="secondary">Monter<span class="visually-hidden"> : {{ phrase.text }}</span></button></form>
+                <form method="post" action="{% url 'phrases:move' phrase.pk %}">{% csrf_token %}<input type="hidden" name="direction" value="up"><button type="submit" class="secondary phrase-move phrase-move--up i-chevron-right"><span class="visually-hidden">Monter&nbsp;: {{ phrase.text }}</span></button></form>
               {% endif %}
               {% if not forloop.last %}
-                <form method="post" action="{% url 'phrases:move' phrase.pk %}">{% csrf_token %}<input type="hidden" name="direction" value="down"><button type="submit" class="secondary">Descendre<span class="visually-hidden"> : {{ phrase.text }}</span></button></form>
-              {% endif %}
-              {% if phrase.active %}
-                <form method="post" action="{% url 'phrases:deactivate' phrase.pk %}">{% csrf_token %}<button type="submit" class="secondary">Désactiver<span class="visually-hidden"> : {{ phrase.text }}</span></button></form>
-              {% else %}
-                <form method="post" action="{% url 'phrases:reactivate' phrase.pk %}">{% csrf_token %}<button type="submit" class="secondary">Réactiver<span class="visually-hidden"> : {{ phrase.text }}</span></button></form>
+                <form class="phrase-down" method="post" action="{% url 'phrases:move' phrase.pk %}">{% csrf_token %}<input type="hidden" name="direction" value="down"><button type="submit" class="secondary phrase-move phrase-move--down i-chevron-right"><span class="visually-hidden">Descendre&nbsp;: {{ phrase.text }}</span></button></form>
               {% endif %}
             </div>
           </li>
         {% endfor %}
       </ol>
-    {% else %}
-      <p>Aucune phrase pour l'instant : ajoutez la première ci-dessus.</p>
-    {% endif %}
-  </section>
+    </section>
+  {% else %}
+    <div class="card empty-state"><span class="row-icon i-list" aria-hidden="true"></span><p>Aucune phrase pour l'instant&nbsp;: ajoutez la première ci-dessus.</p></div>
+  {% endif %}
 {% endblock %}

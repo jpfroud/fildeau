@@ -4,7 +4,10 @@
 Listes d'interventions qui cherchent avec ``tracking.searched`` ou le suivi (demandes, suivi,
 à facturer, à reprogrammer, à planifier, rattachement d'un bon), liste des employés et liste
 des bons reçus. Les assertions sont des inclusions : une recherche peut trouver davantage
-(objet, description, accents ignorés), jamais moins. Données fictives seulement.
+(objet, description, accents ignorés), jamais moins. Deux exceptions voulues : « Demandes » ne
+montre plus que ce qui n'est pas encore planifié (décision 27 du plan du bureau, 22.12.2026) ;
+le reste se cherche dans « Suivi » ; un ancien occupant ne trouve plus ce qui s'est fait chez ses
+successeurs (D-794, ``test_search_tenant.py``). Données fictives seulement.
 """
 
 import re
@@ -36,11 +39,7 @@ def world(bureau):
     location = factories.location(building)
     contact = factories.person("Dominique Contact")
     current = factories.person("Noé Courant")
-    past = factories.person("Camille Ancienne")
     Occupancy.objects.create(location=location, person=current, start_date=date(2025, 1, 1))
-    Occupancy.objects.create(
-        location=location, person=past, start_date=date(2019, 1, 1), end_date=date(2024, 6, 30)
-    )
 
     def make(status):
         intervention = factories.intervention(
@@ -73,16 +72,16 @@ def world(bureau):
 EVERYTHING = ("plan", "done", "again", "billed")
 # (nom, adresse, paramètres en plus, interventions de la liste parmi celles du monde).
 LISTS = [
-    ("demandes", "interventions:list", {}, EVERYTHING),
+    # « Demandes » et « À planifier » : un seul onglet (décision 27), la même liste.
+    ("à planifier", "interventions:list", {}, ("plan",)),
     ("suivi", "billing:tracking", {"etat": "toutes"}, EVERYTHING),
     ("à facturer", "billing:to_invoice", {}, ("done",)),
     ("à reprogrammer", "billing:to_reschedule", {}, ("again",)),
-    ("à planifier", "planning:to_plan", {}, ("plan",)),
     ("rattachement d'un bon", "intake:attach", {}, EVERYTHING),
 ]
 # Ce que ces listes trouvaient avant le lot F8 (``tracking._search``) : références par un
-# morceau, sans casse ; demandeur, contact, occupants actuels et anciens, adresse par début
-# de mot, accents et abréviations des rues ignorés, mots dans le désordre.
+# morceau, sans casse ; demandeur, contact, occupant, adresse par début de mot, accents et
+# abréviations des rues ignorés, mots dans le désordre.
 TYPED = [
     "BT-4242",
     "bt-4242",
@@ -92,7 +91,6 @@ TYPED = [
     "gerances helvetia",
     "dominique",
     "noe",
-    "camille",
     "av des pins",
     "pins 12",
 ]
@@ -129,8 +127,9 @@ def test_each_list_still_finds_by_number(office, world, label, name, params, key
 
 def test_invoice_reference_by_a_part(office, world):
     Intervention.objects.filter(number=world["billed"]).update(invoice_ref="FA-7777")
-    for name, params in (("billing:tracking", {"etat": "toutes"}), ("interventions:list", {})):
-        assert world["billed"] in _found(office, name, params, "fa-77")
+    # Une facturée n'est plus dans « Demandes » (décision 27) : le Suivi la trouve.
+    assert world["billed"] in _found(office, "billing:tracking", {"etat": "toutes"}, "fa-77")
+    assert world["billed"] not in _found(office, "interventions:list", {}, "fa-77")
 
 
 # Employés --------------------------------------------------------------------------------

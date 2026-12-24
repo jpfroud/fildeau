@@ -50,7 +50,7 @@ def test_an_unchanged_next_due_in_the_past_is_accepted_on_edit(rule):
     form = RuleForm(_data(rule), rule=rule, initial=initial, today=late)
     assert form.is_valid(), form.errors
     changed = RuleForm(_data(rule, next_due="2027-09-01"), rule=rule, initial=initial, today=late)
-    assert "aujourd'hui ou plus tard" in changed.errors["next_due"][0]
+    assert "mettez aujourd'hui pour une visite en retard" in changed.errors["next_due"][0]
 
 
 def test_office_and_inactive_accounts_are_never_usual_workers(rule, bureau, direction, make_user):
@@ -64,3 +64,21 @@ def test_the_workers_are_listed_by_name(bureau, make_user):
     late = make_user("tech.zoe", role="technicien", first_name="Zoé", last_name="Zinc")
     early = make_user("tech.abel", role="technicien", first_name="Abel", last_name="Acier")
     assert list(RuleForm(today=TODAY).fields["usual_workers"].queryset) == [early, late]
+
+
+def test_the_usual_workers_come_in_the_order_of_the_employees_page(rule, make_user):
+    """R45-7, D-824 : par nom de famille, partout."""
+    make_user("tech.zoe", role="technicien", first_name="Zoé", last_name="Abel")
+    make_user("tech.alix", role="technicien", first_name="Alix", last_name="Zed")
+    form = RuleForm(rule=rule, today=TODAY)
+    names = [worker.first_name for worker in form.fields["usual_workers"].queryset]
+    assert names.index("Zoé") < names.index("Alix")
+
+
+def test_the_lead_days_are_asked_in_plain_words():
+    """Relecture du vrai Safari d'iPhone (R-94) : une question, pas « Délai d'avance (jours) »."""
+    field = RuleForm.base_fields["lead_days"]
+    assert field.label == "Créer la demande combien de jours avant ?"
+    assert field.error_messages["required"] == (
+        "Indiquez combien de jours avant l'échéance créer la demande."
+    )

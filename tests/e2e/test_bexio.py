@@ -99,11 +99,14 @@ def _link_account(page: Page) -> list[str]:
     expect(page).to_have_url(re.compile(rf"^{re.escape(FAKE_URL)}/realms/bexio/"))
     page.get_by_role("link", name="Autoriser").click()
     expect(page.get_by_text("Relié à Exemple Sanitaire SA")).to_be_visible()
+    # Constat R57-12 : la liste suit la frappe, sans la touche Entrée ; sans résultat, elle le dit.
     search = page.get_by_label("Chercher un article de bexio")
+    search.press_sequentially("introuvable", delay=20)
+    expect(page.get_by_text("Aucun article bexio ne correspond à « introuvable »")).to_be_visible()
     search.fill("Main")
-    search.press("Enter")
     page.get_by_label(re.compile("MO-01")).check()
-    page.get_by_role("button", name="Choisir cet article").click()
+    with page.expect_navigation():  # « MO-01 » se lit déjà dans la liste, avant l'envoi (D-662)
+        page.get_by_role("button", name="Choisir cet article").click()
     expect(page.locator(".bx-article").get_by_text("MO-01", exact=False).first).to_be_visible()
     return refusals
 
@@ -129,20 +132,19 @@ def test_the_office_prepares_a_draft_and_reads_its_number(page: Page):
     draft_page = page.url
     if page.get_by_role("heading", name="Contact à relier d'abord").count():
         page.get_by_role("link", name="Relier à un contact bexio").click()
+        # Constat R21-6 : la liste suit la frappe ; « Chercher » reste, pour qui l'attend.
         search = page.get_by_label("Nom du contact dans bexio")
         search.fill(WIDE)
-        search.press("Enter")
-        expect(page.get_by_text(WIDE).first).to_be_visible()
+        expect(page.locator("#bx-found").get_by_text(WIDE).first).to_be_visible()
         _screen(page)
         search.fill("Camille")
-        search.press("Enter")
+        with page.expect_navigation():
+            page.get_by_role("button", name="Chercher", exact=True).click()
         page.get_by_label(re.compile("Camille Exemple")).check()
         page.get_by_role("button", name="Relier à ce contact").click()
-        # Le nom seul : la question « Défaire le lien… », repliée dans l'encadré, le cite aussi.
-        linked = page.locator(".bx-requester").get_by_text("Camille Exemple", exact=True)
-        expect(linked).to_be_visible()
-        _screen(page)
-        page.goto(draft_page)
+        # Constat R21-2 : la liaison finie, on revient à la facture à préparer.
+        expect(page).to_have_url(draft_page)
+        expect(page.get_by_role("button", name="Préparer dans bexio")).to_be_visible()
     _screen(page)
     page.get_by_role("button", name="Préparer dans bexio").click()
     done = page.get_by_text(re.compile(r"Brouillon n° RE-[0-9]+ préparé dans bexio"))

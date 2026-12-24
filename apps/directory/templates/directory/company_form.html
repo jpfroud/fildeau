@@ -7,8 +7,13 @@
   </div>
   {# Le nom reste unique sans tenir compte des majuscules, des accents ni des espaces en trop (D-305). #}
   <form method="post" class="stack" novalidate>
-    {% csrf_token %}
-    {% include "core/form.html" %}
+    {% csrf_token %}{{ form.seen }}
+    {# En rangées, comme son jumeau d'un client ou d'une régie (relecture iPad R-122 et R-128, D-539) : nom et métier, téléphone et e-mail ; l'adresse sur plusieurs lignes. #}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+    <div class="field-row">{% include "core/_field.html" with field=form.nom %}{% include "core/_field.html" with field=form.metier %}</div>
+    <div class="field-row">{% include "core/_field.html" with field=form.telephone %}{% include "core/_field.html" with field=form.email %}</div>
+    {% include "core/_field.html" with field=form.adresse %}
+    {% include "core/_field.html" with field=form.remarques %}
     <div class="actions">
       <button type="submit" class="cta i-check">Enregistrer</button>
       <a class="button secondary" href="{% url 'directory:company' company.pk %}">Annuler</a>

@@ -14,10 +14,9 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.office_files import CONTENT_TYPES, IMAGES, SPREADSHEETS, VIDEOS, size_valid
 from apps.directory.models import Building, Location
 from apps.interventions.models import Intervention
-
-from .files import CONTENT_TYPES, IMAGES, SPREADSHEETS, VIDEOS
 
 MAX_LABEL = 120
 MAX_NAME = 120
@@ -35,18 +34,10 @@ class Nature(models.TextChoices):
 
 
 class Target(models.TextChoices):
-    COMPANY = "company", "Entreprise"
+    COMPANY = "company", "Notre entreprise"  # C-G12, décision 23
     BUILDING = "building", "Immeuble"
     LOCATION = "location", "Lieu"
     INTERVENTION = "intervention", "Intervention"
-
-
-def _size_valid() -> Q:
-    """Taille selon le type (D-286) : 20 Mo pour un PDF ou une image, 50 Mo pour une vidéo."""
-    allowed = Q()
-    for content_type, kind in CONTENT_TYPES.items():
-        allowed |= Q(content_type=content_type, size__lte=kind.max_size)
-    return Q(size__gt=0) & allowed
 
 
 class Document(models.Model):
@@ -125,7 +116,7 @@ class Document(models.Model):
                 condition=Q(content_type__in=sorted(CONTENT_TYPES)),
                 name="documents_document_content_type_valid",
             ),
-            models.CheckConstraint(condition=_size_valid(), name="documents_document_size_valid"),
+            models.CheckConstraint(condition=size_valid(), name="documents_document_size_valid"),
             models.CheckConstraint(
                 condition=~Q(is_plan=True, content_type__in=sorted(VIDEOS)),
                 name="documents_document_plan_not_video",

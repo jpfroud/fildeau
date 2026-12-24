@@ -2,7 +2,7 @@
 
 Bureau : la traînée lumineuse du bas du menu reste sous la dernière rubrique à toutes les
 hauteurs d'écran, comme sur les maquettes s1-13 et s1-16, rubrique fermée ou ouverte (plus haute
-de 2 px en bas) ; le menu défile s'il le faut.
+de 2 px en bas) ; le menu défile s'il le faut ; d'une page à l'autre, aucune rubrique ne bouge.
 Téléphone : ni le bouton du menu ni rien de la barre du haut (la loupe de la recherche, la cloche)
 ne touche le logo, sa goutte comprise, et le logo reste au milieu de l'écran, comme sur s1-07 et
 s1-08.
@@ -36,9 +36,20 @@ DESKTOPS = [
 # À la hauteur des maquettes, la traînée se voit en entier sans faire défiler le menu.
 MOCKUP_SIZES = {(1280, 720), (1024, 576)}
 # Téléphones (s1-07, s1-08 : 390 × 844), du plus étroit à la tablette.
-PHONES = [(320, 640), (360, 740), (375, 812), (390, 844), (414, 896), (768, 1024), (1023, 768)]
+PHONES = [
+    (320, 640),
+    (360, 740),
+    (375, 812),
+    (390, 844),
+    (414, 896),
+    (440, 956),
+    (768, 1024),
+    (1023, 768),
+]
 # Écart minimal entre deux boîtes, en pixels CSS : elles ne se touchent pas.
 CLEARANCE = 4
+# Entre un logo large et la loupe de la Direction et du bureau (I-12) : 8 px au moins.
+SEARCH_CLEARANCE = 8
 # Écart toléré entre le milieu du logo et celui de l'écran, en pixels CSS.
 CENTERED = 1.5
 # Dernière rubrique du menu de chaque compte du bureau.
@@ -74,7 +85,9 @@ BOXES = """() => {
     return {left: r.left, top: r.top, right: r.right, bottom: r.bottom};
   };
   const brand = document.querySelector('.site-header .brand');
+  // La goutte cachée du plus petit téléphone (D-716) n'a pas de boîte : elle ne compte pas.
   const parts = [brand, ...brand.querySelectorAll('.brand-logo, .brand-mark, .brand-name')]
+    .filter((element) => element.getClientRects().length)
     .filter((element) => !element.classList.contains('visually-hidden'))
     .map(box);
   const union = parts.reduce((a, b) => ({
@@ -87,6 +100,23 @@ BOXES = """() => {
     .map((element) => ({name: element.className, ...box(element)}));
   return {brand: union, buttons, width: innerWidth};
 }"""
+
+# Le menu d'une page à l'autre (P50-7) : ces pages, et le nombre de lignes de leur rubrique.
+STEADY_SIZES = [(1280, 720), (1440, 900), (1920, 950)]
+MENU_PAGES = {"/": 1, "/bons/": 2, "/chantiers/": 1, "/discussions/": 2, "/tableaux/": 1}
+MENU_LINKS = """() => [...document.querySelectorAll('#site-nav .nav-link')].map((link) => {
+  const words = document.createRange();
+  words.selectNodeContents(link.querySelector('.nav-text') || link);
+  const text = words.getBoundingClientRect();
+  const frame = link.getBoundingClientRect();
+  return {
+    open: link.getAttribute('aria-current') === 'page',
+    middle: text.top + text.height / 2,
+    lines: Math.round(text.height / parseFloat(getComputedStyle(link).lineHeight)),
+    above: text.top - frame.top,
+    below: frame.bottom - text.bottom,
+  };
+})"""
 
 SCROLL_TO_END = "(header) => header.scrollTo(0, header.scrollHeight)"
 SCROLL_TO_TOP = "(header) => header.scrollTo(0, 0)"
@@ -102,13 +132,13 @@ def _server_configured():
     pytest.skip(message)
 
 
-def _apart(a: dict, b: dict) -> bool:
-    """Vrai si les deux boîtes sont séparées d'au moins CLEARANCE sur un axe."""
+def _apart(a: dict, b: dict, clearance: float = CLEARANCE) -> bool:
+    """Vrai si les deux boîtes sont séparées d'au moins « clearance » sur un axe."""
     return (
-        a["right"] + CLEARANCE <= b["left"]
-        or b["right"] + CLEARANCE <= a["left"]
-        or a["bottom"] + CLEARANCE <= b["top"]
-        or b["bottom"] + CLEARANCE <= a["top"]
+        a["right"] + clearance <= b["left"]
+        or b["right"] + clearance <= a["left"]
+        or a["bottom"] + clearance <= b["top"]
+        or b["bottom"] + clearance <= a["top"]
     )
 
 
@@ -148,6 +178,56 @@ def test_the_wave_of_the_menu_stays_under_its_last_link(page: Page, username: st
                 assert streak["y"] + streak["height"] <= height, f"{where} : traînée coupée"
 
 
+NAME_LINES = """() => {
+  const name = document.querySelector('.site-header .brand-name');
+  const own = name.getBoundingClientRect(), block = name.parentElement.getBoundingClientRect();
+  return {
+    lines: own.height / parseFloat(getComputedStyle(name).lineHeight),
+    whole: own.top >= block.top - 0.5 && own.bottom <= block.bottom + 0.5,
+  };
+}"""
+
+
+def test_a_long_company_name_takes_three_whole_lines_in_the_menu(page: Page):
+    """R57-6 (D-716) : sans logo, trois lignes du nom au plus au-dessus du menu, puis « … » ; la
+    quatrième se voyait tranchée. À la hauteur des maquettes, et sur un écran bas."""
+    _login(page, "direction.demo")
+    for width, height in sorted(MOCKUP_SIZES):
+        page.set_viewport_size({"width": width, "height": height})
+        page.goto(f"{BASE_URL}/")
+        for text, most in (
+            (LONG_NAME, 3),
+            ("Entreprise Fictive de Sanitaire " * 3, 3),
+            ("Exemple", 1),
+        ):
+            page.evaluate(BRAND, {"kind": "name", "text": text})
+            found = page.evaluate(NAME_LINES)
+            where = f"{width} × {height}, {text[:12]} : {found}"
+            assert found["whole"] and round(found["lines"], 1) <= most, where
+
+
+@pytest.mark.parametrize("touch", [False, True], ids=["souris", "doigt"])
+def test_the_open_entry_never_moves_the_others(new_context, touch: bool):
+    """P50-7 (D-729) : d'une page à l'autre, chaque rubrique du menu garde sa place, que l'ouverte
+    tienne sur une ligne ou sur deux ; les deux lignes de l'ouverte ne touchent pas son cadre."""
+    page = new_context(has_touch=touch, is_mobile=touch).new_page()
+    _login(page, "direction.demo")
+    for width, height in STEADY_SIZES:
+        page.set_viewport_size({"width": width, "height": height})
+        places = {}
+        for path, lines in MENU_PAGES.items():
+            page.goto(f"{BASE_URL}{path}")
+            links = page.evaluate(MENU_LINKS)
+            opened = [link for link in links if link["open"]]
+            where = f"{width} × {height}, {path} : {opened}"
+            assert [link["lines"] for link in opened] == [lines], where
+            assert min(opened[0]["above"], opened[0]["below"]) >= 3, f"{where} : contre le cadre"
+            places[path] = [link["middle"] for link in links]
+        for path, middles in places.items():
+            moved = [abs(a - b) for a, b in zip(places["/"], middles, strict=True)]
+            assert max(moved) <= 0.5, f"{width} × {height}, {path} : le menu bouge de {max(moved)}"
+
+
 @pytest.mark.parametrize("username", ["bureau.demo", "technicien.demo"])
 def test_header_buttons_never_touch_the_logo(page: Page, username: str):
     _login(page, username)
@@ -172,4 +252,5 @@ def test_header_buttons_never_touch_the_logo(page: Page, username: str):
             middle = (brand["left"] + brand["right"]) / 2
             assert abs(middle - screen / 2) <= CENTERED, f"{where} : logo pas au milieu ({middle})"
             for button in found["buttons"]:
-                assert _apart(brand, button), f"{where} : {button['name']} touche le logo"
+                near = SEARCH_CLEARANCE if "search-link" in button["name"] else CLEARANCE
+                assert _apart(brand, button, near), f"{where} : {button['name']} touche le logo"

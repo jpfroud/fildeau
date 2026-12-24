@@ -1,10 +1,10 @@
-{# Rangée d'un entretien (liste et fiche d'un lieu) au style « Employés » (s1-16) : pastille d'icône, objet, lieu, rythme et prochaine échéance, état écrit en toutes lettres, chevron. #}
+{% load texts %}{# Rangée d'un entretien (liste et fiche d'un lieu) au style « Employés » (s1-16) : pastille d'icône, objet, lieu et demandeur, rythme, date à faire et jour où la demande est prévue (V-B3, D-432), état écrit en toutes lettres, chevron. #}
 <a class="person rule-row{% if row.rule.state != 'active' %} person--off{% endif %}" href="{% url 'maintenance:detail' row.rule.pk %}">
-  <span class="person-avatar rule-icon i-refresh" aria-hidden="true"></span>
+  <span class="person-avatar rule-icon i-calendar" aria-hidden="true"></span>
   <span class="person-name">
     <span class="person-title">{{ row.rule.subject }}</span>
-    {% if not hide_place %}<span class="person-role">{{ row.rule.location.building.street_line }} · {{ row.rule.location.place }}</span>{% endif %}
-    <span class="person-role">{{ row.rhythm }}{% if row.next %} · prochaine échéance le {{ row.next.due|date:"d.m.Y" }}{% endif %}</span>
+    <span class="person-role">{% if not hide_place %}{{ row.rule.location.building.street_line }}{% if row.rule.location.place %}{% dot %}{{ row.rule.location.place }}{% endif %}{% dot %}{% endif %}{{ row.rule.requester.name }}</span>
+    <span class="person-role">{{ row.rhythm }}{% if row.next %}{% dot %}à faire pour le {{ row.next.due|date:"d.m.Y" }}{% dot %}{{ row.request_day }}{% endif %}</span>
   </span>
   <span class="status status--{{ row.status.tone }}">{{ row.status.label }}</span>
 </a>

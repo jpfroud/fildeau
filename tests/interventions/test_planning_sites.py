@@ -14,7 +14,7 @@ from apps.interventions.absences import planning_alerts
 from apps.interventions.models import Absence, Status
 from apps.worksites import late, services
 from apps.worksites.provider import deadlines
-from tests import factories
+from tests import factories, pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -96,13 +96,23 @@ def test_a_step_over_the_weekend_continues_next_week(site, bureau, technicien):
     assert (bar.start, bar.before) == (1, True)
 
 
-def test_a_step_on_closed_days_only_has_no_bar(site, bureau, technicien):
+def test_a_step_on_closed_days_only_stays_with_a_closed_bar(site, bureau, technicien):
+    """Recette R28-2 (D-629) : une étape dont tous les jours sont fermés reste au planning,
+    sur ses jours, « Fermé » ; elle n'occupe toujours aucun jour (D-271)."""
     make.step(site, bureau, label="Samedi", start=SATURDAY, team=[technicien])
     make.step(site, bureau, label="Fermé", start=TUESDAY, team=[technicien])
+    make.step(site, bureau, label="Ouvert", start=WEDNESDAY, team=[technicien])
     with closures.use(_closed(TUESDAY)):
         week = planning.office_week(MONDAY, today=MONDAY)
-    assert _site_bars(week, technicien) == []
-    assert len(week.shown) == 5
+    bars = _site_bars(week, technicien)
+    assert [(bar.site.step, bar.closed) for bar in bars] == [
+        ("Fermé", True),
+        ("Ouvert", False),
+        ("Samedi", True),
+    ]
+    assert len(week.shown) == 6  # le samedi de l'étape fermée est montré
+    days = {found.day: found for found in week.by_day}
+    assert [(site.span.step, site.closed) for site in days[TUESDAY].sites] == [("Fermé", True)]
 
 
 def test_a_late_step_is_red(site, bureau, technicien):
@@ -125,7 +135,11 @@ def test_week_page_draws_the_bar_and_links_the_worksite(office, site, bureau, te
     make.step(site, bureau, label="Dépose", start=MONDAY, end=TUESDAY, team=[technicien])
     for name in ("planning:week", "home"):
         page = office.get(reverse(name)).content.decode()
-        assert re.search(r'<li class="bar ws-bar at-1 span-\d+">', page), name
+        # Rallongée pour son nom (décision 28) : la vraie durée en plein, la rallonge sans cadre
+        # ni fond (D-633) ; sous 1024 px, ses deux jours entiers (D-634).
+        assert re.search(
+            r'<li class="bar ws-bar at-1 span-\d+ dat-1 dsp-4(?: bar--extended fill-\d+)?">', page
+        ), name
         assert f'href="{reverse("worksites:detail", args=[site.number])}"' in page
         assert "Villa des Essais – Dépose" in page
 
@@ -160,7 +174,9 @@ def test_on_site_is_never_available(site, bureau, technicien, technicien_b):
 
 def test_day_page_links_the_worksite(office, site, bureau, technicien):
     make.step(site, bureau, start=MONDAY, team=[technicien])
-    page = office.get(reverse("planning:day"), {"jour": "2026-12-14"}).content.decode()
+    page = pages.as_read(
+        office.get(reverse("planning:day"), {"jour": "2026-12-14"}).content.decode()
+    )
     url = reverse("worksites:detail", args=[site.number])
     assert (
         f'<li class="ws-site">Sur chantier : Villa des Essais – Gros œuvre · <a href="{url}">'
@@ -176,7 +192,9 @@ def test_month_marks_who_is_on_a_worksite(office, site, bureau, technicien):
     assert "sur chantier : Tom Terrain" in cells[TUESDAY].sentence
     assert cells[WEDNESDAY].on_site == []
     page = office.get(reverse("planning:month"), {"mois": "2026-12"}).content.decode()
-    assert "ws-chip" in page and "Repère vert : sur chantier." in page
+    # D-521 : le repère « sur chantier » porte un casque ; sa couleur seule était celle d'une
+    # personne (R-13 de la relecture sur iPhone).
+    assert "ws-chip i-helmet" in page and "Repère avec un casque : sur chantier." in page
 
 
 def test_busy_wins_over_on_site_in_the_month(site, bureau, technicien):
@@ -234,12 +252,19 @@ def test_a_step_on_closed_days_only_shows_on_its_sheet_and_deadlines(
     make.step(site, bureau, label="Samedi", start=SATURDAY, team=[technicien])
     day = agenda.day(SATURDAY, today=MONDAY)
     assert not any("Sur chantier" in line.text for worker in day.workers for line in worker.lines)
+    assert any(
+        line.text == "Fermé : chantier Villa des Essais – Samedi, à déplacer"
+        for worker in day.workers
+        for line in worker.lines
+    )
     cells = {
         cell.day: cell
         for week in agenda.month(date(2026, 12, 1), today=MONDAY).weeks
         for cell in week
     }
-    assert cells[SATURDAY].on_site == []
+    # Recette R28-2 (D-629) : au planning du bureau, l'étape fermée reste, « fermé, à déplacer ».
+    [marker] = cells[SATURDAY].on_site
+    assert cells[SATURDAY].on_site_name(marker) == "Tom Terrain (fermé, à déplacer)"
     assert planning.worker_week(technicien, MONDAY, today=MONDAY).days == []
     assert "ws-job" not in field.get(reverse("home")).content.decode()
     assert [line.step for line in deadlines(MONDAY)] == ["Samedi"]
@@ -274,7 +299,8 @@ def test_on_site_keeps_the_absence_and_the_intervention_lines(site, bureau, tech
     ]
     texts = [line.text for line in worker.lines]
     assert "Sur chantier : Villa des Essais – Dépose" in texts
-    assert any("formation" in text for text in texts), texts
+    # « Absent » sans son motif, au planning (recette R28-8, D-830).
+    assert "Absent l'après-midi" in texts, texts
     assert len(texts) >= 3, texts
 
 
@@ -395,3 +421,39 @@ def test_other_workers_see_nothing_of_my_steps(login_client, site, bureau, techn
     make.step(site, bureau, start=MONDAY, team=[])
     page = login_client(technicien_b).get(reverse("home")).content.decode()
     assert "ws-job" not in page and _tiles(page)["Chantier"] == "0"
+
+
+def test_a_started_step_that_continues_is_also_coming_with_its_dates(
+    field, site, bureau, technicien
+):
+    """Recette R30-1, R30-2 (D-632) : « À venir » garde le chantier déjà commencé qui continue,
+    à son prochain jour, et chaque étape y écrit ses dates (« 15.12 – 16.12 »), comme
+    « Aujourd'hui » ; même liste au sous-traitant (``site_lists``)."""
+    set_hours()
+    make.step(
+        site,
+        bureau,
+        label="Dépose",
+        start=MONDAY - timedelta(days=7),
+        end=WEDNESDAY,
+        team=[technicien],
+    )
+    make.step(
+        site,
+        bureau,
+        label="Pose",
+        start=NEXT_MONDAY,
+        end=NEXT_MONDAY + timedelta(2),
+        team=[technicien],
+    )
+    for lists in (
+        planning.worker_lists(technicien, today=MONDAY),
+        planning.site_lists(technicien, today=MONDAY),
+    ):
+        assert [card.span.step for card in lists.sites_today] == ["Dépose"]
+        assert [(card.span.step, card.day) for card in lists.coming] == [
+            ("Dépose", TUESDAY),
+            ("Pose", NEXT_MONDAY),
+        ]
+    coming = field.get(reverse("home"), {"vue": "a-venir"}).content.decode()
+    assert "15.12 – 16.12" in coming and "21.12 – 23.12" in coming

@@ -9,6 +9,7 @@ contenu ni le texte d'une recherche.
 """
 
 from datetime import date
+from decimal import Decimal
 
 from django import forms
 from django.http import HttpResponse
@@ -29,31 +30,79 @@ TOO_MANY = (
     "Ce tableau compte plus de 10 000 lignes : choisissez des filtres pour en exporter moins. "
     "Aucun fichier n'a été produit."
 )
-# Largeur des colonnes du tableur selon leur sorte, en caractères.
-WIDTHS = {"text": 28, "link": 16, "money": 14, "minutes": 12, "date": 12, "days": 10, "int": 10}
+# Recette R55-3 (D-659) : une colonne est aussi large que son titre entier et que sa plus longue
+# valeur, jusqu'à 60 caractères (au-delà, le texte entier reste dans sa case).
+MOST = 60
+# Recette R55-2 (D-659) : des heures en centièmes (16.12) sous le titre de l'écran (« 16 h 07 »)
+# se lisaient 16 h 12. Le fichier garde les centièmes, additionnables (D-269), et leur titre le
+# dit ; à côté, les mêmes heures au format durée (16:07), égales à l'écran.
+HUNDREDTHS = " (centièmes)"
+CLOCK = " (h:min)"
 
 
-def widths(shown: tuple[Column, ...]) -> list[int]:
-    return [WIDTHS[column.kind] for column in shown]
+def file_labels(shown: tuple[Column, ...]) -> list[str]:
+    """Titres du fichier : ceux de l'écran ; des heures deux fois, en centièmes puis en h:min."""
+    labels = []
+    for column in shown:
+        label = column.export_label or column.label
+        if column.kind == "minutes":
+            labels.extend((label + HUNDREDTHS, label + CLOCK))
+        else:
+            labels.append(label)
+    return labels
+
+
+def file_rows(rows, shown: tuple[Column, ...]) -> list[list]:
+    """Valeurs du fichier, ligne par ligne ; des heures en centièmes puis en durée."""
+    found = []
+    for row in rows:
+        values = []
+        for column in shown:
+            value = row.get(column.export_key or column.key)
+            values.append(columns.file_value(column, value))
+            if column.kind == "minutes":
+                timed = isinstance(value, int | Decimal) and not isinstance(value, bool)
+                values.append(spreadsheet.Duration(int(value)) if timed else "")
+        found.append(values)
+    return found
+
+
+def _length(value) -> int:
+    if isinstance(value, date):
+        return len("31.12.2026")
+    return max((len(line) for line in spreadsheet.cell_text(value).split("\n")), default=0)
+
+
+def widths(labels: list[str], rows: list[list]) -> list[int]:
+    """Largeur de chaque colonne, en caractères : le titre entier (en gras), la plus longue
+    valeur, au plus ``MOST``."""
+    found = [len(label) + 3 for label in labels]
+    for row in rows:
+        for index, value in enumerate(row):
+            found[index] = max(found[index], min(MOST, _length(value) + 2))
+    return found
 
 
 def content(listing, reading, extension: str) -> bytes:
     """Octets du fichier : titres des colonnes du rôle, puis les lignes (et le total)."""
     build, _ = FORMATS[extension]
-    labels = [column.label for column in reading.columns]
-    rows = columns.file_rows(reading.rows, reading.columns)
+    labels = file_labels(reading.columns)
+    rows = file_rows(reading.rows, reading.columns)
     if listing.total is not None and reading.rows:
-        rows.extend(columns.file_rows([listing.total(reading.rows)], reading.columns))
+        rows.extend(file_rows([listing.total(reading.rows)], reading.columns))
     if extension == "xlsx":
         title = listing.table.title
-        return build(
-            labels, rows, sheet_title=title[:31], title=title, widths=widths(reading.columns)
-        )
+        sheet = listing.period(reading.filters)[1] if listing.period is not None else title
+        return build(labels, rows, sheet_title=sheet[:31], title=title, widths=widths(labels, rows))
     return build(labels, rows)
 
 
-def filename(listing, extension: str, day: date) -> str:
-    """« chantiers-AAAA-MM-JJ.xlsx » : le tableau et le jour, jamais un filtre ni un nom."""
+def filename(listing, extension: str, day: date, filters: dict | None = None) -> str:
+    """« chantiers-AAAA-MM-JJ.xlsx » : le tableau et le jour, jamais un filtre ni un nom. Un
+    tableau d'une période la nomme à la place du jour : « heures-2026-12-equipe.xlsx » (R44-11,
+    D-654) ; un mois n'est pas une donnée personnelle."""
+    if listing.period is not None and filters is not None:
+        return f"{listing.table.slug}-{listing.period(filters)[0]}.{extension}"
     return f"{listing.table.slug}-{day:%Y-%m-%d}.{extension}"
 
 

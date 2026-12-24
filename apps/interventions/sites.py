@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from .appointments import StepMoment
 from .extensions import Box
 
 # États d'un segment de la carte « Étape n sur N » (data-model.md, Step).
@@ -53,6 +54,11 @@ class SiteSpan:
     total: int
     segments: tuple[str, ...] = ()
     late: bool = False
+    # Étape terminée (recette R33-10) : ``end`` est alors le jour où elle l'a été, si c'est avant
+    # sa fin prévue (``Step.last_day``, D-672) ; la barre s'y arrête, avec une coche.
+    done: bool = False
+    # Moment de l'étape (spec 024) : « Toute la journée » sans fournisseur ni précision.
+    moment: StepMoment = field(default_factory=StepMoment)
     # L'intervenant (compte) de la ligne, lu avec l'étape : repères du mois et du jour.
     worker: object = field(default=None, compare=False, repr=False)
 
@@ -90,6 +96,8 @@ class OfficeSites:
     running: int = 0  # chantiers « En cours » (retards compris)
     running_url: str = ""  # liste des chantiers filtrée sur « En cours »
     to_invoice: int = 0  # chantiers terminés sans référence de facture
+    late: int = 0  # chantiers en retard (accueil du téléphone, R23-4)
+    deadlines_url: str = ""  # toutes les échéances
     deadlines_box: Box | None = None  # « Échéances chantiers » (colonne de droite)
     running_box: Box | None = None  # « Chantiers en cours (n) » (rangée du bas)
     invoice_box: Box | None = None  # « Chantiers terminés (n) » en tête de « À facturer »

@@ -4,7 +4,8 @@
    iPhone sans ajout à l'écran d'accueil, autorisation refusée), sinon le bouton : autorisation
    du navigateur, service worker, abonnement avec la clé publique du serveur, puis envoi de
    l'abonnement (adresse et clés de chiffrement du navigateur) au serveur, qui envoie une
-   notification d'essai. Aucun HTML injecté, aucun style en ligne. */
+   notification d'essai. Aucun HTML injecté, aucun style en ligne. Montre aussi, à l'accueil, que
+   l'appareil qu'on tient ne reçoit pas les alertes (#ntf-reminder, D-644). */
 (function () {
   "use strict";
 
@@ -73,7 +74,7 @@
       redirect: "manual"
     }).then(function (response) {
       if (response.type === "opaqueredirect") {
-        throw failure("Votre session a expiré : rechargez la page et reconnectez-vous.");
+        throw failure("Votre session est finie\u00a0: reconnectez-vous, puis réessayez.");
       }
       return response.json().then(function (answer) {
         if (!response.ok || !answer.ok) {
@@ -113,6 +114,96 @@
     });
   }
 
+  // Empreinte SHA-256 (hexadécimale) d'une adresse d'envoi, comme celles que donne la page.
+  function digest(text) {
+    return window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buffer) {
+      return Array.prototype.map.call(new Uint8Array(buffer), function (byte) {
+        return ("0" + byte.toString(16)).slice(-2);
+      }).join("");
+    });
+  }
+
+  // Empreinte de l'appareil qu'on tient s'il est déjà inscrit (sa souscription est parmi les
+  // empreintes ``data-endpoints`` de la personne), sinon "".
+  function held(element) {
+    var known = (element.getAttribute("data-endpoints") || "").split(" ").filter(Boolean);
+    if (!known.length || !supported() || window.Notification.permission !== "granted" || !(window.crypto && window.crypto.subtle)) {
+      return Promise.resolve("");
+    }
+    return navigator.serviceWorker.getRegistration("/").then(function (registration) {
+      return registration ? registration.pushManager.getSubscription() : null;
+    }).then(function (subscription) {
+      return subscription ? digest(subscription.endpoint) : "";
+    }).then(function (hash) {
+      return known.indexOf(hash) !== -1 ? hash : "";
+    }).catch(function () {
+      return "";
+    });
+  }
+
+  // L'appareil qu'on tient, déjà inscrit : la page le dit à la place du bouton (constat R58-1)
+  // et le nomme « Cet appareil » dans la liste (constat R58-4). Sinon, rien ne change.
+  function showActive(zone) {
+    held(zone).then(function (hash) {
+      if (!hash) {
+        return;
+      }
+      showState(zone, "active");
+      document.querySelectorAll("[data-endpoint]").forEach(function (item) {
+        var mark = item.querySelector("[data-this]");
+        if (mark) {
+          mark.hidden = item.getAttribute("data-endpoint") !== hash;
+        }
+      });
+    });
+  }
+
+  // Sur l'appareil qui reçoit déjà, la cloche ne propose plus de l'activer (constat R58-4).
+  function hideHint(hint) {
+    held(hint).then(function (hash) {
+      if (hash) {
+        hint.hidden = true;
+      }
+    });
+  }
+
+  // Rappel de l'accueil (constat R48-5, D-644) : montré quand l'appareil qu'on tient ne reçoit pas
+  // les alertes (jamais activées, refusées, ou retiré par la Direction) ; jamais sur un ordinateur.
+  // « Fermer » le cache sur cet appareil, tant que les alertes n'y ont pas été activées.
+  var CLOSED = "fildeau-rappel-alertes-ferme";
+
+  function closed(value) {
+    try {
+      if (value === true) {
+        window.localStorage.setItem(CLOSED, "1");
+      } else if (value === false) {
+        window.localStorage.removeItem(CLOSED);
+      }
+      return window.localStorage.getItem(CLOSED) === "1";
+    } catch (error) {
+      return value === true; // sans stockage (navigation privée) : il revient à la visite suivante
+    }
+  }
+
+  function remind(line) {
+    if (line.getAttribute("data-ready") === "1") {
+      return;
+    }
+    line.setAttribute("data-ready", "1");
+    var touch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    line.querySelector("[data-close]").addEventListener("click", function () {
+      closed(true);
+      line.hidden = true;
+    });
+    held(line).then(function (hash) {
+      if (hash) {
+        closed(false);
+      }
+      line.hidden = Boolean(hash) || !touch || closed();
+      line.setAttribute("data-checked", "1");
+    });
+  }
+
   function setup(zone) {
     if (zone.getAttribute("data-ready") === "1" || !zone.getAttribute("data-key")) {
       return;
@@ -135,6 +226,7 @@
     button.addEventListener("click", function () {
       activate(zone);
     });
+    showActive(zone);
   }
 
   function start(root) {
@@ -145,6 +237,14 @@
       setup(root);
     }
     root.querySelectorAll("#ntf-activate").forEach(setup);
+    if (root.matches && root.matches("#ntf-reminder")) {
+      remind(root);
+    }
+    root.querySelectorAll("#ntf-reminder").forEach(remind);
+    if (root.matches && root.matches(".ntf-devices-hint[data-endpoints]")) {
+      hideHint(root);
+    }
+    root.querySelectorAll(".ntf-devices-hint[data-endpoints]").forEach(hideHint);
   }
 
   document.addEventListener("htmx:load", function (event) {

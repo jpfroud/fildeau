@@ -13,7 +13,6 @@ Rien n'est jamais supprimé (FR-045, B-77) : une intervention annulée garde son
 ses intervenants, ses heures, son matériel et ses pièces jointes.
 """
 
-import re
 from dataclasses import dataclass
 
 from django.core.exceptions import ValidationError
@@ -22,25 +21,22 @@ from django.db.models import Prefetch
 
 from apps.core.audit import record
 
-from . import extensions, fieldwork, tracking
+from . import extensions, fieldwork, tracking, visits
 from .access import check_office, interventions_visible_to
 from .appointments import Appointment
 from .counted import Billable, billable
 from .models import Intervention, Status, TimeEntry, duration_label
 from .services import StaleVersionError
+from .text import clean_reference  # règle de la saisie (D-045), reprise par l'import
 
-MAX_REFERENCE = 40
 MAX_REASON = fieldwork.MAX_REASON
-# Lettres et chiffres (accents compris), espaces et - / . _ # ; d'abord une lettre ou un chiffre :
-# jamais = + - @ en tête, qu'un tableur lirait comme une formule (export de L5, D-045).
-REFERENCE = re.compile(r"[^\W_][\w \-/.#]*")
-REFERENCE_FORMAT = (
-    "Référence : lettres, chiffres, espaces et - / . _ #, en commençant par une lettre ou un "
-    "chiffre."
-)
 STALE_STATUS = (
     "Cette intervention a changé pendant que vous la regardiez : rien n'est enregistré. Voici "
     "son état actuel ; votre saisie est gardée. Vérifiez, puis renvoyez si elle est toujours juste."
+)
+STALE_ADDED = (
+    "Cette intervention a changé pendant que vous la regardiez : rien n'est enregistré. {added} "
+    "Votre saisie est gardée : vérifiez, puis renvoyez si elle est toujours juste."
 )
 
 INVOICE = "invoice"
@@ -59,7 +55,8 @@ REASON_NEEDED = "reason"
 
 @dataclass(frozen=True)
 class Transition:
-    """Action du bureau : depuis quels statuts, vers lequel, et ce qu'elle demande."""
+    """Action du bureau : depuis quels statuts, vers lequel, et ce qu'elle demande. ``title`` :
+    le titre de sa partie de la page, qui ne redit pas le bouton (N-G15, A-F20, D-596)."""
 
     action: str
     label: str
@@ -67,6 +64,7 @@ class Transition:
     target: Status
     needs: str = ""
     help: str = ""
+    title: str = ""
 
 
 TRANSITIONS = {
@@ -80,6 +78,7 @@ TRANSITIONS = {
             REFERENCE_NEEDED,
             "La facture est faite dans bexio : indiquez son numéro. L'intervention quitte "
             "« À facturer ».",
+            title="Facture faite",
         ),
         Transition(
             CORRECT_REFERENCE,
@@ -88,6 +87,7 @@ TRANSITIONS = {
             Status.FACTUREE,
             REFERENCE_NEEDED,
             "Remplace la référence enregistrée ; le journal garde l'ancienne.",
+            title="Autre référence de facture",
         ),
         Transition(
             NOT_BILLABLE,
@@ -97,6 +97,7 @@ TRANSITIONS = {
             REASON_NEEDED,
             "Rien à facturer (garantie, geste commercial…) : indiquez pourquoi. L'intervention "
             "quitte « À facturer ».",
+            title="Rien à facturer",
         ),
         Transition(
             BACK_TO_COMPLETED,
@@ -105,6 +106,7 @@ TRANSITIONS = {
             Status.TERMINEE,
             help="Efface la référence ou le motif (le journal les garde) : l'intervention "
             "revient « Terminée », dans « À facturer ».",
+            title="De nouveau à facturer",
         ),
         Transition(
             COMPLETE,
@@ -114,6 +116,7 @@ TRANSITIONS = {
             help="Le travail est fini, ou le reste n'est plus à faire : l'intervention va dans "
             "« À facturer ». Un chronomètre lancé s'arrête sur le téléphone de l'intervenant, "
             "sans enregistrer le temps compté.",
+            title="Fin du travail",
         ),
         Transition(
             REOPEN,
@@ -122,6 +125,7 @@ TRANSITIONS = {
             Status.EN_COURS,
             help="L'intervention repasse « En cours » et quitte « À facturer » : l'intervenant "
             "peut de nouveau saisir ses heures et le compte rendu.",
+            title="Travail à reprendre",
         ),
         Transition(
             CANCEL,
@@ -129,16 +133,18 @@ TRANSITIONS = {
             (Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE),
             Status.ANNULEE,
             REASON_NEEDED,
-            "L'intervention n'est plus à faire : indiquez pourquoi. Rien n'est supprimé ; "
+            "Si l'intervention n'est plus à faire, indiquez pourquoi. Rien n'est supprimé ; "
             "l'intervenant ne la voit plus.",
+            title="Plus à faire",
         ),
         Transition(
             REACTIVATE,
             "Réactiver",
             (Status.ANNULEE,),
             Status.A_PLANIFIER,
-            help="La demande revient « À planifier », avec son rendez-vous et ses intervenants, "
-            "à revoir dans « Planifier ».",
+            help="L'intervention revient « À planifier », avec son rendez-vous et ses "
+            "intervenants, à revoir dans « Planifier ».",
+            title="De nouveau à faire",
         ),
     )
 }
@@ -157,18 +163,6 @@ def actions_for(status) -> list[Transition]:
     return [transition for transition in TRANSITIONS.values() if status in transition.sources]
 
 
-def clean_reference(text) -> str:
-    """Référence de la facture bexio : espaces en trop retirés, casse gardée (D-045)."""
-    reference = " ".join(str(text).split())
-    if not reference:
-        raise ValidationError("Indiquez la référence de la facture bexio.")
-    if len(reference) > MAX_REFERENCE:
-        raise ValidationError(f"La référence fait {MAX_REFERENCE} caractères au plus.")
-    if not REFERENCE.fullmatch(reference):
-        raise ValidationError(REFERENCE_FORMAT)
-    return reference
-
-
 def clean_reason(text) -> str:
     reason = fieldwork.clean_report(text)
     if not reason:
@@ -185,11 +179,21 @@ def not_allowed_message(transition, intervention) -> str:
     )
 
 
+def added_to_invoice(intervention) -> visits.Added | None:
+    """Ce que le terrain a ajouté depuis le rapport signé d'une intervention « Terminée » (recette
+    R60-1, D-809) : le bureau le lit avant de facturer."""
+    if intervention.status != Status.TERMINEE:
+        return None
+    return visits.added_since([intervention]).get(intervention.pk)
+
+
 def lock(intervention, version) -> Intervention:
-    """Intervention relue et verrouillée ; refusée si elle a changé depuis l'écran (D-048)."""
+    """Intervention relue et verrouillée ; refusée si elle a changé depuis l'écran (D-048). Le
+    refus nomme ce qui s'est ajouté au rapport signé (D-809)."""
     current = Intervention.objects.select_for_update().get(pk=intervention.pk)
     if current.version != version:
-        raise StaleVersionError(STALE_STATUS)
+        added = added_to_invoice(current)
+        raise StaleVersionError(STALE_ADDED.format(added=added.sentence) if added else STALE_STATUS)
     return current
 
 

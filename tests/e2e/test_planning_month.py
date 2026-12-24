@@ -6,6 +6,7 @@ techniciens de ``seed_demo``, 10 intervenants (SC-002). L'absence saisie ici est
 fin : les autres parcours ne la voient pas.
 """
 
+import gzip
 import os
 import re
 from datetime import datetime
@@ -100,9 +101,15 @@ def _tab(page: Page, name: str) -> None:
 
 
 def _load_time(page: Page, url: str) -> float:
-    page.goto(url)
+    """Temps de chargement tel qu'en ligne : Caddy y compresse les pages (``encode zstd gzip`` du
+    Caddyfile), pas le serveur des essais. Le temps des octets en trop, au débit simulé, est donc
+    ôté (D-857) ; tout le reste, feuille, scripts et police, est déjà compressé et compté."""
+    body = page.goto(url).body()
     page.wait_for_function("() => performance.getEntriesByType('navigation')[0]?.loadEventEnd > 0")
-    return page.evaluate("() => performance.getEntriesByType('navigation')[0].loadEventEnd")
+    loaded = page.evaluate("() => performance.getEntriesByType('navigation')[0].loadEventEnd")
+    extra = len(body) - len(gzip.compress(body))
+    print(f"{url} : {loaded:.0f} ms, page de {len(body)} octets, {extra} de trop")
+    return loaded - extra / SLOW_4G["downloadThroughput"] * 1000
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)
@@ -136,7 +143,7 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
         assert height <= HOURS_PHONE_MAX_PX, f"Page des horaires trop haute : {height} px"
     page.get_by_role("button", name="Enregistrer").click()
     expect(
-        page.get_by_text(re.compile("^(Horaires enregistrés|Aucune modification)\\.$"))
+        page.get_by_text(re.compile("^(Horaires enregistrés\\s: .+|Aucune modification)\\.$"))
     ).to_be_visible()
     expect(page.get_by_text("Horaires non renseignés")).to_have_count(0)
     _logout(page)
@@ -160,7 +167,8 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
 
     # Une absence l'après-midi, depuis le jour : la date est déjà remplie (SC-006).
     page.get_by_role("link", name="Ajouter une absence").click()
-    expect(page.get_by_role("heading", name="Ajouter une absence")).to_be_visible()
+    # R-33 et R-118 : la saisie s'ouvre par « Ajouter une absence » ; venue d'un jour, ouverte.
+    expect(page.locator("section.add-absence > h2")).to_have_text("Ajouter une absence")
     expect(page.get_by_label(_label("Premier jour"))).to_have_value(_today())
     page.get_by_label(_label("Intervenant")).select_option(label=WORKER)
     page.get_by_label("Après-midi", exact=True).check()
@@ -169,7 +177,9 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
     page.get_by_role("button", name="Enregistrer l'absence").click()
     expect(page.get_by_text("Absence enregistrée.")).to_be_visible()
     _tab(page, "Jour")
-    expect(page.locator(".availability")).to_contain_text("Absent l'après-midi (formation)")
+    expect(page.locator(".availability")).to_contain_text("Absent l'après-midi")
+    # Jamais le motif au planning (recette R28-8, D-830).
+    expect(page.locator(".availability")).not_to_contain_text("ormation")
     _tab(page, "Semaine")
     expect(page.locator("table.planning")).to_contain_text(WORKER)
     _tab(page, "Absences")

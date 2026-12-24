@@ -16,7 +16,7 @@ from django.utils import timezone
 from apps.interventions import fieldwork, photos, planning, services
 from apps.interventions.models import ContinueAccess, ContinueReason, Status
 from apps.interventions.planning import Appointment
-from tests import factories, field_ends, files
+from tests import factories, field_ends, files, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -75,13 +75,15 @@ def worked(bureau, technicien, technicien_b, today):
 
 
 def _detail(client, intervention):
-    return client.get(reverse("interventions:detail", args=[intervention.number])).content.decode()
+    response = client.get(reverse("interventions:detail", args=[intervention.number]))
+    return pages.as_read(response.content.decode())
 
 
 def test_office_sees_hours_with_totals(office, worked):
     page = _detail(office, worked)
     assert "08:00–10:30" in page
-    assert "45 min" in page
+    # Une durée ne se coupe pas à l'écran (liste t1, V1) : « 45 min » avec une espace insécable.
+    assert "45\u00a0min" in page
     # 2 h 30 chacun le matin, puis 45 min pour Lou : 3 h 15 pour Lou, 5 h 45 en tout.
     assert re.search(r"Lou Lavabo\s*</t[hd]>\s*<td[^>]*>\s*3 h 15", page)
     assert re.search(r"Tom Terrain\s*</t[hd]>\s*<td[^>]*>\s*2 h 30", page)

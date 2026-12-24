@@ -1,0 +1,7 @@
+{% load texts %}{% comment %}
+Planning d'une seule personne (rang 15 du plan des manques, D-483) : son nom au-dessus du mois, de la semaine ou du
+jour, et le retour à toute l'équipe sur la même période.
+{% endcomment %}
+{% if person %}
+  <p class="planning-person i-user">Planning de <strong>{{ person.display_name }}</strong><span aria-hidden="true">{% dot %}</span><a href="{{ team_url }}">Toute l'équipe</a></p>
+{% endif %}

@@ -9,22 +9,23 @@
     <p>Installez l'application sur le nouveau téléphone. L'ancien reste valable jusqu'à ce que le nouveau donne un code juste.</p>
   {% else %}
     <div class="page-head">
-      <a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>
+      {# Obligatoire et pas encore faite : aucune autre page ne s'ouvre, donc ni retour ni « Annuler ». #}
+      {% if not locked %}<a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>{% endif %}
       <h1 class="i-user">Double authentification</h1>
     </div>
     {% if user.is_subcontractor %}
       {# Lot F11 (D-307) : aucun délai pour un sous-traitant, l'activation d'abord. #}
       <div class="notice" role="alert"><p>Activez la double authentification pour continuer.</p></div>
     {% elif state.kind == "overdue" %}
-      <div class="notice" role="alert"><p>Le délai est dépassé : activez la double authentification pour continuer.</p></div>
+      <div class="notice" role="alert"><p>Le délai est dépassé&nbsp;: activez la double authentification pour continuer.</p></div>
     {% elif state.kind == "due" %}
-      <div class="notice"><p>À activer avant le {{ state.deadline|date:"d.m.Y à H:i" }} : après cette date, la connexion sera refusée sans elle.</p></div>
+      <div class="notice"><p>À activer avant le {{ state.deadline|date:"d.m.Y à H:i" }}&nbsp;: après cette date, Fildeau ne s'ouvre plus sans elle.</p></div>
     {% elif state.kind == "optional" %}
       <p>Facultative pour votre rôle, elle protège votre compte même si votre mot de passe est découvert.</p>
     {% endif %}
     <p>À chaque connexion sur un nouvel appareil, Fildeau demandera, après le mot de passe, un code affiché par votre téléphone.</p>
   {% endif %}
-  <section class="card two-factor-setup" aria-labelledby="etapes">
+  <section class="card tf-card" aria-labelledby="etapes">
     <h2 id="etapes" class="visually-hidden">Étapes</h2>
     <ol class="setup-steps">
       <li>
@@ -32,22 +33,25 @@
       </li>
       {# D-379 : on ne scanne pas l'écran de son propre téléphone. Au téléphone, « Ajouter à mon application » d'abord, puis la clé à copier ; le code QR, replié (shell.js), sert à un autre appareil. À l'ordinateur (pointeur fin), le code QR d'abord, ouvert, et sans ce bouton. #}
       <li><div class="tf-step">
-        <p>Ajoutez le compte dans l'application :</p>
-        <p class="tf-phone-only"><a class="button i-phone" href="{{ setup.uri }}">Ajouter à mon application</a></p>
-        <p class="hint">Ou copiez cette clé dans l'application :</p>
-        <p class="tf-key"><code class="secret-key" id="tf-key">{{ setup.key }}</code> <button type="button" class="secondary i-clipboard" data-copy="tf-key" hidden>Copier la clé</button></p>
+        <p>Ajoutez le compte dans l'application&nbsp;:</p>
+        <p class="tf-phone-only"><a class="button i-plus" href="{{ setup.uri }}">Ajouter à mon application</a></p>
+        <p class="hint">Ou copiez cette clé dans l'application&nbsp;:</p>
+        <p class="tf-key"><code class="secret-key" id="tf-key">{{ setup.key }}</code> <button type="button" class="secondary" data-copy="tf-key" hidden>Copier la clé</button></p>
         <details class="tf-qr" open>
-          <summary>Avec un autre appareil : code QR</summary>
+          <summary class="i-chevron-right">Avec un autre appareil&nbsp;: code QR</summary>
           <div class="qr">{{ qr }}</div>
         </details>
       </div></li>
       <li>
-        <p>Saisissez le code à 6 chiffres que l'application affiche maintenant :</p>
+        <p>Saisissez le code à 6 chiffres que l'application affiche maintenant&nbsp;:</p>
         <form method="post" class="stack" novalidate>
           {% csrf_token %}
           <input type="hidden" name="action" value="activate">
           {% include "core/form.html" %}
-          <button type="submit" class="cta i-check">{% if replace %}Enregistrer le nouveau téléphone{% else %}Activer{% endif %}</button>
+          <div class="actions">
+            <button type="submit" class="cta i-check">{% if replace %}Changer de téléphone{% else %}Activer{% endif %}</button>
+            {% if replace %}<a class="button secondary" href="{% url 'accounts:two_factor' %}">Annuler</a>{% elif not locked %}<a class="button secondary" href="{% url 'accounts:profile' %}">Annuler</a>{% endif %}
+          </div>
         </form>
       </li>
     </ol>

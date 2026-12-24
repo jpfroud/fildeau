@@ -94,10 +94,19 @@ def test_the_note_has_its_own_row_under_the_line(
     client = login_client(bureau)
     item = finished(bureau, technicien)
     page, _ = page_queries(client)
+    action = page[page.index('<td class="row-action">') :]
+    action = action[: action.index("</td>")]
+    # Rien à dire du brouillon : une seule ligne, « Préparer » à côté de « Facturer » (R21-7).
+    assert "row-below" not in page
+    assert action.index("Préparer dans bexio") < action.index("Facturer")
+    prepared(client, bexio_fake, linked, item, bureau)
+    page, _ = page_queries(client)
+    assert "Préparer dans bexio" not in page
     line = page.index(f">{item.number}<")
-    below = page.index('<tr class="row-below"><td colspan="8">')
-    assert line < below < page.index(f'id="i-{item.number}"')
-    assert "<tr" not in page[below + 1 : page.index(f'id="i-{item.number}"')]
+    columns = page[page.index("<thead>") : page.index("</thead>")].count("<th ")
+    below = page.index(f'<tr class="row-below"><td colspan="{columns}">')  # toute la largeur
+    assert page.index(f'<tbody id="i-{item.number}">') < line < below < page.index("bx-draft")
+    assert "<tr" not in page[below + 1 : page.index("bx-draft")]
     monkeypatch.setattr(extensions, "_invoice_notes", [])
     page, _ = page_queries(client)
     assert "row-below" not in page

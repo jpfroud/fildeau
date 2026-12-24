@@ -1,8 +1,8 @@
 """Groupe « Bons reçus » de la recherche globale et liste « Bons reçus » (lot F8, T013).
 
-Une seule règle : un morceau du texte dans l'expéditeur, l'objet, le nom du fichier ou les
-propositions de rattachement, accents ignorés. Le groupe cherche dans tous les bons ; « Voir
-tout » ouvre la liste sur « Tous », filtrée de même. Données fictives seulement.
+Une seule règle : chaque mot tapé, dans l'adresse entière, qui est sur place, la régie, la
+référence, le problème, l'objet ou l'expéditeur (R01-14, R01-15), accents ignorés. Le groupe cherche
+dans tous les bons ; « Voir tout » ouvre la liste sur « Tous », filtrée de même. Données fictives.
 """
 
 from urllib.parse import urlencode
@@ -81,7 +81,7 @@ def test_a_hit_shows_the_date_and_the_state(bureau, orders):
     (hit,) = _group(bureau, "classé").hits
     assert hit.title == "Bon fictif classé"
     assert hit.detail.startswith("Reçu le ") and hit.detail.endswith("Sans suite")
-    assert hit.icon == "i-file"
+    assert hit.icon == "i-mail"  # un e-mail sans fichier
 
 
 def test_the_technician_gets_no_group(technicien, orders):
@@ -91,3 +91,59 @@ def test_the_technician_gets_no_group(technicien, orders):
 def test_one_query_for_the_group(bureau, orders, django_assert_num_queries):
     with django_assert_num_queries(1):
         _group(bureau, "bon fictif")
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "Rue des Essais 97",
+        "essais 97",
+        "97 rue des essais",
+        "1005 exempleville",
+        "Lou",
+        "Lou Fictif",
+        "fictif lou",
+        "078 000",
+        "0780000008",
+        "+41 78 000 00 08",
+        "regie temoin",
+        "BT-2026-0397",
+        "bt 2026",
+        "siphon",
+        "d'essai siphon",
+        "d’essai lou",
+    ],
+)
+def test_a_bon_is_found_by_what_is_read_on_it(office, bureau, typed):
+    """R01-14, R01-15 : l'adresse entière, le locataire, son téléphone, la régie, le problème."""
+    order = factories.received_order(
+        subject="Bon de la semaine",
+        proposed_street="Rue des Essais",
+        proposed_number="97",
+        proposed_postal_code="1005",
+        proposed_city="Exempleville",
+        proposed_contact_name="Mme Lou Fictif",
+        proposed_contact_phone="078 000 00 08",
+        read_requester_name="Régie Témoin",
+        proposed_reference="BT-2026-0397",
+        proposed_problem="Siphon bouché, bon d'essai",
+    )
+    factories.received_order(subject="Autre bon", proposed_street="Rue des Essais")
+    url = reverse("intake:detail", args=[order.pk])
+    assert [hit.url for hit in _group(bureau, typed).hits] == [url]
+    assert url in office.get(INBOX, {"q": typed}).content.decode()
+
+
+@pytest.mark.parametrize(
+    "typed", ["essais 98", "Lou Modèle", "079 000 00 08", "lou 97 siphone", "s.jpg", "'"]
+)
+def test_every_typed_word_counts(bureau, typed):
+    factories.received_order(
+        original_name="bon.jpg",
+        proposed_street="Rue des Essais",
+        proposed_number="97",
+        proposed_contact_name="Mme Lou Fictif",
+        proposed_contact_phone="078 000 00 08",
+        proposed_problem="Siphon bouché",
+    )
+    assert _group(bureau, typed) is None

@@ -2,9 +2,9 @@
 
 « Annuler » le jour même remet le matériel au dépôt (« Prise annulée ») et, pour une
 intervention, retire la ligne par les règles de la V1 ; le retrait d'une ligne venue du dépôt
-depuis l'écran « Matériel » annule la prise de la même façon, sans limite de jour, et n'est
-jamais bloqué par le dépôt. Les corrections du bureau ne changent jamais le stock. Chaque refus
-a son message et rien ne change. Données fictives, aucun prix.
+depuis l'écran « Matériel » annule la prise de la même façon, le jour même aussi, et le dit
+(D-689). Les corrections du bureau ne changent jamais le stock. Chaque refus a son message et
+rien ne change. Données fictives, aucun prix.
 """
 
 import uuid
@@ -143,11 +143,15 @@ def test_a_line_of_a_signed_visit_is_refused_with_the_v1_reason(technicien, item
     assert stock(item) == Decimal("8") and line_of(movement).removed_at is None
 
 
-def test_a_closed_intervention_gives_the_v1_message(technicien, item, job):
+@pytest.mark.parametrize("status", ["a_poursuivre", "facturee"])
+def test_a_closed_intervention_gives_the_v1_message(technicien, item, job, status):
     movement = take(technicien, item, intervention=job)
-    factories.force_status(job, "terminee")
+    factories.force_status(job, status)
     job.refresh_from_db()
-    refused(fieldwork.locked_message(job), movement, technicien)
+    message = fieldwork.CLOSED_BY_OFFICE  # sans un mot de la facture (D-809)
+    if status == "a_poursuivre":
+        message = fieldwork.locked_message(job)
+    refused(message, movement, technicien)
     assert stock(item) == Decimal("8") and line_of(movement).removed_at is None
 
 
@@ -162,12 +166,36 @@ def test_an_intervention_no_longer_his_changes_nothing(technicien, item, job):
 
 
 def test_removing_the_line_from_the_material_screen_cancels_the_take(field, technicien, item, job):
+    """R50-5 : la question et le message disent que le matériel revient au dépôt."""
     movement = take(technicien, item, intervention=job)
-    yesterday(movement)  # sans limite de jour (FR-017)
+    fieldwork.add_material(
+        job, actor=technicien, token=uuid.uuid4(), quantity="1", unit="pce", label="Filasse"
+    )
+    page = field.get(reverse("field:material", args=[job.number])).content.decode()
+    assert page.count("Le matériel revient au dépôt.") == 1  # pas pour la ligne écrite à la main
     url = reverse("field:material_remove", args=[job.number, movement.material_line_id])
-    assert field.post(url).status_code == 302
+    said = field.post(url, follow=True).content.decode()
+    assert "Matériel retiré : 2 pce Joint d&#x27;essai 40 mm, de retour au dépôt." in said
     assert stock(item) == Decimal("10")
     assert [cancel.actor for cancel in cancels(movement)] == [technicien]
+
+
+def test_a_take_of_another_day_is_no_longer_removed_from_the_material_screen(
+    field, technicien, item, job
+):
+    """R50-5, D-689 : le lendemain, « Demandez au bureau » à la place de « Retirer » ; une page
+    ouverte la veille est refusée, sans rien changer."""
+    movement = take(technicien, item, intervention=job)
+    yesterday(movement)
+    movement.refresh_from_db()
+    url = reverse("field:material_remove", args=[job.number, movement.material_line_id])
+    page = field.get(reverse("field:material", args=[job.number])).content.decode()
+    day = timezone.localtime(movement.created_at)
+    assert f"Pris au dépôt le {day:%d.%m.%Y} : demandez au bureau." in page and url not in page
+    said = field.post(url, follow=True).content.decode()
+    assert "Cette prise n&#x27;est pas d&#x27;aujourd&#x27;hui : demandez au bureau." in said
+    assert stock(item) == Decimal("8") and cancels(movement) == []
+    assert line_of(movement).removed_at is None
 
 
 def test_a_line_typed_by_hand_changes_no_stock(technicien, item, job):
@@ -257,10 +285,10 @@ def test_the_cancel_button_and_its_message(field, technicien, item, job):
     movement = take(technicien, item, intervention=job)
     url = reverse("stock:take_cancel", args=[movement.pk])
     page = field.get(reverse("stock:take")).content.decode()
-    assert f'action="{url}"' in page and ">Annuler</button>" in page
+    assert f'action="{url}"' in page and "Annuler la prise" in page
     response = field.post(url, follow=True)
     html = response.content.decode()
-    assert "Prise annulée : 2 pce Joint d&#x27;essai 40 mm revient au dépôt." in html
+    assert "Prise annulée : 2 pce Joint d&#x27;essai 40 mm, de retour au dépôt." in html
     assert "Aucune prise aujourd'hui." in html
     assert stock(item) == Decimal("10")
 

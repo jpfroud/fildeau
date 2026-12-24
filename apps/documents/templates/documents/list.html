@@ -35,7 +35,7 @@
       </select>
     </div>
     <div class="doc-filter">
-      <label for="id_rattachement">Rattachement</label>
+      <label for="id_rattachement">Classé dans</label>{# T-A16 #}
       <select id="id_rattachement" name="rattachement">
         <option value="">Tous</option>
         {% for value, label in targets %}<option value="{{ value }}"{% if value == filters.target %} selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -56,22 +56,18 @@
   <div id="doc-results">
   <p class="doc-count" id="doc-count">{{ count_label }}</p>
   {% if page.rows %}
-    <ul class="doc-list" aria-describedby="doc-count">
+    {% include "interventions/billing/_pages.html" with query=page_query at_top=True %}
+    <ul class="doc-list{% if office %} doc-list--flags{% endif %}" aria-describedby="doc-count">
       {% for row in page.rows %}{% include "documents/_row.html" with row=row office=office %}{% endfor %}
     </ul>
-    {% if page.pages > 1 %}
-      <nav class="pagination" aria-label="Pages">
-        {% if previous_url %}<a href="{{ previous_url }}" rel="prev">← Précédente</a>{% endif %}
-        <span>Page {{ page.number }} sur {{ page.pages }}</span>
-        {% if next_url %}<a href="{{ next_url }}" rel="next">Suivante →</a>{% endif %}
-      </nav>
-    {% endif %}
+    {% include "interventions/billing/_pages.html" with query=page_query %}
   {% elif filters.any %}
-    <p>Aucun fichier ne correspond à ces filtres. <a href="{{ clear_url }}">Tout afficher</a></p>
+    <div class="card empty-state"><span class="row-icon i-folder" aria-hidden="true"></span><p>Aucun fichier ne correspond à ces filtres.</p><a class="button secondary" href="{{ clear_url }}">Tout afficher</a></div>
   {% elif office %}
-    <p>Aucun document rangé pour l'instant : ajoutez le premier avec « Ajouter un document ».</p>
+    {# Liste vide en carte, le bouton dedans (D-535, point 11 de f4 ; style : branche du look). #}
+    <div class="card empty-state"><span class="row-icon i-folder" aria-hidden="true"></span><p>Aucun document rangé pour l'instant.</p><a class="button secondary" href="{% url 'documents:add' %}">Ajouter un document</a></div>
   {% else %}
-    <p>Aucun document ne vous est montré pour l'instant.</p>
+    <div class="card empty-state"><span class="row-icon i-folder" aria-hidden="true"></span><p>Aucun document ne vous est montré pour l'instant.</p></div>
   {% endif %}
   </div>
 {% endblock %}

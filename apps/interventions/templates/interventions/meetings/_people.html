@@ -1,0 +1,18 @@
+{# Personnes d'un rendez-vous avec la journée de chacune (recette R26-16, D-830), sur le modèle de « Intervenants » (planning/_workers.html) : sous chaque nom, sa journée du premier jour choisi, sans motif d'absence ; le bureau et la Direction aussi. Se recharge quand le premier jour change (« meeting_people »), cases cochées gardées. #}{% load texts %}{% with day=form.shown_day %}
+<div id="meeting-people" class="field workers-day{% if form.people.errors %} has-error{% endif %}" hx-get="{% url 'planning:meeting_people' %}{% if meeting %}?rendez_vous={{ meeting.pk }}{% endif %}" hx-trigger="change from:#id_start_date" hx-include="#id_start_date, #meeting-people input[name='people']:checked" hx-target="this" hx-swap="outerHTML" hx-sync="this:replace">
+  {% with words=form.closed_words %}{% if words %}<p class="notice" role="status">{{ words }}</p>{% endif %}{% endwith %}
+  <fieldset aria-describedby="meeting-people-hint"{% if form.people.errors %} aria-invalid="true"{% endif %}>
+    <legend>Personnes</legend>
+    <div class="helptext" id="meeting-people-hint">{% if day %}Sous chaque nom, sa journée du {{ day|long_day }}.{% else %}Choisissez le premier jour pour voir la journée de chacun.{% endif %}</div>
+    <div class="pick-list">
+      {% for choice, lines in form.people_rows %}
+        <label for="{{ choice.id_for_label }}">
+          <input type="checkbox" name="people" value="{{ choice.data.value }}" id="{{ choice.id_for_label }}"{% for line in lines %}{% if line.is_away and forloop.first %} class="is-away"{% endif %}{% endfor %} aria-labelledby="{{ choice.id_for_label }}_name"{% if lines %} aria-describedby="{{ choice.id_for_label }}_day"{% endif %}{% if choice.data.selected %} checked{% endif %}>
+          <span class="who"><span id="{{ choice.id_for_label }}_name">{{ choice.choice_label }}</span>{% if lines %}<span class="day" id="{{ choice.id_for_label }}_day">{% for line in lines %}<span{% if line.is_away %} class="away-line i-alert"{% endif %}>{{ line.text }}</span>{% endfor %}</span>{% endif %}</span>
+        </label>
+      {% endfor %}
+    </div>
+    {{ form.people.errors }}
+  </fieldset>
+</div>
+{% endwith %}

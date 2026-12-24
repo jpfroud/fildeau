@@ -1,4 +1,4 @@
-{# En-tête bexio d'« À facturer » (spec 022, FR-024, US4, R9) : dernière relecture et « Relire bexio maintenant », connexion à renouveler, objets sortis de la liste à vérifier dans bexio (en rangées, comme les chantiers terminés de la même page). #}
+{% load texts %}{# En-tête bexio d'« À facturer » (spec 022, FR-024, US4, R9) : dernière relecture et « Relire bexio maintenant », connexion à renouveler, objets sortis de la liste à vérifier dans bexio (en rangées, comme les chantiers terminés de la même page). #}
 <section class="card bx-header" aria-labelledby="bx-header">
   <div class="card-head">
     <h2 class="card-title i-refresh" id="bx-header">bexio</h2>
@@ -21,7 +21,7 @@
     <h3 class="ws-sub">À vérifier dans bexio</h3>
     <ul class="dash-rows bx-problems">
       {% for draft in problems %}
-        <li><a class="dash-row" href="{% if draft.intervention %}{% url 'interventions:detail' draft.intervention.number %}{% else %}{% url 'worksites:detail' draft.worksite.number %}{% endif %}"><span class="dash-row-text"><span class="dash-row-title">{% if draft.intervention %}Intervention {{ draft.intervention.number }}{% else %}Chantier {{ draft.worksite.number }}{% endif %}</span> <span class="dash-row-sub">{{ draft.get_problem_display }} · facture bexio n° {{ draft.document_nr|default:"—" }}</span></span></a></li>
+        <li><a class="dash-row" href="{% if draft.intervention %}{% url 'interventions:detail' draft.intervention.number %}{% else %}{% url 'worksites:detail' draft.worksite.number %}{% endif %}"><span class="dash-row-text"><span class="dash-row-title">{% if draft.intervention %}Intervention {{ draft.intervention.number }}{% else %}Chantier {{ draft.worksite.number }}{% endif %}</span> <span class="dash-row-sub">{{ draft.get_problem_display }}{% dot %}<span class="bx-whole">facture bexio n° {{ draft.document_nr|default:"—" }}</span></span></span></a></li>
       {% endfor %}
     </ul>
   {% endif %}

@@ -73,6 +73,23 @@ def test_the_title_keeps_abbreviations_whole():
     assert headline("Voir Mlle. Favre demain. Code au dos.") == "Voir Mlle. Favre demain"
 
 
+@pytest.mark.parametrize(
+    ("text", "title"),
+    [
+        ("1. Fuite au raccord.\n2. Joint à changer.", "Fuite au raccord"),
+        ("1) Fuite au raccord. 2) Joint à changer.", "Fuite au raccord"),
+        ("- Fuite au raccord", "Fuite au raccord"),
+        ("1.\nFuite au raccord", "Fuite au raccord"),
+        ("2 WC bouchés", "2 WC bouchés"),
+        ("1.5 bar au manomètre", "1.5 bar au manomètre"),
+        ("3. étage, fuite", "3. étage, fuite"),
+    ],
+)
+def test_a_numbered_list_gives_its_first_work(text, title):
+    """R01-T1 : « 1. Fuite… » donnait l'objet « 1 »."""
+    assert headline(text) == title
+
+
 def test_the_title_stays_linear_on_a_line_of_abbreviations():
     """Regression: revue de la fusion de C2 — chaque fin de phrase relisait toute la ligne
     (4,8 s pour 50 titres de 5000 signes faits de « M. X »)."""

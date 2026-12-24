@@ -12,6 +12,7 @@ from django.db.models.functions import Mod
 from django.db.models.lookups import Exact
 from django.utils import timezone
 
+from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.interventions.models import ABSENCE_PERIODS
 
 PERIODS = [value for value, _ in ABSENCE_PERIODS]
@@ -32,10 +33,15 @@ class Employee(models.Model):
     )
     job_title = models.CharField("fonction", max_length=60, blank=True, default="")
     work_phone = models.CharField("téléphone professionnel", max_length=30, blank=True, default="")
+    # Montré au bureau seulement (FR-025, D-420) ; l'application n'y envoie rien.
+    work_email = models.EmailField("e-mail professionnel", blank=True, default="", db_default="")
     start_date = models.DateField("entrée en fonction", null=True, blank=True)
     activity_rate = models.PositiveSmallIntegerField("taux d'activité (%)", default=100)
     # Nom du fichier enregistré (staff-photos/…), jamais une adresse ; vide : initiales.
     photo = models.CharField("photo", max_length=200, blank=True, default="")
+    # Premier passage de la purge qui a vu le compte désactivé ; vide quand il est actif. La
+    # conservation des documents se compte depuis cette date (FR-032, D-423).
+    inactive_since = models.DateField("désactivé depuis", null=True, blank=True)
 
     class Meta:
         verbose_name = "fiche d'employé"
@@ -118,6 +124,12 @@ class LeaveEntitlement(models.Model):
     year = models.PositiveSmallIntegerField("année")
     days = models.DecimalField("droit (jours)", max_digits=5, decimal_places=1)
     carryover = models.DecimalField("report (jours)", max_digits=5, decimal_places=1, default=0)
+    # Recette P50-6 (D-790) : une entreprise qui commence en cours d'année ; ces jours comptent
+    # dans « Pris » et sont retirés du solde. Valeur par défaut dans la base : la version en
+    # service écrit encore ses lignes sans ce champ.
+    taken_before = models.DecimalField(
+        "déjà pris avant Fildeau (jours)", max_digits=5, decimal_places=1, default=0, db_default=0
+    )
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name="saisi par",
@@ -148,6 +160,14 @@ class LeaveEntitlement(models.Model):
             models.CheckConstraint(
                 condition=Exact(Mod(F("carryover") * 2, 1), 0),
                 name="staff_entitlement_carryover_half",
+            ),
+            models.CheckConstraint(
+                condition=Q(taken_before__gte=0, taken_before__lte=365),
+                name="staff_entitlement_before_range",
+            ),
+            models.CheckConstraint(
+                condition=Exact(Mod(F("taken_before") * 2, 1), 0),
+                name="staff_entitlement_before_half",
             ),
         ]
 
@@ -337,3 +357,64 @@ class WorkSchedule(models.Model):
         """Matin et après-midi travaillés ce jour de la semaine (0 pour lundi)."""
         name = WEEKDAYS[weekday]
         return getattr(self, f"{name}_morning"), getattr(self, f"{name}_afternoon")
+
+
+class DocumentKind(models.TextChoices):
+    """Sortes de documents d'un employé (FR-027) : aucune pour un document de santé (D-422)."""
+
+    CONTRAT = "contrat", "Contrat"
+    PERMIS = "permis", "Permis"
+    ATTESTATION = "attestation", "Attestation"
+    FORMATION = "formation", "Certificat de formation"
+
+
+DOCUMENT_MAX_SIZE = 20 * MEGABYTE
+
+
+class EmployeeDocument(models.Model):
+    """Document d'un employé (lot L6, spec 010, US8, D-422), vu par la Direction et par la
+    personne seulement : jamais dans la rubrique « Documents » ni dans la recherche.
+
+    Un retrait efface la ligne et le fichier ; le journal garde qui, quand, de qui et quelle
+    sorte, jamais le nom du fichier (``documents``). Sans relation inverse : ces documents ne se
+    lisent que par les fonctions de ``documents``, jamais en partant d'un compte."""
+
+    employee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="employé",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    kind = models.CharField("sorte", max_length=12, choices=DocumentKind.choices)
+    file = models.FileField("fichier", max_length=200)
+    original_name = models.CharField("nom d'origine", max_length=120)
+    content_type = models.CharField("type", max_length=30)
+    size = models.PositiveIntegerField("taille (octets)")
+    sha256 = models.CharField("empreinte SHA-256", max_length=64)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ajouté par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    uploaded_at = models.DateTimeField("ajouté le", default=timezone.now)
+
+    class Meta:
+        verbose_name = "document d'un employé"
+        verbose_name_plural = "documents des employés"
+        ordering = ["-uploaded_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=DocumentKind.values), name="staff_document_kind_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(content_type__in=list(EXTENSIONS)), name="staff_document_type_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(size__gt=0, size__lte=DOCUMENT_MAX_SIZE),
+                name="staff_document_size_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"document {self.pk}"

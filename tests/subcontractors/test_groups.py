@@ -163,7 +163,23 @@ def test_an_ended_access_keeps_him_and_a_disabled_account_is_absent(
     assert noa.pk not in members_of(group)
 
 
-def test_employees_are_managed_by_hand_after_the_creation(
+def test_an_employee_added_to_a_step_joins_the_group(
+    heard, bureau, technicien_b, subcontractor, site
+):
+    """Constat R45-5, V6 du cahier (D-624) : un employé ajouté à une étape après la création du
+    groupe y entre, prévenu comme tout ajout (aucune nouvelle sorte d'alerte) ; retiré de sa
+    dernière étape, il y reste : le bureau l'enlève s'il le veut."""
+    make.step(site, bureau, label="Carrelage", team=[subcontractor])
+    group = group_of(site)
+    step = make.step(site, bureau, label="Faïence", team=[technicien_b])
+    assert technicien_b.pk in members_of(group)
+    assert technicien_b in heard["added"]
+    assert Message.objects.filter(group=group, event=Event.ADDED, subject=technicien_b).exists()
+    worksite_services.remove_step(step, actor=bureau)
+    assert technicien_b.pk in members_of(group)
+
+
+def test_an_employee_the_office_took_out_does_not_come_back_alone(
     bureau, technicien, technicien_b, subcontractor, noa, site
 ):
     make.step(site, bureau, label="Carrelage", team=[subcontractor])
@@ -174,6 +190,34 @@ def test_employees_are_managed_by_hand_after_the_creation(
     chat.add_members(group, actor=bureau, users=[technicien_b])
     make.step(site, bureau, label="Joints", team=[noa])
     assert technicien_b.pk in members_of(group)
+
+
+def test_an_employee_who_arrives_joins_and_is_never_removed_alone(
+    heard, bureau, technicien, technicien_b, subcontractor, site
+):
+    """Cahier de recette V6 : un ouvrier mis dans une étape après la création du groupe y entre
+    (ligne d'information, prévenu) ; sorti de l'étape, il reste dans le groupe."""
+    make.step(site, bureau, label="Carrelage", team=[subcontractor])
+    group = group_of(site)
+    assert technicien_b.pk not in members_of(group)
+    heard["added"].clear()
+    step = make.step(site, bureau, label="Faïence", team=[technicien_b])
+    assert technicien_b.pk in members_of(group)
+    assert heard["added"] == [technicien_b]
+    assert Message.objects.filter(
+        group=group, kind=Kind.EVENT, event=Event.ADDED, subject=technicien_b
+    ).exists()
+    worksite_services.update_step(step, actor=bureau, team=[])
+    assert technicien_b.pk in members_of(group)
+
+
+def test_an_employee_removed_by_hand_is_not_added_back(bureau, technicien, subcontractor, site):
+    make.step(site, bureau, label="Carrelage", team=[subcontractor])
+    group = group_of(site)
+    chat.remove_member(group, actor=bureau, user=technicien)
+    make.step(site, bureau, label="Faïence", team=[technicien])
+    make.step(site, bureau, label="Joints", team=[subcontractor])
+    assert technicien.pk not in members_of(group)
 
 
 def test_an_error_of_the_reconciliation_cancels_the_step_change(

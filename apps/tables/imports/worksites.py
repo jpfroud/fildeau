@@ -8,10 +8,13 @@ immeuble ; responsable : un compte actif, nommé sans majuscules ni accents (« 
 """
 
 from collections import defaultdict
+from collections.abc import Sequence
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import Count, Q
 
+from apps.core.templatetags.texts import chf
 from apps.directory import normalize
 from apps.directory import services as directory_services
 from apps.directory.models import Requester, RequesterKind
@@ -19,8 +22,8 @@ from apps.worksites import services as sites
 from apps.worksites.models import MAX_HOURS_BUDGET, MAX_NAME, MAX_REFERENCE, Worksite
 
 from . import values
-from .base import NEW, PRESENT, Column, Kind, Line, Problem, same
-from .directory import NAMESAKES, client_kind, place, postal_code
+from .base import NEW, PRESENT, Column, Line, Problem, address_text, same
+from .directory import NAMESAKES, WithClient, address_columns, client_columns, place
 
 UNKNOWN_CLIENT = "Client inconnu : importez d'abord le répertoire."
 UNKNOWN_MANAGER = "Aucun compte actif ne porte ce nom."
@@ -59,29 +62,70 @@ def _client_problem(count: int) -> str:
     return UNKNOWN_CLIENT if count == 0 else NAMESAKES if count > 1 else ""
 
 
-class Worksites(Kind):
+def client_name(row: dict) -> str:
+    """Le client de la ligne tel que le répertoire l'écrit."""
+    found = Requester.objects.filter(kind=row["kind"], name_key=normalize.name_key(row["client"]))
+    return found.values_list("name", flat=True).first() or row["client"]
+
+
+class Worksites(WithClient):
     slug = "chantiers"
     title = "Chantiers"
     one, many = "chantier", "chantiers"
+    named = "Nom du chantier"
     columns = (
-        Column("Nom du chantier", "name", required=True, limit=MAX_NAME, example="Villa Exemple"),
-        Column("Type de client", "kind", required=True, read=client_kind, example="Particulier"),
-        Column("Nom du client", "client", required=True, limit=200, example="Camille Exemple"),
-        Column("Rue", "street", required=True, limit=200, example="Chemin des Essais"),
-        Column("Numéro", "number", limit=20, example="5"),
-        Column("NPA", "postal_code", required=True, read=postal_code, example="1200"),
-        Column("Localité", "city", required=True, limit=100, example="Genève"),
-        Column("Référence du devis", "quote_reference", limit=MAX_REFERENCE, example="D-001"),
-        Column("Montant du devis", "quote_amount", read=values.amount, example="48'500.50"),
-        Column("Budget d'heures", "hours_budget", read=values.whole, example="120"),
-        Column("Responsable", "manager_name", limit=150, example="Sacha Exemple"),
+        Column(
+            "Nom du chantier",
+            "name",
+            required=True,
+            limit=MAX_NAME,
+            example="Villa Exemple",
+            names=("Chantier", "Objet", "Projet"),
+        ),
+        *client_columns("client", example=("Particulier", "Camille Exemple")),
+        *address_columns(required=True, example=("Chemin des Essais", "5", "1200", "Genève")),
+        Column(
+            "Référence du devis",
+            "quote_reference",
+            limit=MAX_REFERENCE,
+            example="D-001",
+            names=("N° de devis", "N° du devis", "Devis n°", "Référence"),
+        ),
+        Column(
+            "Montant du devis",
+            "quote_amount",
+            read=values.amount,
+            example="48'500.50",
+            names=("Montant",),
+        ),
+        Column(
+            "Budget d'heures",
+            "hours_budget",
+            read=values.whole,
+            example="120",
+            names=("Heures prévues", "Heures"),
+        ),
+        Column(
+            "Responsable",
+            "manager_name",
+            limit=150,
+            example="Sacha Exemple",
+            names=("Responsable du chantier", "Chef de chantier"),
+        ),
     )
     notes = (
         "Le client doit être dans le répertoire : importez d'abord le répertoire.",
         "Un chantier déjà présent (même référence du devis, sinon même nom au même immeuble) "
-        "n'est pas repris.",
+        "est laissé de côté.",
         "Le chantier est créé « En préparation », sans étape ni équipe.",
     )
+    shown = (
+        *("Chantier", "Client", "Adresse", "Devis", "Montant du devis", "Budget d'heures"),
+        "Responsable",
+    )
+    created_link = "Voir les chantiers créés"
+    list_route = "worksites:list"
+    list_filters = "?etat=preparation"
 
     def rules(self, line: Line) -> None:
         budget = line.values.get("hours_budget")
@@ -123,8 +167,17 @@ class Worksites(Kind):
                 found.append(NEW)
         return found
 
-    def announce(self, lines: list[Line]) -> list[str]:
+    def announce(self, lines: list[Line], present: Sequence[Line] = ()) -> list[str]:
         return [WAIT] if lines else []
+
+    def show(self, line: Line) -> tuple[str, ...]:
+        row, manager = line.values, ""
+        if row["manager_name"]:
+            (pk,) = people()[values.heading(row["manager_name"])]
+            manager = get_user_model().objects.get(pk=pk).display_name
+        hours = f"{row['hours_budget']} h" if row["hours_budget"] else ""
+        quote = (row["quote_reference"], chf(row["quote_amount"]))
+        return row["name"], client_name(row), address_text(row), *quote, hours, manager
 
     def create(self, row: dict, *, actor) -> None:
         matches = list(
@@ -163,3 +216,24 @@ class Worksites(Kind):
 
 
 KIND = Worksites()
+
+
+def waiting() -> int:
+    """Chantiers sans étape active, hors annulés : dans aucun planning tant que le bureau ne leur
+    en ajoute pas (cahier de recette V13) ; dit après un import de chantiers."""
+    active = Q(steps__removed_at__isnull=True)
+    return (
+        Worksite.objects.filter(cancelled_at__isnull=True)
+        .annotate(active_steps=Count("steps", filter=active))
+        .filter(active_steps=0)
+        .count()
+    )
+
+
+def waiting_text(count: int) -> str:
+    if count == 1:
+        return "1 chantier attend ses étapes : sans étape ni équipe, il n'est dans aucun planning."
+    return (
+        f"{count} chantiers attendent leurs étapes : sans étape ni équipe, "
+        "ils ne sont dans aucun planning."
+    )

@@ -12,11 +12,14 @@
   <p class="hint">Ces interventions ne sont pas finies : fixez un nouveau rendez-vous. Reprogrammées avec un jour et au moins un intervenant, elles repassent «&nbsp;Planifiée&nbsp;».</p>
   {% if page.object_list %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} urgentes d'abord, puis les plus anciennes.</p>
+    {% include "interventions/billing/_pages.html" with at_top=True %}
     <div class="table-wrap">
-      <table class="row-table">
+      <table class="row-table reschedule-table">
         <thead>
           <tr>
             <th scope="col">Numéro</th>
+            {# Le travail à faire, comme la carte du téléphone (N-G10, liste t1 n° 8). #}
+            <th scope="col">Travail</th>
             <th scope="col">Lieu</th>
             <th scope="col">Motif</th>
             <th scope="col">Dernier rendez-vous</th>
@@ -26,9 +29,12 @@
         <tbody>
           {% for intervention in page.object_list %}
             <tr>
-              <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %}<span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}</span></div></td>
-              <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
-              <td><span class="clamp-2">{{ intervention.continue_reason_display }}</span>{% include "interventions/_continue_photo.html" %}</td>
+              <td class="iv-cell">{% include "interventions/_card.html" with when_label="Dernier rendez-vous" extra="interventions/billing/_card_reschedule.html" extra_icon="i-alert-circle" %}</td>
+              <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %}<span class="hint"><span class="badge urgent">Urgent</span> {% include "interventions/_urgent_state.html" %}</span>{% endif %}</span></div></td>
+              <td class="row-work"><span class="clamp-2">{{ intervention.title }}</span>{% if intervention.signed_by %}{% include "interventions/_signed_by.html" %}{% endif %}</td>
+              <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span>{% if intervention.location.place %}<span class="hint">{{ intervention.location.place }}</span>{% endif %}</td>
+              {# Le motif entier (R12-3, D-812) : c'est ce que le bureau vient lire ici. #}
+              <td class="row-reason"><span>{{ intervention.continue_reason_display }}</span>{% include "interventions/_continue_photo.html" %}</td>
               <td class="row-when">{{ intervention.appointment.label|capfirst|default:"Sans date" }}<span class="hint">{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}Aucun intervenant{% endfor %}</span></td>
               <td class="row-action"><a class="button secondary" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer<span class="visually-hidden"> l'intervention {{ intervention.number }}</span></a></td>
             </tr>
@@ -40,6 +46,7 @@
   {% elif search %}
     <p>Aucune intervention à reprogrammer ne correspond à « {{ search }} ».</p>
   {% else %}
-    <p>Aucune intervention à reprogrammer.</p>
+    {# Écran vide en carte, comme partout (B-F13, liste t1 n° 18) : la phrase de D-535 et l'action suivante ; le style est celui de la branche du look. #}
+    <div class="card empty-state"><span class="row-icon i-wrench" aria-hidden="true"></span><p>Aucune intervention à reprogrammer. Une intervention arrive ici quand le technicien la laisse «&nbsp;À poursuivre&nbsp;» : il faut revenir une autre fois.</p><a class="button secondary" href="{% url 'planning:month' %}">Ouvrir le planning</a></div>
   {% endif %}
 {% endblock %}

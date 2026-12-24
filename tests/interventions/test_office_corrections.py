@@ -204,7 +204,10 @@ def busy_elsewhere(bureau, technicien):
     ("values", "message"),
     [
         ({"day": date(2026, 12, 17), "duration_minutes": 60}, "pas encore passé"),
-        ({"day": date(2026, 12, 9), "duration_minutes": 60}, "avant la demande"),
+        (
+            {"day": date(2026, 12, 9), "duration_minutes": 60},
+            "avant la réception de l'intervention",
+        ),
         ({"day": MONDAY, "start_time": time(10), "end_time": time(9)}, "La fin doit suivre"),
         ({"day": MONDAY, "start_time": time(8)}, "le début et la fin"),
         ({"day": MONDAY}, "le début et la fin"),
@@ -496,7 +499,12 @@ def test_invoiced_intervention_is_corrected_with_a_bexio_reminder(
     planned.refresh_from_db()
     response = login_client(bureau).post(
         reverse("interventions:hours_correct", args=[planned.number, entry.pk]),
-        {"version": planned.version, "day": "2026-12-14", "duration": "1:30"},
+        {
+            "version": planned.version,
+            "day": "2026-12-14",
+            "duration_h": "1",
+            "duration_min": "30",
+        },
         follow=True,
     )
     page = response.content.decode()

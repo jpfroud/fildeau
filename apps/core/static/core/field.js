@@ -26,13 +26,53 @@
     return form ? form.querySelector("[data-" + name + "]") : null;
   }
 
+  /* Pendant l'envoi : « Envoi en cours… », ou la phrase écrite par le formulaire dans
+     « data-sending » (« Vérification en cours… », import d'Excel, D-736). */
+  function progress(sending) {
+    return sending.getAttribute("data-sending") || "Envoi en cours…";
+  }
+
+  /* Un seul message à la fois (liste C2, R10-10) : « Pas de réseau » ou un refus fait partir la
+     confirmation d'avant, une réponse enregistrée l'erreur d'avant. */
+  function dropConfirmations() {
+    document.querySelectorAll("ul.messages li.message.success, ul.messages li.message.info").forEach(function (item) {
+      var list = item.parentNode;
+      list.removeChild(item);
+      if (!list.querySelector("li")) {
+        var holder = list.parentNode && list.parentNode.getAttribute("role") === "status" ? list.parentNode : list;
+        holder.parentNode.removeChild(holder);
+      }
+    });
+  }
+
   function show(event, text) {
     var target = slot(formOf(event), "send-error");
     if (target) {
+      dropConfirmations();
       target.textContent = text;
       target.hidden = false;
     }
   }
+
+  document.addEventListener("htmx:afterSwap", function (event) {
+    var detail = event.detail || {};
+    var verb = detail.requestConfig ? String(detail.requestConfig.verb || "").toLowerCase() : "";
+    if (!verb || verb === "get") {
+      return;
+    }
+    var target = detail.target || event.target;
+    if (target && target.querySelector && target.querySelector('[aria-invalid="true"], .errorlist li')) {
+      dropConfirmations();
+      return;
+    }
+    document.querySelectorAll("[data-send-error]").forEach(function (box) {
+      box.hidden = true;
+      box.textContent = "";
+    });
+    document.querySelectorAll(".send-check").forEach(function (note) {
+      note.parentNode.removeChild(note);
+    });
+  });
 
   document.addEventListener("htmx:beforeRequest", function (event) {
     var form = formOf(event);
@@ -43,12 +83,13 @@
       target.textContent = "";
     }
     if (sending) {
-      sending.textContent = "Envoi en cours…";
+      sending.textContent = progress(sending);
     }
   });
 
   document.addEventListener("htmx:sendError", function (event) {
-    show(event, MESSAGES.network);
+    var form = formOf(event);
+    show(event, (form && form.getAttribute("data-unsent")) || MESSAGES.network); // sa propre phrase (import)
   });
 
   document.addEventListener("htmx:timeout", function (event) {
@@ -61,17 +102,21 @@
     if (status === 413) {
       text = MESSAGES.tooLarge;
     } else if (status === 403 || status === 404) {
-      text = MESSAGES.gone;
+      var form = formOf(event);
+      text = (form && form.getAttribute("data-gone")) || MESSAGES.gone; // sa propre phrase (chantier)
     }
     show(event, text);
   });
 
-  /* Photos : avancement de l'envoi, utile sur un réseau lent. */
+  /* Photos : avancement de l'envoi, utile sur un réseau lent. Tout est parti : le formulaire qui a
+     sa propre phrase la reprend, c'est au serveur de travailler. */
   document.addEventListener("htmx:xhr:progress", function (event) {
     var sending = slot(formOf(event), "sending");
     var detail = event.detail || {};
     if (sending && detail.lengthComputable && detail.total > 0) {
-      sending.textContent = "Envoi en cours… " + Math.floor((100 * detail.loaded) / detail.total) + " %";
+      var part = Math.floor((100 * detail.loaded) / detail.total);
+      var own = part >= 100 && sending.getAttribute("data-sending");
+      sending.textContent = own || "Envoi en cours… " + part + " %";
     }
   });
 
@@ -207,6 +252,14 @@
     var count = (pending.get(form) || 0) + delta;
     pending.set(form, count);
     var status = slot(form, "preparing");
+    if (!status && count > 0 && form.querySelector(".actions")) {
+      status = document.createElement("p");
+      status.className = "hint file-sending";
+      status.setAttribute("data-preparing", "");
+      status.setAttribute("role", "status");
+      status.textContent = "Préparation de la photo…";
+      form.querySelector(".actions").insertAdjacentElement("beforebegin", status);
+    }
     if (status) {
       status.hidden = count === 0;
     }
@@ -239,9 +292,13 @@
     if (form) {
       setPreparing(form, 1);
     }
+    var adds = input.hasAttribute("data-adds");
     reducedAll(Array.prototype.slice.call(input.files)).then(function (files) {
-      // Choix changé entre-temps : seul le dernier compte.
-      if (input.getAttribute("data-reduce-run") === run) {
+      if (adds) {
+        // Photos montrées avant l'envoi (core/photo_pick.js) : chaque choix s'ajoute aux autres.
+        input.dispatchEvent(new CustomEvent("photos:ready", { bubbles: true, detail: { files: files } }));
+      } else if (input.getAttribute("data-reduce-run") === run) {
+        // Choix changé entre-temps : seul le dernier compte.
         replaceFiles(input, files);
       }
     }).finally(function () {
@@ -249,6 +306,109 @@
         setPreparing(form, -1);
       }
     });
+  });
+
+  /* Un fichier trop lourd se dit dès le choix, et rien ne part (R49-5, R49-6, D-845) : la limite et
+     la phrase sont celles du serveur, écrites dans le champ. Une photo que le téléphone allège ne
+     compte qu'au moment de l'envoi. La conversation et « Ajouter un document » ont leur contrôle. */
+  function heavy(input, atChoice) {
+    var most = Number(input.getAttribute("data-max-file"));
+    var mostVideo = Number(input.getAttribute("data-max-video")) || most;
+    var mostTotal = Number(input.getAttribute("data-max-total"));
+    var videos = (input.getAttribute("data-video-types") || "").split(",");
+    var sum = 0;
+    var found = "";
+    Array.prototype.forEach.call(input.files || [], function (file) {
+      if (atChoice && input.hasAttribute("data-reduce") && file.type.indexOf("image/") === 0) {
+        return;
+      }
+      var dot = file.name.lastIndexOf(".");
+      var video = (file.type && videos.indexOf(file.type) >= 0) || (dot > 0 && videos.indexOf(file.name.slice(dot).toLowerCase()) >= 0);
+      sum += file.size;
+      if (!found && file.size > (video ? mostVideo : most)) {
+        found = (input.getAttribute(video ? "data-too-large-video" : "data-too-large-file") || "")
+          .replace("{name}", function () { return file.name; }); // nom tel quel, « $& » compris
+      }
+    });
+    return found || (mostTotal && sum > mostTotal ? input.getAttribute("data-too-large-total") || "" : "");
+  }
+
+  function limited(form) {
+    return !form || form.matches(".chat-compose, [data-max-total]")
+      ? [] : Array.prototype.slice.call(form.querySelectorAll("input[type=file][data-max-file]"));
+  }
+
+  function tellHeavy(input, words) {
+    var place = input.closest(".file-tile") || input;
+    var note = place.nextElementSibling;
+    if (!note || !note.hasAttribute("data-heavy")) {
+      if (!words) {
+        return;
+      }
+      note = document.createElement("p");
+      note.className = "limit-note";
+      note.setAttribute("data-heavy", "");
+      note.setAttribute("role", "alert");
+      place.insertAdjacentElement("afterend", note);
+    }
+    note.textContent = words;
+  }
+
+  document.addEventListener("change", function (event) {
+    var input = event.target;
+    if (input.matches && input.matches("input[type=file][data-max-file]") && limited(input.form).indexOf(input) >= 0) {
+      tellHeavy(input, heavy(input, true));
+    }
+  });
+
+  document.addEventListener("submit", function (event) {
+    var first = null;
+    limited(event.target).forEach(function (input) {
+      var words = heavy(input, false);
+      tellHeavy(input, words);
+      first = first || (words ? input : null);
+    });
+    if (first) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      first.focus();
+      (first.closest(".file-tile") || first).scrollIntoView({ block: "center" });
+    }
+  }, true);
+
+  /* Envoi ordinaire d'un fichier : la page dit qu'il part et combien il pèse, jusqu'à la réponse. */
+  window.addEventListener("submit", function (event) {
+    var form = event.target;
+    var sum = 0;
+    if (event.defaultPrevented) {
+      return;
+    }
+    limited(form).forEach(function (input) {
+      Array.prototype.forEach.call(input.files || [], function (file) { sum += file.size; });
+    });
+    if (!sum) {
+      return;
+    }
+    var line = form.querySelector("[data-file-sending]") || document.createElement("p");
+    var weight = sum < 1000 * 1024
+      ? Math.max(Math.round(sum / 1024), 1) + "\u00a0Ko"
+      : (sum / (1024 * 1024)).toLocaleString("fr-CH", { maximumFractionDigits: 1 }) + "\u00a0Mo";
+    line.className = "hint file-sending";
+    line.setAttribute("data-file-sending", "");
+    line.setAttribute("role", "status");
+    if (!line.parentNode) {
+      var actions = form.querySelector(".actions");
+      if (actions) {
+        actions.insertAdjacentElement("beforebegin", line);
+      } else {
+        form.appendChild(line);
+      }
+    }
+    line.textContent = "Envoi en cours… " + weight + ". Gardez cette page ouverte.";
+  });
+
+  window.addEventListener("pageshow", function () {
+    document.querySelectorAll("[data-file-sending]").forEach(function (line) { line.remove(); });
   });
 
   /* Rien ne part pendant la préparation (avant HTMX, en phase de capture). */
@@ -322,4 +482,191 @@
   });
   // Retour en arrière : le navigateur peut garder les fichiers choisis.
   Array.prototype.forEach.call(document.querySelectorAll(".file-tile input[type=file]"), describe);
+})();
+
+// « Contient des prix » coché impose « Bureau seulement » tout de suite (C-G11) : le rond
+// « Montré à l'équipe » du même formulaire se grise tant que la case reste cochée, et l'aide du
+// groupe, avec les deux ronds, dit pourquoi (R34-1). La case porte le nom du groupe de ronds
+// (data-office-only) ; le serveur refait le contrôle.
+(function () {
+  "use strict";
+  var OTHER = "data-other-words";  // l'aide habituelle du groupe, gardée le temps du refus
+
+  function explain(radio) {
+    var group = radio.closest("fieldset");
+    var help = group && group.querySelector(".helptext");
+    if (!help || !radio.labels.length || radio.disabled === help.hasAttribute(OTHER)) {
+      return;
+    }
+    if (radio.disabled) {
+      help.setAttribute(OTHER, help.textContent);
+      help.textContent = radio.labels[0].textContent.trim() + "\u00a0: impossible avec des prix.";
+    } else {
+      help.textContent = help.getAttribute(OTHER);
+      help.removeAttribute(OTHER);
+    }
+  }
+
+  function apply(prices) {
+    var group = prices.getAttribute("data-office-only");
+    var radios = prices.form ? prices.form.querySelectorAll("input[type=radio]") : [];
+    Array.prototype.forEach.call(radios, function (radio) {
+      if (radio.name !== group) {
+        return;
+      }
+      if (radio.value === "equipe") {
+        radio.disabled = prices.checked;
+        explain(radio);
+      } else if (prices.checked) {
+        radio.checked = true;
+      }
+    });
+  }
+  document.addEventListener("change", function (event) {
+    var input = event.target;
+    if (input.matches && input.matches("input[data-office-only]")) {
+      apply(input);
+    }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("input[data-office-only]"), apply);
+})();
+
+/* Intervenants avec la journée de chacun (spéc. 023), équipe d'une étape de chantier (D-684) : la
+   liste revient du serveur quand un jour change. Une case cochée ou décochée pendant ce temps
+   reste comme la personne l'a laissée : la réponse ne connaît que les cases cochées au moment de
+   la demande. */
+(function () {
+  "use strict";
+
+  var chosen = null;
+
+  function boxes(list) {
+    return list ? list.querySelectorAll("input[name='workers'], input[name='team']") : [];
+  }
+
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var list = event.detail && event.detail.target;
+    if (!list || list.id !== "workers-day") {
+      return;
+    }
+    chosen = {};
+    Array.prototype.forEach.call(boxes(list), function (input) {
+      chosen[input.value] = input.checked;
+    });
+  });
+  document.addEventListener("htmx:afterSwap", function () {
+    if (!chosen) {
+      return;
+    }
+    var kept = chosen;
+    chosen = null;
+    Array.prototype.forEach.call(boxes(document.getElementById("workers-day")), function (input) {
+      if (Object.prototype.hasOwnProperty.call(kept, input.value)) {
+        input.checked = kept[input.value];
+      }
+    });
+  });
+})();
+
+/* Partie repliée sur un écran étroit seulement (« Pièces jointes » de « Nouvelle intervention »,
+   spéc. 023, D-468) : ouverte dans la page, donc sans script et dès la largeur donnée ; repliée
+   ici en dessous, à l'arrivée et dans chaque morceau de page que HTMX apporte (observations d'une
+   étape, D-803). Une partie qui revient avec une erreur n'a pas data-fold-below. */
+(function () {
+  "use strict";
+
+  function fold(root) {
+    Array.prototype.forEach.call(root.querySelectorAll("details[data-fold-below]"), function (part) {
+      if (!window.matchMedia("(min-width: " + part.getAttribute("data-fold-below") + ")").matches) {
+        part.open = false;
+      }
+    });
+  }
+
+  fold(document);
+  document.addEventListener("htmx:afterSwap", function (event) {
+    fold(event.target);
+  });
+})();
+
+/* Un champ plein le dit (liste C2, P44-1, D-667) : à sa limite, le navigateur ne laisse plus rien
+   entrer, sans un mot ; un objet collé s'arrêtait au milieu d'un mot, jusque sur le rapport de la
+   régie. « 80 lettres au plus. » s'écrit sous le champ, y compris quand on revient sur un champ déjà
+   plein, et part dès qu'une place se libère. Un nombre, un code, un téléphone ou une recherche ne le
+   disent pas : leur longueur est connue, ou rien n'est enregistré. */
+(function () {
+  "use strict";
+
+  var FIELDS = "input[maxlength], textarea[maxlength]";
+  var SILENT = 'input:is([type="search"], [type="tel"], [type="password"], [inputmode="numeric"], [inputmode="decimal"], [autocomplete="one-time-code"])';
+
+  // « 2 000 » : une espace insécable tous les trois chiffres.
+  function count(limit) {
+    return String(limit).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
+  }
+
+  function tell(event) {
+    var input = event.target;
+    if (!input.matches || !input.matches(FIELDS) || input.matches(SILENT) || input.readOnly) {
+      return;
+    }
+    var note = input.nextElementSibling;
+    if (!note || !note.hasAttribute("data-limit")) {
+      // Vide dès l'arrivée dans le champ : le lecteur d'écran lit ensuite ce qui s'y écrit.
+      note = document.createElement("p");
+      note.className = "limit-note";
+      note.setAttribute("data-limit", "");
+      note.setAttribute("role", "status");
+      input.insertAdjacentElement("afterend", note);
+    }
+    var words = input.value.length >= input.maxLength ? count(input.maxLength) + " lettres au plus." : "";
+    if (note.textContent !== words) {
+      note.textContent = words;
+    }
+  }
+
+  document.addEventListener("focusin", tell);
+  document.addEventListener("input", tell);
+})();
+
+/* « ‹ » ramène à la liste d'où l'on vient, à la même place et avec sa recherche (liste C2,
+   R45-8, R22-7, D-669) : quand la page d'avant est cette liste (sa recherche, sa page, comprises), c'est le retour du navigateur, qui rend aussi la hauteur. */
+(function () {
+  "use strict";
+
+  document.addEventListener("click", function (event) {
+    var link = event.target && event.target.closest ? event.target.closest("a.back[href]") : null;
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    var before;
+    try {
+      before = new URL(document.referrer);
+    } catch (error) {
+      return;
+    }
+    var target = new URL(link.href, window.location.href);
+    if (before.origin === window.location.origin && before.pathname === target.pathname && window.history.length > 1) {
+      event.preventDefault();
+      window.history.back();
+    }
+  });
+})();
+
+/* L'heure de fin se propose une heure après le début (recette R26-1, D-830), tant qu'elle est vide
+   ou qu'elle est restée celle proposée. */
+(function () {
+  "use strict";
+
+  document.addEventListener("change", function (event) {
+    var start = event.target;
+    var end = start && start.dataset && start.dataset.proposesEnd ? document.getElementById(start.dataset.proposesEnd) : null;
+    var parts = /^([0-9]{2}):([0-9]{2})/.exec(start && start.value ? start.value : "");
+    if (!end || !parts || (end.value && end.value !== end.dataset.proposed)) {
+      return;
+    }
+    var minutes = Math.min(Number(parts[1]) * 60 + Number(parts[2]) + 60, 23 * 60 + 59);
+    end.value = String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0");
+    end.dataset.proposed = end.value;
+  });
 })();

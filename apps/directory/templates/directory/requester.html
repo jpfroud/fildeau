@@ -7,37 +7,36 @@
     <a class="back" href="{% url 'directory:index' %}"><span class="visually-hidden">Retour au répertoire</span></a>
     <h1 class="i-clipboard">{{ requester.name }}</h1>
   </div>
+  {# Le type en petite ligne sous le nom, sans grande carte (relecture iOS R-61, D-539). #}
+  <p class="page-date requester-kind">{{ requester.get_kind_display }}</p>
 
-  <section class="job-card sub-card" aria-labelledby="requester-kind">
-    <div class="job-title">
-      <span class="icon-box i-clipboard" aria-hidden="true"></span>
-      <h2 id="requester-kind">{{ requester.get_kind_display }}</h2>
-    </div>
-  </section>
-
-  <section class="info-card i-phone" aria-labelledby="requester-contact">
-    <div class="info-body">
-      <h2 id="requester-contact" class="info-label">Coordonnées</h2>
-      {% if requester.phone or requester.email or requester.address %}
-        {% if requester.phone %}<p>Téléphone : {{ requester.phone|phone_link|default:requester.phone }}</p>{% endif %}
-        {% if requester.email %}<p class="dir-email">E-mail : <a href="mailto:{{ requester.email }}">{{ requester.email }}</a></p>{% endif %}
-        {% if requester.address %}<p>Adresse : {{ requester.address|linebreaksbr }}</p>{% endif %}
-      {% else %}
-        <p>Aucune coordonnée. <a href="{% url 'directory:requester_update' requester.pk %}">Les ajouter</a></p>
-      {% endif %}
-    </div>
-  </section>
-
-  {% if requester.notes %}
-    <section class="info-card i-file" aria-labelledby="requester-notes">
+  {# Même construction que la fiche d'une entreprise (D-539, D-615). #}
+  <div class="sheet-cards">
+    <section class="info-card i-phone" aria-labelledby="requester-contact">
       <div class="info-body">
-        <h2 id="requester-notes" class="info-label">Remarques</h2>
-        <p>{{ requester.notes|linebreaksbr }}</p>
+        <h2 id="requester-contact" class="info-label">Coordonnées</h2>
+        {% if requester.phone or requester.email or requester.address %}
+          {% if requester.phone %}<p>Téléphone : {{ requester.phone|phone_link|default:requester.phone }}</p>{% endif %}
+          {% if requester.email %}<p class="dir-email">E-mail : <a href="mailto:{{ requester.email }}">{{ requester.email }}</a></p>{% endif %}
+          {% if requester.address %}<p>Adresse : {{ requester.address|linebreaksbr }}</p>{% endif %}
+        {% else %}
+          <p>Aucune coordonnée.</p>
+        {% endif %}
       </div>
     </section>
-  {% endif %}
 
-  <div class="actions"><a class="button secondary i-edit" href="{% url 'directory:requester_update' requester.pk %}">Modifier</a></div>
+    {% if requester.notes %}
+      <section class="info-card i-file" aria-labelledby="requester-notes">
+        <div class="info-body">
+          <h2 id="requester-notes" class="info-label">Remarques</h2>
+          <p>{{ requester.notes|linebreaksbr }}</p>
+        </div>
+      </section>
+    {% endif %}
+  </div>
+
+  {# « Nouvelle intervention » pour ce client ou cette régie, pendant l'appel (C-G7, D-597). #}
+  <div class="actions dir-actions">{% if new_link %}<a class="button i-plus" href="{{ new_link }}">Nouvelle intervention</a>{% endif %}<a class="button secondary i-edit" href="{% url 'directory:requester_update' requester.pk %}">Modifier</a></div>
 
   {% for block in blocks %}{{ block }}{% endfor %}
 
@@ -49,4 +48,5 @@
       </ul>
     </section>
   {% endif %}
+  {% if not removal.kept %}{% include "directory/_remove.html" %}{% endif %}
 {% endblock %}

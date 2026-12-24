@@ -6,12 +6,17 @@ de la personne connectée, pour les onglets où il se montre : les documents de 
 « Plans » et « Documents » (lot F8), le matériel pris au dépôt sous « Étapes » (lot F9). Sans
 inscription, la fiche reste celle du lot F5.
 
+Les documents de l'immeuble sont, eux, dans la même liste que ceux du chantier et comptés avec eux
+(``papers`` ; recette du 22.12.2026, R52-4) : un encadré plus bas ne se voyait pas.
+
 Un sous-traitant (lot F11, revue R3) ne reçoit que les encadrés inscrits avec
 ``subcontractors=True`` : les autres ne sont même pas appelés pour lui. Aucun ne l'est encore.
 """
 
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime
 
 from django.utils.html import format_html_join
 from django.utils.safestring import SafeString
@@ -48,16 +53,56 @@ def boxes(request, worksite, tab: str) -> list[SafeString]:
     ]
 
 
+@dataclass(frozen=True)
+class Paper:
+    """Document d'une app du dessus, dans les listes « Plans » et « Documents » d'un chantier."""
+
+    pk: int
+    title: str
+    original_name: str
+    look: str  # plan, video, photo ou document : le dessin, et l'onglet (un plan sous « Plans »)
+    url: str
+    at: datetime
+    origin: str  # où il est rangé, écrit sur sa ligne : « Immeuble »
+    author: str = ""  # qui l'a ajouté, écrit après la date (R34-3)
+    has_prices: bool = False
+    team_visible: bool = False
+
+
+# (personne, chantier) -> les documents que cette personne peut ouvrir, et eux seuls.
+PaperReader = Callable[..., Iterable[Paper]]
+_paper_readers: list[PaperReader] = []
+
+
+def register_papers(reader: PaperReader) -> PaperReader:
+    if reader not in _paper_readers:
+        _paper_readers.append(reader)
+    return reader
+
+
+def papers(user, worksite) -> list[Paper]:
+    """Documents des apps du dessus pour cette personne. Un sous-traitant n'en reçoit aucun, comme
+    les encadrés : la fonction n'est même pas appelée pour lui (lot F11, revue R3)."""
+    if user.is_subcontractor:
+        return []
+    return [paper for reader in _paper_readers for paper in reader(user, worksite)]
+
+
 def open_to_subcontractors() -> list[Maker]:
     """Encadrés inscrits pour les sous-traitants (aucun dans le lot F11 : test)."""
     return list(_shared)
 
 
 @contextmanager
-def use(makers: Iterable[Maker | tuple[Maker, Iterable[str]]] = ()) -> Iterator[None]:
+def use(
+    makers: Iterable[Maker | tuple[Maker, Iterable[str]]] = (),
+    *,
+    paper_readers: Iterable[PaperReader] = (),
+) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc (tests) : une fonction seule se montre sous
     les plans et documents, un couple ``(fonction, onglets)`` sous ces onglets."""
-    saved, saved_shared = list(_makers), list(_shared)
+    saved, saved_shared, saved_papers = list(_makers), list(_shared), list(_paper_readers)
+    _paper_readers[:] = list(paper_readers)
     _makers[:] = [
         (item[0], tuple(item[1])) if isinstance(item, tuple) else (item, PAPERS) for item in makers
     ]
@@ -67,6 +112,7 @@ def use(makers: Iterable[Maker | tuple[Maker, Iterable[str]]] = ()) -> Iterator[
     finally:
         _makers[:] = saved
         _shared[:] = saved_shared
+        _paper_readers[:] = saved_papers
 
 
 # Lot F13 (revue RV7) : notes d'une app du dessus, chacune muette sans inscription.

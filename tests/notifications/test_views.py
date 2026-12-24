@@ -2,9 +2,10 @@
 T017 à T020 ; contracts/routes.md). Tests négatifs : chacun ne voit que ce qui le concerne.
 """
 
+import hashlib
 import json
 import re
-from datetime import time, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pytest
 from django.contrib.messages import get_messages
@@ -14,9 +15,11 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from apps.interventions import billing
-from apps.interventions.models import Absence
-from apps.notifications import urgent, views, views_urgent
+from apps.directory.models import Building
+from apps.interventions import billing, meetings
+from apps.interventions.models import Absence, Intervention, Priority, Status
+from apps.interventions.planning import find_conflicts
+from apps.notifications import services, urgent, views, views_urgent
 from apps.notifications.models import (
     Device,
     Kind,
@@ -171,7 +174,9 @@ def test_the_list_marks_unread_with_words_and_reads_all(login_client, technicien
     client = login_client(technicien)
     page = client.get(reverse("notifications:list")).content.decode()
     assert page.count("Non lue : </span>") == 2
-    assert "Tout marquer comme lu" in page
+    # Un petit lien au-dessus de la liste, plus un bouton (look-c n° 18).
+    head = page[page.index('<h1 class="page-title i-bell">') : page.index('<ul class="ntf-list">')]
+    assert '<button type="submit" class="link-button">Tout marquer comme lu</button>' in head
     assert client.get(reverse("notifications:read_all")).status_code == 405
     response = client.post(reverse("notifications:read_all"))
     assert response.status_code == 302
@@ -219,6 +224,73 @@ def test_devices_page_lists_ones_own_devices(login_client, technicien, technicie
     assert "Recevez sur cet appareil" in page
     assert page.count('class="card ntf-device"') == 1
     assert "Activer sur cet appareil" in page
+
+
+def test_devices_page_gives_only_digests_of_ones_own_devices(
+    login_client, technicien, technicien_b, push_keys
+):
+    """Constat R58-1 : le script reconnaît l'appareil qu'on tient, déjà inscrit, et le dit à la
+    place du bouton ; la page n'en donne que les empreintes, et seulement celles de la personne."""
+    mine, other = _device(technicien), _device(technicien_b, 2)
+    page = login_client(technicien).get(reverse("notifications:devices")).content.decode()
+    digest = hashlib.sha256(mine.endpoint.encode()).hexdigest()
+    assert f'data-endpoints="{digest}"' in page
+    assert hashlib.sha256(other.endpoint.encode()).hexdigest() not in page
+    assert mine.endpoint not in page and other.endpoint not in page
+    assert 'data-state="active"' in page and "Cet appareil reçoit les notifications" in page
+
+
+def test_the_lists_name_the_device_in_hand(login_client, technicien, technicien_b):
+    """Constat R58-4 : chaque appareil de la liste porte l'empreinte de son adresse, et le lien de
+    la cloche celles des appareils de la personne : le script nomme « Cet appareil » et cache le
+    lien sur l'appareil qui reçoit déjà. Jamais les adresses, ni rien d'un autre compte."""
+    mine, other = _device(technicien), _device(technicien_b, 2)
+    client = login_client(technicien)
+    digest = hashlib.sha256(mine.endpoint.encode()).hexdigest()
+    devices = client.get(reverse("notifications:devices")).content.decode()
+    assert f'data-endpoint="{digest}"' in devices and "Cet appareil</span>" in devices
+    bell = client.get(reverse("notifications:list")).content.decode()
+    assert f'class="hint ntf-devices-hint" data-endpoints="{digest}"' in bell
+    for page in (devices, bell):
+        assert hashlib.sha256(other.endpoint.encode()).hexdigest() not in page
+        assert mine.endpoint not in page and other.endpoint not in page
+
+
+def test_home_reminds_a_phone_that_gets_no_alerts(
+    login_client, technicien, technicien_b, push_keys
+):
+    """Constat R48-5 (D-644) : en haut de l'accueil de qui intervient, une ligne cachée que
+    devices.js montre quand l'appareil qu'on tient ne reçoit pas les alertes ; « Activer » ouvre
+    « Notifications sur mes appareils ». Les empreintes de ses appareils seulement."""
+    mine, other = _device(technicien), _device(technicien_b, 2)
+    page = login_client(technicien).get(reverse("home")).content.decode()
+    digest = hashlib.sha256(mine.endpoint.encode()).hexdigest()
+    assert page.count(f'id="ntf-reminder" data-endpoints="{digest}" hidden') == 1
+    assert "Les alertes n'arrivent pas sur" in page
+    devices = reverse("notifications:devices")
+    assert f'<a class="button" href="{devices}">Activer' in page
+    assert hashlib.sha256(other.endpoint.encode()).hexdigest() not in page
+    assert mine.endpoint not in page and other.endpoint not in page
+
+
+def test_no_reminder_while_devices_cannot_receive(login_client, technicien):
+    """Sans les clés du serveur, les appareils ne reçoivent rien : rien à activer."""
+    page = login_client(technicien).get(reverse("home")).content.decode()
+    assert 'id="ntf-reminder"' not in page
+
+
+def test_the_reminder_is_only_on_the_home_of_whoever_intervenes(
+    login_client, technicien, bureau, direction, push_keys
+):
+    """Ni sur « Mon planning », ni à l'accueil du bureau seul ; une seule fois à l'accueil d'une
+    personne de la Direction qui intervient aussi (téléphone et ordinateur dans la même page)."""
+    planning = login_client(technicien).get(reverse("field:planning")).content.decode()
+    assert 'id="ntf-reminder"' not in planning
+    assert 'id="ntf-reminder"' not in login_client(bureau).get(reverse("home")).content.decode()
+    direction.is_field_worker = True
+    direction.save(update_fields=["is_field_worker"])
+    home = login_client(direction).get(reverse("home")).content.decode()
+    assert home.count('id="ntf-reminder"') == 1
 
 
 def test_subscribe_creates_the_device_and_sends_a_test(
@@ -318,9 +390,11 @@ def test_the_office_page_offers_to_send_then_shows_the_state(
     assert response["Location"] == detail
     assert _messages(response) == [
         f"Urgence {open_request.number} envoyée à Tom Terrain, aujourd'hui à 09:05. Le bureau "
-        "est alerté s'il ne répond pas dans les 10 minutes."
+        "est alerté s'il ne répond pas dans les 10 minutes.",
+        # Aucun appareil inscrit : le bureau le lit aussitôt (constat R16-2).
+        "Tom T. ne reçoit pas les notifications.",
     ]
-    page = client.get(detail).content.decode()
+    page = pages.as_read(client.get(detail).content.decode())
     assert "Envoyée à Tom T. · " in page
     assert "Renvoyer" in page
     assert "Nouvel envoi" in page
@@ -333,8 +407,108 @@ def test_a_stale_form_sends_nothing_and_says_so(login_client, bureau, technicien
         {"mode": Mode.TEAM, "duration": 60, "version": open_request.version + 1},
     )
     assert response.status_code == 200
-    assert escape(views_urgent.STALE_DISPATCH) in response.content.decode()
+    # La phrase finit par le lien « Ouvrir la dernière version » (liste C2, R26-7).
+    assert views_urgent.STALE_DISPATCH in response.content.decode()
     assert not UrgentDispatch.objects.exists()
+
+
+def test_the_answered_urgency_offers_to_start(login_client, bureau, technicien, open_request):
+    """Constat R16-5 : l'urgence prise propose en grand « Démarrer l'intervention », qui démarre
+    vraiment ; une fois démarrée, le bouton disparaît."""
+    sent = urgent.send_designated(
+        open_request,
+        worker=technicien,
+        start=time(9, 7),
+        duration=60,
+        message="",
+        version=open_request.version,
+        actor=bureau,
+    )
+    urgent.answer(sent.dispatch.pk, actor=technicien, accept=True)
+    client = login_client(technicien)
+    card = reverse("notifications:card", args=[sent.dispatch.pk])
+    start = reverse("field:start", args=[open_request.number])
+    page = client.get(card).content.decode()
+    assert f'action="{start}"' in page
+    assert "Démarrer l'intervention</button>" in page
+    token = re.search(r'name="token" value="([^"]+)"', page).group(1)
+    client.post(start, {"token": token})
+    open_request.refresh_from_db()
+    assert open_request.status == Status.EN_COURS
+    assert f'action="{start}"' not in client.get(card).content.decode()
+
+
+def test_the_office_reads_who_will_not_be_alerted(login_client, bureau, technicien_b, open_request):
+    """Constat R16-2 : avant la proposition à l'équipe, après, et sur la fiche, le bureau lit
+    qui ne sera pas averti ; plus rien quand chacun reçoit les notifications."""
+    team = urgent.available_workers(timezone.now(), exclude=bureau)
+    assert technicien_b in team
+    for number, person in enumerate(team, start=1):
+        if person != technicien_b:
+            _device(person, number)
+    silent = f"{services.name_of(technicien_b)} ne reçoit pas les notifications."
+    client = login_client(bureau)
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    assert silent in client.get(url).content.decode()
+    data = {"mode": Mode.TEAM, "duration": 60, "message": "", "version": open_request.version}
+    response = client.post(url, data)
+    assert silent in _messages(response)
+    detail = reverse("interventions:detail", args=[open_request.number])
+    assert silent in client.get(detail).content.decode()
+    _device(technicien_b, 99)
+    assert silent not in client.get(detail).content.decode()
+
+
+def test_the_names_of_who_is_not_alerted_end_with_one_dot(technicien, technicien_b):
+    """R16-T1 : « Tom T. » finit déjà par un point."""
+    said = urgent.unreached_text([technicien, technicien_b])
+    assert said.endswith(f"{services.name_of(technicien_b).rstrip('.')}.")
+    assert not said.endswith("..")
+
+
+def test_an_urgent_request_to_plan_leads_with_the_urgency(login_client, bureau, open_request):
+    """Constat R16-3 : une intervention urgente pas encore planifiée met la carte « Urgence » en
+    tête, « Envoyer en urgence » en bouton bleu ; « Planifier » vient en second."""
+    detail = reverse("interventions:detail", args=[open_request.number])
+    send = reverse("notifications:dispatch", args=[open_request.number])
+    client = login_client(bureau)
+    page = client.get(detail).content.decode()
+    assert 'class="button sheet-plan"' in page
+    assert page.index('class="sheet-facts"') < page.index(f'href="{send}"')
+    Intervention.objects.filter(pk=open_request.pk).update(priority=Priority.URGENT)
+    page = client.get(detail).content.decode()
+    assert 'class="button secondary sheet-plan"' in page
+    assert f'<a class="button" href="{send}">Envoyer en urgence</a>' in page
+    assert page.index(f'href="{send}"') < page.index('class="sheet-facts"')
+    assert page.count(f'href="{send}"') == 1
+
+
+def test_a_busy_worker_is_said_in_a_sentence(login_client, bureau, technicien, open_request):
+    """Constat R16-1 : l'urgence envoyée à quelqu'un qui a déjà une intervention à cette heure le
+    dit en une phrase, comme le planning ; jamais le texte du programme."""
+    other = factories.planned(bureau, [technicien], timezone.localdate())
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    data = {
+        "mode": Mode.DESIGNATED,
+        "worker": technicien.pk,
+        "start": "09:07",
+        "duration": 60,
+        "message": "Fuite au 2e",
+        "version": open_request.version,
+    }
+    response = login_client(bureau).post(url, data)
+    assert response.status_code == 302
+    shown = list(get_messages(response.wsgi_request))
+    # La confirmation d'abord : une alerte avant elle se lit comme un envoi raté (R15-1, D-812).
+    assert [message.level_tag for message in shown][:2] == ["success", "warning"]
+    said = [message.message for message in shown]
+    busy = f"Attention : {technicien.display_name} a déjà l'intervention {other.number} le "
+    assert any(text.startswith(busy) for text in said), said
+    for text in said:
+        assert not any(code in text for code in ("<", "=", "datetime", "Conflict")), text
+    open_request.refresh_from_db()
+    conflicts = find_conflicts(open_request)
+    assert conflicts and [str(c) for c in conflicts] == [c.message() for c in conflicts]
 
 
 def test_the_form_asks_for_the_worker(login_client, bureau, technicien, open_request):
@@ -344,6 +518,16 @@ def test_the_form_asks_for_the_worker(login_client, bureau, technicien, open_req
     assert "Choisissez l&#x27;intervenant qui reçoit l&#x27;urgence." in page
     assert "Indiquez l&#x27;heure de début." in page
     assert not UrgentDispatch.objects.exists()
+
+
+def test_the_start_help_gives_an_example(login_client, bureau, technicien, open_request):
+    # R-34 (relecture sur iPhone) : « inférieures » ne se comprenait pas ; le champ se cache
+    # déjà quand l'urgence est proposée à l'équipe. Les noms des deux modes restent (D-204).
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    page = login_client(bureau).get(url).content.decode()
+    assert "Arrondie aux 5 minutes\u00a0: 10:07 devient 10:05." in page
+    assert "inférieures" not in page
+    assert "Un intervenant choisi" in page and "Proposer à l&#x27;équipe" in page
 
 
 def test_without_field_accounts_the_form_explains_it(login_client, bureau, open_request):
@@ -380,11 +564,14 @@ def test_the_form_picks_the_worker_in_rows_like_the_staff_list(
     assert row
     worker_id = row.group(1)
     assert f'aria-labelledby="{worker_id}_nom"' in page
-    assert f'aria-describedby="{worker_id}_fonction {worker_id}_etat"' in page
+    # N-G1 (D-484) : la journée et l'absence d'appareil qui reçoit les notifications décrivent
+    # aussi la rangée, entre la fonction et l'état du jour.
+    described = f"{worker_id}_fonction {worker_id}_journee {worker_id}_notif {worker_id}_etat"
+    assert f'aria-describedby="{described}"' in page
     assert f'<span class="person-title" id="{worker_id}_nom">Tom Terrain</span>' in page
     assert f'<span id="{worker_id}_fonction">Technicien</span>' in page
     assert 'class="status status--' in page
-    assert '<span class="person-avatar" aria-hidden="true">TT</span>' in page
+    assert '<span class="person-avatar person-ring" aria-hidden="true">TT</span>' in page
     data = {"mode": Mode.DESIGNATED, "worker": technicien.pk, "duration": 60}
     page = client.post(url, data | {"version": open_request.version}).content.decode()
     assert "Indiquez l&#x27;heure de début." in page
@@ -415,7 +602,57 @@ def test_the_form_says_who_is_away_now(login_client, bureau, technicien, open_re
     worker_id = re.search(rf'value="{technicien.pk}" id="(id_worker_\d+)"', page).group(1)
     assert f'aria-labelledby="{worker_id}_nom {worker_id}_absent"' in page
     assert f'<span class="urg-away" id="{worker_id}_absent">(absent maintenant)</span>' in page
-    assert ">Absent</span>" in page
+    assert ">Absent aujourd&#x27;hui</span>" in page  # la pastille dit jusqu'à quand (D-421)
+
+
+def test_a_person_in_a_meeting_is_not_said_away(
+    login_client, bureau, technicien, open_request, monkeypatch
+):
+    """FR-009 de la spécification 025 (relecture de f4) : en séance, l'intervenant n'est pas
+    « absent maintenant » ; sa pastille dit le rendez-vous. Horloge figée, pas la date du jour."""
+    day = date(2027, 1, 13)
+    moment = timezone.make_aware(datetime.combine(day, time(10)))
+    monkeypatch.setattr(timezone, "now", lambda: moment)
+    meetings.create_meeting(
+        actor=bureau,
+        people=[technicien],
+        title="Séance fictive",
+        kind="seance",
+        start_date=day,
+        end_date=None,
+        slot="heure",
+        start_time=time(9),
+        end_time=time(11),
+        place="",
+        note="",
+    )
+    page = (
+        login_client(bureau)
+        .get(reverse("notifications:dispatch", args=[open_request.number]))
+        .content.decode()
+    )
+    worker_id = re.search(rf'value="{technicien.pk}" id="(id_worker_\d+)"', page).group(1)
+    assert f"{worker_id}_absent" not in page
+    assert "(absent maintenant)" not in page
+    assert "En rendez-vous" in page
+
+
+def test_the_page_says_the_real_delay_and_puts_the_time_beside_the_people(
+    login_client, bureau, technicien, open_request
+):
+    """N-F12 et N-G8 (look-c n° 6) : le délai réglé par la Direction en minutes ; l'heure, la
+    durée et le message dans leur carte, à droite des personnes dès 1280 px."""
+    urgent.set_alert_delay(15, actor=bureau)
+    page = (
+        login_client(bureau)
+        .get(reverse("notifications:dispatch", args=[open_request.number]))
+        .content.decode()
+    )
+    assert "Sans réponse après 15 minutes, tout le bureau est alerté." in page
+    assert "délai réglé par la Direction, tout" not in page
+    people, details = page.index('class="section urg-designated"'), page.index("urg-details")
+    assert page.index('class="urg-columns"') < people < details
+    assert 'class="field narrow urg-for-designated' in page[details : page.index("Durée estimée")]
 
 
 def test_a_finished_request_is_no_longer_sent(login_client, bureau, open_request):
@@ -488,6 +725,35 @@ def test_the_card_shows_the_contact_only_to_who_sees_the_sheet(
     assert "Camille Contact" not in page
 
 
+def test_the_card_shows_the_concierge_only_without_a_contact(
+    login_client, bureau, technicien, technicien_b, request_for
+):
+    """Sans contact sur place, le concierge de l'immeuble, aux mêmes conditions que le contact :
+    rien dans une proposition encore ouverte (spéc. 023, FR-026)."""
+    concierge = factories.person(name="Paul Concierge", phone="000 333 33 33")
+
+    def at_building_with_concierge(**extra):
+        job = request_for(**extra)
+        Building.objects.filter(pk=job.location.building_id).update(concierge=concierge)
+        return job
+
+    sent = _send(at_building_with_concierge(subject="Robinet qui fuit"), technicien, bureau)
+    page = login_client(technicien).get(reverse("notifications:card", args=[sent.pk]))
+    page = page.content.decode()
+    assert "Paul Concierge" in page
+    assert 'href="tel:0003333333"' in page
+    contact = factories.person(name="Camille Contact")
+    extra = {"onsite_contact": contact, "onsite_contact_role": "occupant"}
+    sent = _send(at_building_with_concierge(subject="Inondation", **extra), technicien_b, bureau)
+    page = login_client(technicien_b).get(reverse("notifications:card", args=[sent.pk]))
+    page = page.content.decode()
+    assert "Camille Contact" in page
+    assert "Paul Concierge" not in page
+    proposal = _propose(at_building_with_concierge(subject="Fuite"), bureau)
+    page = login_client(technicien).get(reverse("notifications:card", args=[proposal.pk]))
+    assert b"Paul Concierge" not in page.content
+
+
 def test_the_card_slot_is_the_planned_one(login_client, bureau, technicien, request_for):
     """Le créneau de la fiche de l'urgence est celui du planning : il finit au plus tard à 23:55
     (D-217), même quand la durée estimée irait plus loin."""
@@ -507,6 +773,11 @@ def test_the_card_slot_is_the_planned_one(login_client, bureau, technicien, requ
     )
     assert ">23:20–23:55<" in page
     assert "Rendez-vous : aujourd&#x27;hui, de 23:20 à 23:55" in page
+    # Le gabarit commun des champs (décision 4, look-c n° 19) : sans deux-points.
+    assert (
+        '<label for="id_reason">Pourquoi <span class="optional">(facultatif)</span></label>' in page
+    )
+    assert "pourquoi (facultatif)" not in page
 
 
 def test_the_field_sheet_says_urgent_once(login_client, bureau, technicien):
@@ -632,6 +903,25 @@ def test_the_field_pages_show_what_waits_for_an_answer(
     assert "J'ai pris connaissance" in detail
     other = login_client(technicien_b).get(reverse("field:planning")).content.decode()
     assert other.count('class="urg-waiting-link"') == 1
+
+
+def test_a_waiting_card_says_the_work_then_the_street_then_the_number(
+    login_client, bureau, technicien, request_for
+):
+    """Décision 7 (look-c n° 9) : le travail en titre, la rue, le numéro en petit."""
+    designated = request_for(subject="Robinet qui fuit")
+    _send(designated, technicien, bureau)
+    page = pages.as_read(login_client(technicien).get(reverse("home")).content.decode())
+    card = page[page.index('class="urg-waiting-link"') :]
+    card = card[: card.index("</a>")]
+    work = card.index('<span class="urg-waiting-work">Robinet qui fuit</span>')
+    street = card.index(
+        f'<span class="urg-waiting-street">{designated.location.building.street_line}</span>'
+    )
+    number = card.index(
+        f'<span class="urg-waiting-number">À confirmer · n° {designated.number}</span>'
+    )
+    assert work < street < number
 
 
 def test_a_technician_never_gets_the_office_box(login_client, bureau, technicien, open_request):

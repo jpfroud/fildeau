@@ -20,6 +20,7 @@ SPACES = re.compile(r"\s+")
 SWISS_DATE = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{4})")
 DIGITS = re.compile(r"\d+")
 GROUPING = str.maketrans("", "", "' ’\u00a0\u202f")
+QUOTED = 40  # lettres au plus d'un texte du fichier cité à l'écran
 BAD_DATE = "Écrivez une date comme 05.12.2026."
 BAD_WHOLE = "Écrivez un nombre entier, par exemple 40."
 NOT_POSITIVE = "Le nombre doit être plus grand que 0."
@@ -37,6 +38,25 @@ def text(value) -> str:
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     return SPACES.sub(" ", str(value)).strip()
+
+
+def lines(value) -> str:
+    """Un texte de plusieurs lignes, comme à la saisie ; espaces en trop retirés de chacune."""
+    if value is None:
+        return ""
+    return "\n".join(text(part) for part in str(value).splitlines()).strip()
+
+
+def quoted(value) -> str:
+    """Une cellule citée dans une erreur : une date comme on l'écrit, une quarantaine de lettres."""
+    if isinstance(value, date):
+        return f"{value:%d.%m.%Y}"
+    return cut(text(value), QUOTED)
+
+
+def cut(written: str, most: int) -> str:
+    """Le début d'un texte trop long pour l'écran, suivi de « … »."""
+    return written if len(written) <= most else f"{written[:most].rstrip()}…"
 
 
 def heading(value) -> str:

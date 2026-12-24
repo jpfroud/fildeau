@@ -87,13 +87,21 @@ def _add_subcontractor(
     expect(page.locator("nav.section-tabs a[aria-current='page']")).to_have_text("Sous-traitants")
     page.locator("main").get_by_role("link", name="Ajouter un sous-traitant").first.click()
     expect(page.get_by_role("heading", name="Ajouter un sous-traitant")).to_be_visible()
+    # L'identifiant suit le prénom et le nom, comme pour un employé, puis reste celui du bureau.
+    proposed = page.get_by_label(_label("Identifiant"))
+    page.get_by_label(_label("Prénom")).press_sequentially("Zoé")
+    page.get_by_label(_label("Nom de famille")).press_sequentially("d'Exemple")
+    expect(proposed).to_have_value("zoe.d-exemple")
+    proposed.fill(username)
     page.get_by_label(_label("Prénom")).fill(first)
     page.get_by_label(_label("Nom de famille")).fill(last)
-    page.get_by_label(_label("Identifiant")).fill(username)
+    expect(proposed).to_have_value(username)
     if trade:
-        page.get_by_label(_label("Ou nouvelle entreprise")).fill(company)
-        page.get_by_label(_label("Métier de la nouvelle entreprise")).fill(trade)
+        page.get_by_label("Nouvelle entreprise", exact=True).check()
+        page.get_by_label(_label("Nom de la nouvelle entreprise")).fill(company)
+        page.get_by_label(_label("Métier de la nouvelle entreprise (facultatif)")).fill(trade)
     else:
+        page.get_by_label("Déjà dans le répertoire", exact=True).check()
         page.get_by_label(_label("Entreprise du répertoire")).select_option(label=company)
     page.get_by_label(_label("Fin d'accès")).fill((_today() + timedelta(days=60)).isoformat())
     page.get_by_label(_label("Mot de passe provisoire")).fill(provisional)
@@ -102,6 +110,26 @@ def _add_subcontractor(
     expect(page.get_by_text(f"Sous-traitant « {username} » ajouté.")).to_be_visible()
     expect(page).to_have_url(PERSON)
     return urlsplit(page.url).path
+
+
+def _one_company_at_a_time(page: Page, company: str) -> None:
+    """C-F11 (point 7 de f4, après R-57 et D-539) : deux ronds dans la carte « Entreprise » ; le
+    rond coché montre sa partie, l'autre se cache et le serveur ne la lit pas."""
+    page.goto(f"{BASE_URL}/chantiers/sous-traitants/")
+    page.locator("main").get_by_role("link", name="Ajouter un sous-traitant").first.click()
+    listed = page.get_by_label(_label("Entreprise du répertoire"))
+    typed = page.get_by_label(_label("Nom de la nouvelle entreprise"))
+    expect(page.get_by_label("Déjà dans le répertoire", exact=True)).to_be_checked()
+    expect(listed).to_be_visible()
+    expect(typed).to_be_hidden()
+    listed.select_option(label=company)
+    page.get_by_label("Nouvelle entreprise", exact=True).check()
+    expect(typed).to_be_visible()
+    expect(listed).to_be_hidden()
+    typed.fill("Autre entreprise fictive")
+    page.get_by_label("Déjà dans le répertoire", exact=True).check()
+    expect(typed).to_be_hidden()
+    expect(listed).to_have_value(re.compile(r"\d+"))
 
 
 def _create_worksite(page: Page, token: str, name: str) -> str:
@@ -122,7 +150,7 @@ def _create_worksite(page: Page, token: str, name: str) -> str:
 def _add_step(page: Page, number: str, label: str, team: list[str]) -> None:
     """Étape d'aujourd'hui à dans deux semaines : visible un jour ouvré, quel que soit le jour."""
     page.goto(f"{BASE_URL}/chantiers/{number}/etapes/nouvelle/")
-    page.get_by_label(_label("Libellé de l'étape")).fill(label)
+    page.get_by_label(_label("Nom de l'étape")).fill(label)
     page.get_by_label(_label("Début")).fill(_today().isoformat())
     page.get_by_label(_label("Fin")).fill((_today() + timedelta(days=14)).isoformat())
     for member in team:
@@ -153,7 +181,8 @@ def _activate_two_factor(page: Page) -> pyotp.TOTP:
     page.get_by_label(_label("Code à 6 chiffres")).fill(totp.now())
     page.get_by_role("button", name="Activer").click()
     expect(page.get_by_role("heading", name="Vos codes de secours")).to_be_visible()
-    page.get_by_role("link", name="J'ai noté mes codes").click()
+    page.get_by_label("Je les ai gardés dans un endroit sûr").check()
+    page.get_by_role("button", name="J'ai noté mes codes").click()
     return totp
 
 
@@ -192,6 +221,7 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
         office, first, last, username, provisional, company=company, trade="Carrelage"
     )
     _accessible(office)
+    _one_company_at_a_time(office, company)
     other = f"Lou Essai{token}"
     _add_subcontractor(
         office, "Lou", f"Essai{token}", f"st.lou.{token}", provisional, company=company
@@ -224,10 +254,10 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
         # Tableau de bord : la semaine en cours ; une étape qui n'y occupe aucun jour montré
         # (commencée un samedi) n'y donne aucune ligne (T065).
         expect(office.locator(".home-desk").get_by_text(f"{first} {last}").first).to_be_attached()
-    size = office.evaluate(
-        "[document.documentElement.scrollWidth, document.documentElement.scrollHeight]"
-    )
-    assert size[0] <= DESK["width"] and size[1] <= DESK["height"], size
+    # La largeur seule : au-delà de six lignes, la carte du planning grandit et la page défile,
+    # aucune ligne n'est coupée (D-454). La hauteur se mesure dans tests/e2e/test_dashboard.py.
+    width = office.evaluate("document.documentElement.scrollWidth")
+    assert width <= DESK["width"], width
 
     # T052 : première connexion au téléphone.
     _login(phone, username, provisional)
@@ -264,11 +294,15 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
     phone.get_by_role("button", name="Envoyer les photos").click()
     expect(phone.get_by_text(f"1 photo ajoutée à l'étape « Carrelage {token} ».")).to_be_visible()
     phone.goto(f"{BASE_URL}{site}observations/nouvelle/")
-    phone.get_by_label(_label("Votre remarque")).fill(f"Joints secs {token}")
+    phone.get_by_label(_label("Votre observation")).fill(f"Joints secs {token}")
     phone.get_by_role("button", name="Enregistrer l'observation").click()
     expect(phone.get_by_text("Observation enregistrée.")).to_be_visible()
     phone.goto(f"{BASE_URL}{site}")
-    phone.get_by_role("link", name=re.compile("^Annoncer la fin")).first.click()
+    announce = phone.get_by_role("link", name=re.compile("^Annoncer la fin")).first
+    if not announce.is_visible():  # une étape à venir : dans « ⋯ » (D-803)
+        his = phone.locator(".ws-step", has_text=f"Carrelage {token}")
+        his.locator(".ws-gestures > summary").click()
+    announce.click()
     expect(phone.get_by_role("heading", name="Annoncer la fin")).to_be_visible()
     _accessible(phone)
     end = _today() + timedelta(days=10)
@@ -301,13 +335,14 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
 
     # T056 : fin d'accès, puis une nouvelle date.
     office.goto(f"{BASE_URL}{sheet}")
+    office.locator("summary", has_text="Mettre fin à l'accès").click()  # encadré (D-392)
     office.get_by_role("button", name="Mettre fin à l'accès").click()
     expect(office.get_by_text("Accès terminé : ses sessions sont fermées.")).to_be_visible()
     phone.goto(f"{BASE_URL}{site}")
     expect(phone.get_by_role("button", name="Se connecter")).to_be_visible()
     _login(phone, username, password)
     expect(
-        phone.get_by_text(re.compile(r"Votre accès a pris fin le \d\d\.\d\d\.\d{4}"))
+        phone.get_by_text(re.compile(r"Votre accès a pris fin le\s\d\d\.\d\d\.\d{4}"))
     ).to_be_visible()
     office.goto(f"{BASE_URL}{sheet}modifier/")
     office.get_by_label(_label("Fin d'accès")).fill((_today() + timedelta(days=30)).isoformat())

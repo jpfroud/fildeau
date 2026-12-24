@@ -7,13 +7,16 @@ règles métier sont revérifiées par ``billing`` et ``corrections``.
 from django import forms
 from django.contrib.auth import get_user_model
 
+from apps.core.durations import DurationField
+from apps.core.seen import reopen
+
 from . import billing
 from .access import worker_note
 from .counted import parse_counted
 from .fieldwork import MAX_REPORT
 from .forms_field import HoursForm, MaterialFields
 
-INCOMPLETE = "Ce formulaire est incomplet : rechargez la page, puis recommencez."
+INCOMPLETE = reopen("Ce formulaire est incomplet : recommencez depuis sa dernière version.")
 
 
 class VersionForm(forms.Form):
@@ -27,7 +30,7 @@ class VersionForm(forms.Form):
 
 
 class StatusChangeForm(VersionForm):
-    """Une action de « Statut et facturation », avec la référence ou le motif qu'elle demande."""
+    """Une action de « État et facturation », avec la référence ou le motif qu'elle demande."""
 
     reference = forms.CharField(
         label="Référence de la facture bexio",
@@ -89,11 +92,15 @@ class OfficeHoursForm(VersionForm, HoursForm):
 
     def __init__(self, *args, workers, **kwargs):
         super().__init__(*args, **kwargs)
+        ids = [worker.pk for worker in workers]
         self.fields["worker"].queryset = (
             get_user_model()
-            .objects.filter(pk__in=[worker.pk for worker in workers])
+            .objects.filter(pk__in=ids)
             .order_by("last_name", "first_name", "username")
         )
+        # Un seul intervenant possible : coché d'office (relecture du Safari d'iPhone, R-24).
+        if len(ids) == 1:
+            self.fields["worker"].initial = ids[0]
 
 
 class OfficeHoursCorrectionForm(VersionForm, HoursForm):
@@ -114,19 +121,19 @@ class OfficeReportForm(VersionForm):
     )
 
 
+def counted_field() -> DurationField:
+    """Durée comptée, déplacement compris (D-262) : la fiche et « Nouvelle intervention »."""
+    return DurationField(
+        label="Durée comptée",
+        required=False,
+        help_text="Déplacement compris. Laissez vide pour facturer les heures saisies.",
+    )
+
+
 class CountedForm(VersionForm):
     """Durée comptée d'un dépannage, déplacement compris (lot F6, FR-018, D-262)."""
 
-    counted = forms.CharField(
-        label="Durée comptée",
-        required=False,
-        max_length=12,
-        help_text=(
-            "Déplacement compris, par exemple 2 h 30, 2:30 ou 2,5. Laissez vide pour facturer "
-            "les heures saisies."
-        ),
-        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
-    )
+    counted = counted_field()
 
     def clean_counted(self) -> int | None:
         return parse_counted(self.cleaned_data["counted"])

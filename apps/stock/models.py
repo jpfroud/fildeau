@@ -7,7 +7,7 @@ ne se supprime : un article s'archive (FR-007), un mouvement reste (FR-019). Auc
 fournisseur, aucune commande (D-106).
 """
 
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from django.conf import settings
 from django.db import models
@@ -135,6 +135,14 @@ class Article(models.Model):
             and (self.quantity <= self.threshold)
         )
 
+    @property
+    def to_buy(self) -> Decimal:
+        """Le moins à acheter, en nombre entier, pour quitter la liste « À racheter » (D-691) :
+        repasser au-dessus du seuil ; sans seuil, un stock négatif revient à zéro."""
+        if self.threshold is None:
+            return max(-self.quantity, Decimal(0)).to_integral_value(ROUND_CEILING)
+        return (self.threshold - self.quantity).to_integral_value(ROUND_FLOOR) + 1
+
 
 class Kind(models.TextChoices):
     START = "start", "Stock de départ"
@@ -142,15 +150,23 @@ class Kind(models.TextChoices):
     CANCEL = "cancel", "Prise annulée"
     ENTRY = "entry", "Entrée"
     COUNT = "count", "Inventaire"
+    # L'article change d'unité : son stock est recompté dans la nouvelle (R51-5, D-693).
+    UNIT = "unit", "Unité changée"
+
+
+# Le stock y devient ce qui a été compté.
+RECOUNTS = (Kind.COUNT, Kind.UNIT)
 
 
 class Movement(models.Model):
     """« Mouvement » : tout ce qui change le stock d'un article (FR-011, FR-018, FR-019).
 
     ``quantity`` est signée (prise < 0 ; annulation et entrée > 0 ; stock de départ ≥ 0 ;
-    inventaire : l'écart) et ``balance`` est le stock après le mouvement. Seules les prises ont
-    un jeton, une intervention et sa ligne de matériel, ou un chantier ; seules les annulations
-    visent une prise, une fois au plus.
+    inventaire : l'écart ; unité changée : l'écart des deux nombres, pour que le stock reste la
+    somme des mouvements) et ``balance`` est le stock après le mouvement, dans ``unit``. La note
+    d'une unité changée garde le stock d'avant (« 4 m »). Seules les prises ont un jeton, une
+    intervention et sa ligne de matériel, ou un chantier ; seules les annulations visent une
+    prise, une fois au plus.
     """
 
     article = models.ForeignKey(
@@ -210,6 +226,10 @@ class Movement(models.Model):
         db_index=False,  # couvert par stock_movement_cancels_unique
     )
 
+    # « Prise annulée » qui a rendu cette prise au stock, posée par les listes (``queries``) ;
+    # jamais enregistrée : la donnée est ``cancels``, sur l'annulation.
+    cancellation = None
+
     class Meta:
         verbose_name = "mouvement"
         verbose_name_plural = "mouvements"
@@ -234,22 +254,22 @@ class Movement(models.Model):
                 condition=Q(kind=Kind.TAKE, quantity__lt=0)
                 | Q(kind__in=(Kind.CANCEL, Kind.ENTRY), quantity__gt=0)
                 | Q(kind=Kind.START, quantity__gte=0)
-                | Q(kind=Kind.COUNT),
+                | Q(kind__in=RECOUNTS),
                 name="stock_movement_quantity_sign",
             ),
-            # Stock de départ : le stock après est la quantité ; inventaire : la quantité
-            # comptée, jamais négative.
+            # Stock de départ : le stock après est la quantité ; inventaire et unité changée :
+            # la quantité comptée, jamais négative.
             models.CheckConstraint(
                 condition=~Q(kind=Kind.START) | Q(balance=F("quantity")),
                 name="stock_movement_start_balance",
             ),
             models.CheckConstraint(
-                condition=~Q(kind=Kind.COUNT) | Q(balance__gte=0),
+                condition=~Q(kind__in=RECOUNTS) | Q(balance__gte=0),
                 name="stock_movement_count_balance",
             ),
             models.CheckConstraint(condition=~Q(unit=""), name="stock_movement_unit_given"),
             models.CheckConstraint(
-                condition=Q(note="") | Q(kind__in=(Kind.ENTRY, Kind.COUNT)),
+                condition=Q(note="") | Q(kind__in=(Kind.ENTRY, *RECOUNTS)),
                 name="stock_movement_note_kinds",
             ),
             models.CheckConstraint(
@@ -299,6 +319,12 @@ class Movement(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} {self.quantity} {self.unit}"
+
+    @property
+    def about(self) -> Movement:
+        """La prise dont une annulation parle : elle porte le chantier ou l'intervention, que
+        l'annulation ne répète pas (contrainte ``stock_movement_take_fields``) ; sinon lui-même."""
+        return self.cancels if self.cancels_id else self
 
 
 class StockSettings(models.Model):

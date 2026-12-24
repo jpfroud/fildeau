@@ -64,8 +64,13 @@ def world(bureau, technicien):
     factories.document(bureau, label="Bon de garantie", intervention=mine, team_visible=True)
     factories.document(bureau, label="Offre détaillée", building=building, has_prices=True)
     factories.document(bureau, label="Note interne", building=building)
+    # Montré au technicien par le bureau (D-643).
     add_attachment(
-        mine, test_files.pdf("schema-colonne.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau
+        mine,
+        test_files.pdf("schema-colonne.pdf"),
+        kind=AttachmentKind.DOCUMENT,
+        actor=bureau,
+        shown=True,
     )
     worksite_files.add_document(
         site,
@@ -100,10 +105,10 @@ AROUND_THE_BUILDING = {
     "schema-colonne.pdf",
     "Plan d'exécution",
     "Devis signé",
-    "dalle.jpg",
+    "Photo du chantier",
 }
-# La photo est réduite et enregistrée en JPEG : son nom suit.
-ON_THE_SITE = {"Plan d'exécution", "Devis signé", "dalle.jpg"}
+# La photo du chantier a un titre clair, jamais le nom de son fichier (R-7, D-538).
+ON_THE_SITE = {"Plan d'exécution", "Devis signé", "Photo du chantier"}
 ON_THE_INTERVENTION = {"Bon de garantie", "schema-colonne.pdf"}
 
 
@@ -128,6 +133,15 @@ def test_the_office_finds_files_by_the_name_of_the_regie(bureau, world):
     est rattaché)."""
     assert _titles(bureau, "Recherche Essai") == ON_THE_INTERVENTION | ON_THE_SITE
     assert _titles(bureau, "Exemple Gérance") == AROUND_THE_BUILDING
+
+
+def test_a_far_page_and_the_first_ones_are_the_same_list(bureau, world, monkeypatch):
+    """Recette R22-5 (D-800) : une page lue par ses clés ou en deux fois, la même liste."""
+    filters = catalog.Filters(view=catalog.VIEW_ALL, text="e")
+    near = [catalog.page(bureau, filters, number, size=2) for number in (1, 2, 99)]
+    monkeypatch.setattr(catalog, "FIRST", 0)
+    far = [catalog.page(bureau, filters, number, size=2) for number in (1, 2, 99)]
+    assert near == far and near[0].total > 2 and near[0].rows
 
 
 def test_the_label_and_the_name_still_count(bureau, world):

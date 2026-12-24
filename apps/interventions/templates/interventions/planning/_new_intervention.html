@@ -1,0 +1,8 @@
+{% comment %}
+« Nouvelle intervention » de la barre des vues du planning, au bureau (rang 3, spéc. 023), réglée sur le jour montré
+   et sur la personne du planning. ``place`` : « bar ». Sous 1024 px, celle de la rangée de la date (_adds.html). De
+   1024 à 1119 px, « Intervention » en mot court, le nom entier lu, pour que la barre tienne sur une ligne.
+{% endcomment %}
+<a class="button i-plus {{ place }}-add" href="{% url 'interventions:create' %}{% if new_day %}?jour={{ new_day|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}{% elif person_keep %}?{{ person_keep }}{% endif %}"><span class="add-long">Nouvelle intervention</span><span class="add-short" aria-hidden="true">Intervention</span></a>
+{# Dès 80rem, « Nouveau rendez-vous » juste à côté (recette R25-16) ; en dessous, sur la rangée de la date. #}
+<a class="button secondary i-plus bar-meeting" href="{% url 'planning:meeting_new' %}{% if new_day %}?jour={{ new_day|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}{% elif person_keep %}?{{ person_keep }}{% endif %}"><span class="add-long">Nouveau rendez-vous</span><span class="add-short" aria-hidden="true">Rendez-vous</span></a>

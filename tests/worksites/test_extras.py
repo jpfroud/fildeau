@@ -1,6 +1,7 @@
 """Travaux supplémentaires (spec 020, US1 et US2 ; D-330, D-331 ; tâches T009, T012, T014,
 T015). Comptes, chantiers et descriptions fictifs."""
 
+import re
 import threading
 
 import pytest
@@ -14,6 +15,7 @@ from apps.notifications.models import Notification
 from apps.worksites import extras, files, services
 from apps.worksites.models import ExtraWork, ExtraWorkState, Photo
 from tests import files as test_files
+from tests.pages import as_read
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -49,6 +51,11 @@ def _journal(action):
 
 def _detail(site):
     return reverse("worksites:detail", args=[site.number])
+
+
+def _words(page: str) -> str:
+    """Ce qui se lit, sans les balises."""
+    return re.sub(r"<[^>]*>", " ", page)
 
 
 # Noter (T009) -------------------------------------------------------------------------------
@@ -141,8 +148,11 @@ def test_the_form_preselects_only_an_active_step_of_this_site(field, site, step,
     gone = make.step(site, bureau, label="Retirée")
     services.remove_step(gone, actor=bureau)
     for value in (other.pk, gone.pk, "abc", ""):
+        # Jamais une autre : à sa place, celle où la personne travaille (D-681).
         page = field.get(url, {"etape": value}).content.decode()
-        assert chosen not in page
+        assert re.findall(r'<option value="(\d+)" selected>', page) == [str(step.pk)]
+        assert f'<option value="{other.pk}"' not in page
+        assert f'<option value="{gone.pk}"' not in page
         assert f'value="{other.pk}"' not in page and f'value="{gone.pk}"' not in page
 
 
@@ -206,7 +216,7 @@ def test_once_classified_the_author_no_longer_removes_it(site, bureau, technicie
     with pytest.raises(ValidationError) as refused:
         extras.remove(work, actor=technicien)
     assert refused.value.messages == [extras.NO_LONGER_REMOVABLE]
-    for word in ("factur", "classé", "À classer"):
+    for word in ("factur", "classé", "À décider", "facturer ou non"):
         assert word not in extras.NO_LONGER_REMOVABLE
     work.refresh_from_db()
     assert work.removed_at is None
@@ -225,15 +235,22 @@ def test_the_author_still_removes_a_work_noted_after_the_invoice(site, step, bur
     assert extras.remove(work, actor=technicien)
 
 
-def test_the_office_removes_until_the_invoice(site, step, bureau, direction, technicien):
+def test_the_office_removes_until_the_invoice_settles_the_work(
+    site, step, bureau, direction, technicien
+):
+    """Classé avant la facture, un travail est figé avec elle ; pas encore classé, il se retire
+    encore (D-673, qui précise D-331)."""
     first = extras.add(site, actor=technicien, text=TEXT)
     extras.classify(first, NOT_BILLABLE, actor=bureau)
     assert extras.remove(first, actor=direction)
-    second = extras.add(site, actor=technicien, text="Second travail fictif")
+    second = extras.add(site, actor=technicien, text="Deuxième travail fictif")
+    extras.classify(second, NOT_BILLABLE, actor=bureau)
+    third = extras.add(site, actor=technicien, text="Troisième travail fictif")
     _invoiced(site, step, bureau)
     with pytest.raises(ValidationError) as refused:
         extras.remove(second, actor=bureau)
     assert refused.value.messages == [extras.INVOICED]
+    assert extras.remove(third, actor=bureau)
 
 
 def test_nothing_is_removed_on_a_cancelled_site(site, bureau, technicien):
@@ -273,6 +290,28 @@ def test_the_author_is_refused_without_a_state_word(field, office, site, bureau,
     assert work.removed_at is None
 
 
+def test_once_classified_the_sheet_says_to_ask_the_office(
+    field, office, login_client, site, bureau, technicien, technicien_b
+):
+    """R35-2 : « Retirer » ne disparaît plus sans un mot ; l'état, lui, ne se dit jamais, et le
+    travail d'un collègue ne demande rien."""
+    site.team.add(technicien_b)
+    work = extras.add(site, actor=technicien, text="Percer un mur")
+    extras.add(site, actor=technicien, text="Reboucher la saignée")
+    ask = "Demandez au bureau pour le retirer."
+    assert ask not in field.get(_detail(site)).content.decode()
+    for choice in (BILLABLE, NOT_BILLABLE):
+        extras.classify(work, choice, actor=bureau)
+        page = as_read(field.get(_detail(site)).content.decode())
+        assert page.count(ask) == 1
+        line = page[page.index(f'id="travail-{work.pk}"') :]
+        line = line[: line.index("</li>")]
+        assert ask in line and "Retirer<" not in line
+        assert not re.search("factur|class|décider", _words(line), re.IGNORECASE)
+    for client in (login_client(technicien_b), office):
+        assert ask not in client.get(_detail(site)).content.decode()
+
+
 # Classer (T014) -----------------------------------------------------------------------------
 
 
@@ -288,7 +327,7 @@ def test_classify_and_reclassify_until_the_invoice(site, bureau, direction, tech
     assert (work.state, work.classified_by) == (NOT_BILLABLE, direction)
     entries = _journal("worksite.extra_classify")
     assert [(e.old_value, e.new_value) for e in entries] == [
-        ("À classer", "À facturer"),
+        ("À décider", "À facturer"),
         ("À facturer", "Non facturable"),
     ]
     assert {entry.field for entry in entries} == {f"extra:{work.pk}"}
@@ -301,20 +340,21 @@ def test_classify_refuses_an_unknown_state(site, bureau, technicien):
             extras.classify(work, state, actor=bureau)
 
 
-def test_classify_is_refused_on_a_cancelled_or_invoiced_site(site, step, bureau, technicien):
+def test_classify_is_refused_on_a_cancelled_site_or_once_settled(site, step, bureau, technicien):
     work = extras.add(site, actor=technicien, text=TEXT)
     services.cancel(site, actor=bureau)
     with pytest.raises(ValidationError) as refused:
         extras.classify(work, BILLABLE, actor=bureau)
     assert refused.value.messages == [extras.CANCELLED]
     services.restore(site, actor=bureau)
+    extras.classify(work, BILLABLE, actor=bureau)
     _invoiced(site, step, bureau)
     with pytest.raises(ValidationError) as refused:
-        extras.classify(work, BILLABLE, actor=bureau)
+        extras.classify(work, NOT_BILLABLE, actor=bureau)
     assert refused.value.messages == [extras.INVOICED]
     assert "Effacez d'abord la référence de facture" in extras.INVOICED
     work.refresh_from_db()
-    assert work.state == TO_CLASSIFY
+    assert work.state == BILLABLE
 
 
 def test_a_removed_work_is_not_classified(site, bureau, technicien):
@@ -412,17 +452,19 @@ def test_two_classifications_at_once_both_in_the_journal(bureau, direction, tech
 
 @pytest.mark.django_db(transaction=True)
 def test_classify_while_the_invoice_reference_is_saved(bureau, direction, technicien):
+    """Les deux gestes passent, l'un après l'autre ; le travail est compris dans la facture
+    seulement s'il a été classé avant elle (D-673)."""
     site, work = _posed(bureau, technicien, finished=True)
     results = _together(
         lambda: services.set_invoice(site, "FA-ESSAI-2", actor=bureau),
         lambda: extras.classify(work, BILLABLE, actor=direction),
     )
+    assert results == [True, True]
     work.refresh_from_db()
-    assert results[0] is True
-    if isinstance(results[1], ValidationError):  # la facture est passée d'abord
-        assert results[1].messages == [extras.INVOICED] and work.state == TO_CLASSIFY
-    else:  # le classement est passé d'abord, avant la facture
-        assert results[1] is True and work.state == BILLABLE
+    site.refresh_from_db()
+    [invoiced], [classified] = _journal("worksite.invoice"), _journal("worksite.extra_classify")
+    first = classified.pk < invoiced.pk
+    assert extras.reading(site, work) == (extras.INCLUDED if first else BILLABLE)
 
 
 @pytest.mark.django_db(transaction=True)

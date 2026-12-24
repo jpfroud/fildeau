@@ -4,6 +4,8 @@
 - Fiche du technicien : l'urgence qui lui est envoyée, ses réponses.
 - En tête de « Mon planning » et de l'accueil du téléphone (``intervention`` vide) : les
   urgences qui attendent sa réponse, propositions comprises (FR-026).
+- En haut de l'accueil du téléphone de qui intervient : l'appareil qui ne reçoit pas les alertes
+  (constat R48-5, D-644).
 
 Les gabarits du planning ne nomment aucune route de cette app (tests/test_boundaries.py).
 """
@@ -11,17 +13,20 @@ Les gabarits du planning ne nomment aucune route de cette app (tests/test_bounda
 from django.utils import timezone
 
 from apps.interventions.extensions import Box
+from apps.interventions.services import PLANNABLE
 
-from . import urgent
+from . import push, services, urgent
 from .models import Mode, State, UrgentDispatch
 
 OFFICE_BOX = "notifications/boxes/office.html"
 FIELD_BOX = "notifications/boxes/field.html"
 WAITING_BOX = "notifications/boxes/waiting.html"
+REMINDER_BOX = "notifications/boxes/reminder.html"
 
 
 def _office(intervention) -> list[Box]:
-    dispatch = urgent.open_dispatch(intervention)
+    # Terminée ou annulée : plus d'état ni de renvoi, même avant la tâche de la minute (R16-4).
+    dispatch = urgent.open_dispatch(intervention) if intervention.status in PLANNABLE else None
     can_send = intervention.status in urgent.DESIGNATED_STATUSES
     if dispatch is None and not can_send:
         return []
@@ -35,12 +40,22 @@ def _office(intervention) -> list[Box]:
                 "state": state,
                 "can_send": can_send,
                 "recipients": dispatch.recipients.count() if dispatch else 0,
+                # En attente d'une réponse : qui ne sera pas averti (constat R16-2).
+                "unreached": (
+                    urgent.unreached_text(
+                        dispatch.recipients.order_by("last_name", "first_name", "pk")
+                    )
+                    if dispatch and dispatch.state in (State.SENT, State.PROPOSED)
+                    else ""
+                ),
             },
         )
     ]
 
 
 def _field(user, intervention) -> list[Box]:
+    if intervention.status not in PLANNABLE:
+        return []
     dispatch = urgent.open_dispatch(intervention)
     if dispatch is None or dispatch.mode != Mode.DESIGNATED or dispatch.worker_id != user.pk:
         return []
@@ -51,7 +66,12 @@ def waiting_for(user) -> list[UrgentDispatch]:
     """Urgences qui attendent la réponse de cette personne : envoyée à elle, ou proposée."""
     designated = UrgentDispatch.objects.filter(mode=Mode.DESIGNATED, state=State.SENT, worker=user)
     offered = UrgentDispatch.objects.filter(mode=Mode.TEAM, state=State.PROPOSED, recipients=user)
-    found = (designated | offered).distinct().select_related("intervention")
+    found = (
+        (designated | offered)
+        .filter(intervention__status__in=PLANNABLE)
+        .distinct()
+        .select_related("intervention__location__building")
+    )
     return list(found.order_by("-sent_at", "-pk"))
 
 
@@ -67,3 +87,12 @@ def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]
     if user.allows("office"):
         return _office(intervention)
     return []
+
+
+def reminder_boxes(request) -> list[Box]:
+    """« Les alertes n'arrivent pas sur ce téléphone » (constat R48-5, D-644) : une ligne cachée que
+    devices.js montre après avoir reconnu l'appareil ; rien tant que le serveur ne peut pas envoyer
+    d'alertes, ni pour qui n'intervient pas."""
+    if not request.user.allows("field") or push.keys() is None:
+        return []
+    return [Box(REMINDER_BOX, {"endpoints": services.device_digests(request.user)})]

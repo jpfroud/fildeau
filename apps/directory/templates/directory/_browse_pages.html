@@ -1,0 +1,9 @@
+{# « Voir tout » d'une sorte du répertoire (V15, D-533) : les pages communes des listes (D-606), au-dessus et au-dessous. Au-delà de dix pages, les lettres au-dessus (R56-13, D-769). « Tout le répertoire » en bas seulement. #}
+{% if at_top and results.letters %}
+  <nav class="tabs dir-letters" aria-label="Aller à une lettre">
+    <a href="?tout={{ kind }}"{% if not results.letter %} aria-current="page"{% endif %}>Tout</a>
+    {% for letter in results.letters %}<a href="?tout={{ kind }}&amp;lettre={{ letter|lower }}"{% if letter == results.letter %} aria-current="page"{% endif %}>{{ letter }}</a>{% endfor %}
+  </nav>
+{% endif %}
+{% include "interventions/billing/_pages.html" with query=results.browse_query %}
+{% if not at_top %}<p class="dir-more"><a href="{% url 'directory:index' %}">Tout le répertoire</a></p>{% endif %}

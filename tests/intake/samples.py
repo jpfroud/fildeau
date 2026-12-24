@@ -7,6 +7,7 @@ sont produits par ReportLab au moment du test, jamais gardés dans Git.
 import email.policy
 import io
 import zlib
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.message import EmailMessage
 from email.utils import format_datetime
@@ -15,6 +16,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.pdfencrypt import StandardEncryption
 from reportlab.pdfgen import canvas
 
+from apps.intake.body import html_text
 from tests import files
 
 from .fake_imap import USER
@@ -34,6 +36,23 @@ def text_pdf(*lines: str, pages: int = 1, encrypt=None) -> bytes:
     buffer = io.BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=A4, invariant=1, encrypt=encrypt)
     for _ in range(pages):
+        for index, line in enumerate(lines):
+            pdf.drawString(72, 790 - 16 * index, line)
+        pdf.showPage()
+    pdf.save()
+    return buffer.getvalue()
+
+
+def as_read(response) -> str:
+    """La page telle qu'on la lit : ses espaces insécables comme les autres."""
+    return response.content.decode().replace("&nbsp;", " ").replace("\u00a0", " ")
+
+
+def paged_pdf(*pages) -> bytes:
+    """PDF dont chaque page a ses propres lignes."""
+    buffer = io.BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=A4, invariant=1)
+    for lines in pages:
         for index, line in enumerate(lines):
             pdf.drawString(72, 790 - 16 * index, line)
         pdf.showPage()
@@ -132,3 +151,198 @@ def pdf_attachment(name: str = "bon.pdf", content: bytes | None = None) -> tuple
 
 def png_logo() -> tuple:
     return "logo.png", files.image_bytes("PNG", (40, 20)), "image/png"
+
+
+# Corpus de la spéc. 026 : ce qu'il faut retaper (SC-001, SC-002) ---------------------------
+# Personnes, numéros (plage fictive « 0xx 000 00 xx »), étages et problèmes inventés.
+TENANT = "Mme Anne Exemple"
+TENANT_PHONE = "079 000 00 01"
+REGIE_PHONE = "022 000 00 09"
+FLOOR = "3e"
+PROBLEM = "Fuite sous l'évier de la cuisine, l'eau coule dans le meuble."
+FULL_LINES = (
+    REGIE,
+    f"Chemin de la Gérance 1, 1001 Exempleville - Tél. {REGIE_PHONE}",
+    f"Bon de travail n° {REFERENCE}",
+    f"Immeuble : {STREET} {NUMBER}, {POSTAL_CODE} {CITY}",
+    f"Locataire : {TENANT}, tél. {TENANT_PHONE}",
+    f"Étage : {FLOOR}",
+    f"Travaux : {PROBLEM}",
+)
+
+
+def full_pdf() -> bytes:
+    """Bon PDF fictif avec texte : régie, référence, immeuble et les quatre informations."""
+    return text_pdf(*FULL_LINES)
+
+
+@dataclass(frozen=True)
+class Written:
+    """Un bon d'essai : texte du PDF et corps de l'e-mail, et ce qui doit en être proposé."""
+
+    name: str
+    text: str = ""
+    body: str = ""
+    contact: str = ""
+    role: str = ""
+    phone: str = ""
+    floor: str = ""
+    problem: str = ""
+
+
+# E-mail en HTML seul (relu comme la relève : texte du HTML, sans style ni signature).
+HTML_BODY = (
+    "<html><head><style>p { margin: 0 }</style></head><body><p>Bonjour,</p>"
+    "<table><tr><td>Locataire :</td><td>M. Luc Fictif</td></tr>"
+    "<tr><td>Téléphone :</td><td>079 000 00 06</td></tr>"
+    "<tr><td>Étage :</td><td>rez-de-chaussée</td></tr>"
+    "<tr><td>Motif :</td><td>Écoulement bouché dans la salle de bains.</td></tr></table>"
+    f"<p>Cordialement,<br>{REGIE}<br>{REGIE_PHONE}</p></body></html>"
+)
+
+# Écritures courantes des régies : chaque information écrite avec son mot est proposée.
+READABLE = (
+    Written(
+        "pdf-locataire",
+        text="\n".join(FULL_LINES),
+        contact=TENANT,
+        role="occupant",
+        phone=TENANT_PHONE,
+        floor=FLOOR,
+        problem=PROBLEM,
+    ),
+    Written(
+        "pdf-contact-sur-place",
+        text=(
+            "Ordre de travail BT-2026-0043\n"
+            "Adresse : Avenue Fictive 5, 1000 Exempleville\n"
+            "Contact sur place : M. Paul Fictif\n"
+            "Natel : 079 000 00 03\n"
+            "Appartement au 2e étage, porte de gauche\n"
+            "Description du problème :\n"
+            "Radiateur froid dans la chambre.\n"
+            "Robinet thermostatique bloqué.\n"
+            "\n"
+            "Merci de prendre rendez-vous."
+        ),
+        contact="M. Paul Fictif",
+        phone="079 000 00 03",
+        floor="2e",
+        problem="Radiateur froid dans la chambre.\nRobinet thermostatique bloqué.",
+    ),
+    Written(
+        "e-mail-texte",
+        body=(
+            "Bonjour,\n\n"
+            "Merci d'intervenir chez Mme Claire Exemple, 1er étage.\n"
+            "Tél. locataire : 079 000 00 04 / 078 000 00 05\n"
+            "Problème : chasse d'eau qui coule en continu.\n\n"
+            "Meilleures salutations\n\n"
+            f"{REGIE}\n"
+            f"Tél. {REGIE_PHONE}"
+        ),
+        contact="Mme Claire Exemple",
+        role="occupant",
+        phone="079 000 00 04 / 078 000 00 05",
+        floor="1er",
+        problem="chasse d'eau qui coule en continu.",
+    ),
+    Written(
+        "e-mail-html",
+        body=html_text(HTML_BODY),
+        contact="M. Luc Fictif",
+        role="occupant",
+        phone="079 000 00 06",
+        floor="rez-de-chaussée",
+        problem="Écoulement bouché dans la salle de bains.",
+    ),
+    Written(
+        "reponse-citee",
+        body=(
+            "Bonjour,\n\n"
+            "Le locataire, M. Marc Exemple (079 000 00 07), signale une fuite au 4e étage.\n"
+            "Problème : fuite au plafond de la salle de bains.\n\n"
+            f"Le 20.12.2026 à 10:00, {REGIE} a écrit :\n"
+            "> Locataire : Mme Autre Personne\n"
+            "> Tél. 079 000 00 99\n"
+            "> 5e étage"
+        ),
+        contact="M. Marc Exemple",
+        role="occupant",
+        phone="079 000 00 07",
+        floor="4e",
+        problem="fuite au plafond de la salle de bains.",
+    ),
+    Written(
+        "pdf-concierge",
+        text=(
+            "Bon de travail n° BT-2026-0044\n"
+            "Immeuble : Rue des Essais 14, 1000 Exempleville\n"
+            "Concierge : M. Jean Fictif, natel 079 000 00 08\n"
+            "Lieu : chaufferie, Étage : sous-sol\n"
+            "Dérangement : brûleur en panne, plus d'eau chaude."
+        ),
+        contact="M. Jean Fictif",
+        role="concierge",
+        phone="079 000 00 08",
+        floor="sous-sol",
+        problem="brûleur en panne, plus d'eau chaude.",
+    ),
+)
+
+# Pièges : aucune valeur proposée qui n'est pas celle du locataire écrite dans le bon.
+TRAPS = (
+    Written(
+        "deux-locataires",
+        text=(
+            f"Locataire : {TENANT}, tél. {TENANT_PHONE}\n"
+            "Locataire : M. Paul Fictif, tél. 079 000 00 03\n"
+            "Travaux : remplacer le mitigeur."
+        ),
+        problem="remplacer le mitigeur.",
+    ),
+    Written(
+        "telephone-de-la-regie-seul",
+        text=(
+            f"{REGIE} - Tél. {REGIE_PHONE} - Fax 022 000 00 10\n"
+            f"Bon de travail n° {REFERENCE}\n"
+            f"Immeuble : {STREET} {NUMBER}, {POSTAL_CODE} {CITY}\n"
+            "Tél. régie : 022 000 00 11"
+        ),
+    ),
+    Written(
+        "sous-sol-sans-etage",
+        text="Locataire : M. Paul Fictif\nCave au sous-sol inondée, voir avec le rez.",
+        contact="M. Paul Fictif",
+        role="occupant",
+    ),
+    Written(
+        "autre-langue",
+        text=(
+            "Mieter: Herr Max Muster, Tel. 079 000 00 11\n2. Stock links\n"
+            "Problem: Wasserhahn tropft."
+        ),
+    ),
+    Written(
+        "deux-etages",
+        text=f"Locataire : {TENANT}\nÉtage : 3e\nAppartement au 2e étage",
+        contact=TENANT,
+        role="occupant",
+    ),
+    Written(
+        "mots-vides",
+        text=(
+            "Locataire : absent\n"
+            "Contact sur place : voir avec la concierge\n"
+            "Concierge : Mme Rose Fictif"
+        ),
+        contact="Mme Rose Fictif",
+        role="concierge",
+    ),
+    Written(
+        "trois-numeros",
+        text=("Locataire : M. Paul Fictif, tél. 079 000 00 03, 078 000 00 12, 076 000 00 13"),
+        contact="M. Paul Fictif",
+        role="occupant",
+    ),
+)

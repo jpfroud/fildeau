@@ -1,35 +1,56 @@
 {% extends "base.html" %}
-{% load intervention_ui shell %}
+{% load intervention_ui shell static texts %}
 {% block title %}Suivi{% endblock %}
+{# Une seule recherche sur la page, celle des filtres (décision 15) : l'en-tête n'a pas la sienne. #}
+{% block top_search %}{% endblock %}
 {% block content %}
   {# Premier onglet de la rubrique « Interventions » du menu (D-144) : le filtre fait la recherche. #}
   <h1 class="page-title i-wrench">Interventions</h1>
-  <div class="list-bar">{% section_tabs %}</div>
+  {# « Nouvelle intervention » en tête, comme dans « À planifier » (décision 27). #}
+  <div class="list-bar">
+    {% section_tabs %}
+    {# L'unique recherche de la page, le champ « q » des filtres, hors de « Filtrer » et à la place de celle des autres onglets (N-G11, liste t1, V8). Entrée envoie les filtres par le bouton caché : il précède celui du pli, que le Safari d'iPhone n'utilise pas quand le pli est fermé. #}
+    <div class="list-search list-search--bar i-search" role="search">
+      <label class="visually-hidden" for="id_q">Rechercher une intervention</label>
+      <input type="search" id="id_q" name="q" form="tracking-filters" value="{{ tracking.form.q.value|default_if_none:'' }}" maxlength="100" placeholder="Rechercher une intervention…" aria-describedby="tracking-q-hint">
+      <span id="search-clear">{% if tracking.search_clear is not None %}<a class="list-search-clear" href="?{{ tracking.search_clear }}">Effacer<span class="visually-hidden"> la recherche</span></a>{% endif %}</span>
+      <button type="submit" form="tracking-filters" class="visually-hidden" tabindex="-1" aria-hidden="true">Rechercher</button>
+    </div>
+    <a class="button i-plus" href="{% url 'interventions:create' %}">Nouvelle intervention</a>
+  </div>
+  {# Décision 27 : jusqu'à 1023 px, une seule ligne entre les onglets et la première carte, le nombre à gauche et « Filtrer » à droite (site.css, « list-top ») ; les phrases d'aide et les exports sont sous la liste. #}
+  <div class="list-top">
   {% with form=tracking.form %}
-    {# Téléphone (D-354) : filtres repliés derrière « Filtrer », avec le nombre de filtres choisis ; ouverts si l'un est invalide. Au bureau, toujours affichés (site.css). #}
+    {# Téléphone et tablette, jusqu'à 1023 px (D-354, décision 13, R-113) : filtres repliés derrière « Filtrer », avec le nombre de filtres choisis ; ouverts si l'un est invalide. Dès 1024 px, toujours affichés (site.css). #}
     <details class="filters-fold"{% if form.errors %} open{% endif %}>
-    <summary class="button secondary">Filtrer<span id="filters-active">{% if tracking.active %}<span aria-hidden="true"> ({{ tracking.active }})</span><span class="visually-hidden"> : {{ tracking.active }} filtre{{ tracking.active|pluralize }} choisi{{ tracking.active|pluralize }}</span>{% endif %}</span></summary>
-    <form method="get" action="{% url 'billing:tracking' %}" class="request-form filters" novalidate hx-get="{% url 'billing:tracking' %}" hx-trigger="change, submit" hx-target="#tracking-results" hx-select="#tracking-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#filters-active">
+    <summary class="button secondary">Filtrer<span id="filters-active">{% if tracking.folded %}<span aria-hidden="true"> ({{ tracking.folded }})</span><span class="visually-hidden"> : {{ tracking.folded }} filtre{{ tracking.folded|pluralize }} choisi{{ tracking.folded|pluralize }}</span>{% endif %}</span></summary>
+    <form method="get" action="{% url 'billing:tracking' %}" class="request-form filters" id="tracking-filters" novalidate hx-get="{% url 'billing:tracking' %}" hx-trigger="change, submit, change from:#id_q" hx-target="#tracking-results" hx-select="#tracking-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#filters-active,#more-filters-active,#filters-clear,#search-clear,#tracking-count:innerHTML,#tracking-exports">
       {# Lot L5 (I-4) : l'immeuble ou le lieu venu d'une fiche reste choisi quand on change un autre filtre. #}
       {% for field in form.hidden_fields %}{{ field }}{% endfor %}
-      <div class="field-row">
-        <div class="field{% if form.etat.errors %} has-error{% endif %}">{{ form.etat.as_field_group }}</div>
-        <div class="field{% if form.priorite.errors %} has-error{% endif %}">{{ form.priorite.as_field_group }}</div>
-        <div class="field narrow{% if form.du.errors %} has-error{% endif %}">{{ form.du.as_field_group }}</div>
-        <div class="field narrow{% if form.au.errors %} has-error{% endif %}">{{ form.au.as_field_group }}</div>
-      </div>
-      <div class="field-row">
-        <div class="field{% if form.demandeur.errors %} has-error{% endif %}">{{ form.demandeur.as_field_group }}</div>
-        <div class="field{% if form.adresse.errors %} has-error{% endif %}">{{ form.adresse.as_field_group }}</div>
-        <div class="field grow{% if form.q.errors %} has-error{% endif %}">{{ form.q.as_field_group }}</div>
+      {# N-G11 : la recherche est dans la barre de la liste (liste t1, V8). Au bureau, une ligne avec l'état, la période et « Plus de filtres », qui ouvre l'intervenant, le demandeur, l'adresse et la priorité sous les champs de la première ligne (N-F10 ; R22-1) ; ouverts dès que l'un a une valeur. Au téléphone et à la tablette, tout est sous « Filtrer ». #}
+      <div class="filter-grid">
+        <div class="field f-etat{% if form.etat.errors %} has-error{% endif %}">{{ form.etat.as_field_group }}</div>
+        <div class="field f-du{% if form.du.errors %} has-error{% endif %}">{{ form.du.as_field_group }}</div>
+        <div class="field f-au{% if form.au.errors %} has-error{% endif %}">{{ form.au.as_field_group }}</div>
+        <button type="button" class="button secondary more-toggle" aria-expanded="{% if tracking.more_open %}true{% else %}false{% endif %}" aria-controls="more-filters" data-more-filters>Plus de filtres<span id="more-filters-active">{% if tracking.more %}<span aria-hidden="true"> ({{ tracking.more }})</span><span class="visually-hidden"> : {{ tracking.more }} choisi{{ tracking.more|pluralize }}</span>{% endif %}</span></button>
+        <div class="more-filters{% if tracking.more_open %} is-open{% endif %}" id="more-filters">
+          <div class="field f-intervenant{% if form.intervenant.errors %} has-error{% endif %}">{{ form.intervenant.as_field_group }}</div>
+          <div class="field f-demandeur{% if form.demandeur.errors %} has-error{% endif %}">{{ form.demandeur.as_field_group }}</div>
+          <div class="field f-adresse{% if form.adresse.errors %} has-error{% endif %}">{{ form.adresse.as_field_group }}</div>
+          <div class="field f-priorite{% if form.priorite.errors %} has-error{% endif %}">{{ form.priorite.as_field_group }}</div>
+        </div>
+        {# « Effacer les filtres » seulement quand un filtre est choisi (liste t1, V7) ; mis à jour avec la liste. #}
+        <span id="filters-clear">{% if tracking.active %}<a class="button secondary" href="{% url 'billing:tracking' %}">Effacer les filtres</a>{% endif %}</span>
       </div>
       <div class="actions">
         <button type="submit" class="filter-submit">Filtrer</button>
-        <a class="button secondary" href="{% url 'billing:tracking' %}">Effacer les filtres</a>
       </div>
     </form>
+    <script src="{% static 'interventions/more_filters.js' %}" defer></script>
     </details>
   {% endwith %}
+  <p class="list-count" id="tracking-count" role="status">{% if listed %}<strong>{{ page.paginator.count|count_text }} intervention{{ page.paginator.count|pluralize }}</strong>{% endif %}</p>
+  </div>
   {# Décision 16 (D-399) : un choix met à jour cette région seule (formulaire intact, aucune saisie perdue) ; une erreur s'y annonce avec son champ. #}
   <div id="tracking-results">
   {% if tracking.form.errors %}
@@ -37,23 +58,16 @@
     <div class="errors" role="alert"><p>Aucune liste n'est affichée : corrigez le filtre signalé.</p>{% for field in tracking.form.hidden_fields %}{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}{% endfor %}<ul>{% for field in tracking.form.visible_fields %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}</a> : {{ error }}</li>{% endfor %}{% endfor %}{% for error in tracking.form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>
   {% endif %}
   {% if listed %}
-    {# Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble ou d'un lieu ; écrit hors du pli du téléphone. #}
-    {% if tracking.place %}<p class="tracking-place">{{ tracking.place_label }} : <strong>{{ tracking.place }}</strong> · <a href="{% url 'billing:tracking' %}{% if elsewhere %}?{{ elsewhere }}{% endif %}">Retirer ce filtre</a></p>{% endif %}
-    <div class="list-head">
-      <p role="status"><strong>{{ page.paginator.count }} intervention{{ page.paginator.count|pluralize }}</strong>{% if tracking.hides_closed %} · Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.{% endif %}</p>
-      {% if rows %}
-        {# Exports de L5 (D-053) : toute la liste filtrée, pas seulement cette page. Liens ordinaires : #}
-        {# le serveur demande le téléchargement ; une session terminée mène à la connexion. #}
-        <div class="actions">
-          <a class="button secondary" href="{% url 'exports:list_xlsx' %}{% if query %}?{{ query }}{% endif %}">Exporter en tableur (.xlsx)</a>
-          <a class="button secondary" href="{% url 'exports:list_csv' %}{% if query %}?{{ query }}{% endif %}">Exporter en CSV</a>
-        </div>
-      {% endif %}
-    </div>
+    {# Relecture du Safari d'iPhone (R-20) ; recette, R22-11 : chaque filtre choisi, écrit hors du pli dans une petite étiquette dont la croix l'enlève ; « Voir toutes » d'une fiche (lot L5, I-4) en est un. Quand les champs sont ouverts (toujours au bureau), seul celui d'une fiche reste écrit (site.css). #}
+    {% if tracking.shown %}
+      <ul class="shown-filters" aria-label="Filtres choisis">
+        {% for filter in tracking.shown %}
+          <li{% if filter.hidden %} class="shown-filter--place"{% endif %}><a href="{% url 'billing:tracking' %}{% if filter.without %}?{{ filter.without }}{% endif %}"><span class="visually-hidden">Retirer le filtre </span><span class="shown-filter"><span class="shown-filter-text">{{ filter.label }} <strong>{{ filter.value }}</strong></span></span></a></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
     {% if rows %}
-      <p class="hint">Pour Excel, préférez le tableur (.xlsx) : il garde chaque valeur telle quelle. Le CSV est un format brut, pour d'autres logiciels.</p>
-      {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ page.paginator.count }} interventions), pas seulement cette page.</p>{% endif %}
-      <p class="hint">La plus récente d'abord (premier jour du rendez-vous, sinon jour de réception).</p>
+      {% include "interventions/billing/_pages.html" with at_top=True %}
       <div class="table-wrap">
         <table class="row-table">
           <thead>
@@ -62,22 +76,40 @@
           <tbody>
             {% for intervention, cells in rows %}
               <tr>
-                <td class="number">{% include "interventions/_row_icon.html" %}<a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
-                <td>{{ cells.1 }}</td>
-                <td><span class="clamp-2">{{ cells.2 }}</span></td>
+                  <td class="iv-cell">{% include "interventions/_card.html" %}</td>
+                  <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}</span></div></td>
+                  {# La date dit si c'est le rendez-vous ou la réception, comme la carte (N-G11). #}
+                  <td class="row-when">{{ cells.1 }}<span class="hint">{% if intervention.appointment_start_date %}Rendez-vous{% else %}Réception{% endif %}</span></td>
+                <td><span class="clamp-2">{{ cells.2 }}</span>{% if intervention.signed_by %}{% include "interventions/_signed_by.html" %}{% endif %}</td>
                 <td>{{ cells.3 }}</td>
-                <td>{{ cells.4|linebreaksbr }}</td>
-                <td><span class="{{ intervention|status_class }}">{{ cells.5 }}</span></td>
-                <td class="row-end">{{ cells.6 }}{% include "interventions/_row_go.html" %}</td>
+                <td class="row-where">{{ cells.4|linebreaksbr }}</td>
+                <td><span class="pills"><span class="{{ intervention|status_class }}">{{ cells.5 }}</span>{% include "interventions/_urgent_state.html" %}{% include "interventions/_overdue.html" %}</span></td>
+                <td class="row-end">{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="hint">Aucun</span>{% endfor %}{% include "interventions/_row_go.html" %}</td>
               </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
       {% include "interventions/billing/_pages.html" %}
+      <p class="hint list-note">{% if tracking.form.q.value or tracking.form.adresse.value %}Si vous cherchez une rue, elle passe en premier. Ensuite&nbsp;: aujourd'hui{% else %}Aujourd'hui{% endif %} d'abord, puis les jours suivants, puis les plus anciennes (premier jour du rendez-vous, sinon jour de réception).</p>
+      <p class="hint list-note" id="tracking-q-hint">Recherche&nbsp;: {{ tracking.form.q.help_text|lower }}</p>
+      {% if tracking.hides_closed %}<p class="hint list-note">Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.</p>{% endif %}
     {% else %}
-      <p>Aucune intervention ne correspond à ces filtres.</p>
+      {# Sans filtre, une liste vide est une carte (D-606) ; avec un filtre, une phrase, comme une recherche. #}
+      {% if tracking.active %}<p>Aucune intervention ne correspond à ces filtres.</p>{% else %}<div class="card empty-state"><span class="row-icon i-wrench" aria-hidden="true"></span><p>Aucune intervention en cours ou à venir pour l'instant.</p></div>{% endif %}
+      {% if tracking.hides_closed %}<p class="hint list-note">Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.</p>{% endif %}
     {% endif %}
   {% endif %}
   </div>
+  {# Hors de la région mise à jour : le premier clic juste après avoir écrit un filtre l'ouvre (recette R22-13) ; ses liens suivent la liste (hx-select-oob). #}
+      {# Exports de L5 (D-053) : toute la liste filtrée, pas seulement cette page. Liens ordinaires : le serveur demande le téléchargement ; une session terminée mène à la connexion. Sous la liste (R-113), un seul « Exporter », replié, « Exporter vers Excel » d'abord (N-G11, décision 23). #}
+      <details class="list-exports">
+        <summary class="button secondary">Exporter</summary>
+        <div class="list-exports-choices" id="tracking-exports">{% if listed and page.paginator.count %}
+          <div class="actions">
+            <a class="button secondary" href="{% url 'exports:list_xlsx' %}{% if query %}?{{ query }}{% endif %}" data-export>Exporter vers Excel</a>
+            <a class="button secondary" href="{% url 'exports:list_csv' %}{% if query %}?{{ query }}{% endif %}" data-export>Exporter en CSV</a>
+          </div>
+          <p class="hint">Excel garde chaque valeur telle quelle ; le CSV est un format brut, pour d'autres logiciels.{% if page.paginator.num_pages > 1 %} Le fichier contient toute la liste filtrée ({{ page.paginator.count|count_text }} interventions), pas seulement cette page.{% endif %}</p>{% endif %}</div>
+      </details>
 {% endblock %}

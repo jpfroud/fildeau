@@ -12,10 +12,12 @@
 Terminer ou rouvrir une étape : l'équipe de l'étape, le responsable du chantier ou le bureau
 (FR-012, FR-013) ; retirer une photo ou une observation : son auteur ou le bureau (FR-014,
 FR-015). Les plans et documents du terrain sont choisis par une seule fonction,
-``field_documents`` (revue du plan, R4) : visibles par l'équipe, sans prix, non retirés.
+``field_documents`` (revue du plan, R4) : visibles par l'équipe, sans prix, non retirés. Un
+ouvrier retire celui qu'il a envoyé, le jour même (``can_withdraw``, D-804) ; le bureau le garde.
 """
 
 from django.db.models import Count, Exists, OuterRef, Q
+from django.utils import timezone
 
 from .models import Document, Step, Worksite
 
@@ -77,6 +79,19 @@ def can_remove(user, item) -> bool:
         return True
     author = getattr(item, "uploaded_by_id", None) or getattr(item, "author_id", None)
     return author is not None and author == user.pk
+
+
+def can_withdraw(user, worksite: Worksite, document: Document) -> bool:
+    """L'ouvrier retire le document qu'il a envoyé, le jour même (jour suisse ; R34-2, D-804).
+    Ni le bureau, qui l'efface après sa question, ni un sous-traitant ; un chantier facturé est
+    fermé à l'équipe, comme pour l'envoi (D-488)."""
+    return (
+        user.allows("field")
+        and document.uploaded_by_id == user.pk
+        and not worksite.is_cancelled
+        and not worksite.is_invoiced
+        and timezone.localdate(document.uploaded_at) == timezone.localdate()
+    )
 
 
 def field_documents(user, worksite: Worksite):

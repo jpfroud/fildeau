@@ -163,8 +163,8 @@ Le menu du bureau montre le nombre de bons à traiter. Les techniciens n'ont auc
 - **FR-001**: Le bureau (Direction et Bureau) DOIT pouvoir déposer un ou plusieurs bons (10 au plus par envoi), PDF ou photo JPEG, PNG ou WebP de 20 Mo au plus chacun, depuis l'ordinateur ou le téléphone ; chaque fichier devient un bon à traiter.
 - **FR-002**: Chaque fichier DOIT être contrôlé comme les pièces jointes de la V1 (type reconnu sur le contenu, taille, nom assaini, nom d'enregistrement tiré au hasard) ; une photo DOIT être réduite et réenregistrée sans métadonnées comme les photos du terrain (D-038, D-065).
 - **FR-003**: Une fois activée, la relève DOIT lire la boîte dédiée toutes les 5 minutes, par IMAP sur TLS (certificat vérifié), en lecture seule : aucun e-mail n'est marqué, déplacé ni effacé.
-- **FR-004**: Pour chaque e-mail nouveau, la relève DOIT garder l'adresse et le nom de l'expéditeur, l'objet et la date, et créer un bon par pièce jointe PDF ou photo admise (10 au plus) ; elle NE DOIT jamais garder le corps du message.
-- **FR-005**: Un e-mail sans pièce jointe utilisable DOIT donner une ligne à traiter sans fichier, avec la raison (aucune pièce jointe, type non lu, trop grand, photo HEIC, plus de 10 pièces) ; les images de moins de 15 ko DOIVENT être ignorées (logos de signature).
+- **FR-004**: Pour chaque e-mail nouveau, la relève DOIT garder l'adresse et le nom de l'expéditeur, l'objet et la date, et créer un bon par pièce jointe PDF ou photo admise (10 au plus) ; elle NE DOIT jamais garder le corps du message. *(Complétée par la spéc. 026, D-444 à D-447 : le corps est lu pour les propositions et gardé pour un bon sans fichier seulement.)*
+- **FR-005**: Un e-mail sans pièce jointe utilisable DOIT donner une ligne à traiter sans fichier, avec la raison (aucune pièce jointe, type non lu, trop grand, photo HEIC, plus de 10 pièces) ; les images de moins de 15 ko DOIVENT être ignorées (logos de signature). *(Complétée par la spéc. 026, D-445 : cette ligne est un bon à traiter, avec son texte, que « Créer la demande » reprend.)*
 - **FR-006**: Un même e-mail (même identifiant de message, ou même numéro dans la même boîte) relevé plusieurs fois NE DOIT créer ses bons qu'une fois, y compris si deux relèves se chevauchent.
 - **FR-007**: La relève DOIT se limiter à 50 e-mails par passage, 300 par jour, 30 Mo par e-mail ; au premier passage, aux 30 derniers jours.
 - **FR-008**: Chaque réception (dépôt ou relève) DOIT être journalisée sans contenu du bon : source, nom du fichier, auteur du dépôt.
@@ -175,7 +175,7 @@ Le menu du bureau montre le nombre de bons à traiter. Les techniciens n'ont auc
 - **FR-010**: Fildeau DOIT proposer la régie : d'abord celle retenue pour l'expéditeur, puis une régie du répertoire de même adresse e-mail ou de même domaine (hors messageries publiques), puis une régie dont le nom figure dans le texte du PDF.
 - **FR-011**: Fildeau DOIT proposer la référence du bon et l'adresse de l'immeuble lues dans le texte du PDF (l'adresse de l'immeuble avant celle de la régie) ; un immeuble connu DOIT être reconnu par sa clé normalisée.
 - **FR-012**: Une photo NE DOIT pas être lue (aucune reconnaissance de texte) ; le bon le dit.
-- **FR-013**: Le texte lu NE DOIT pas être conservé : seules les propositions le sont.
+- **FR-013**: Le texte lu NE DOIT pas être conservé : seules les propositions le sont. *(Complétée par la spéc. 026, D-446 : exception, le texte d'un bon sans fichier jusqu'à son traitement.)*
 
 **Traitement**
 

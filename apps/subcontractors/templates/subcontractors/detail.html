@@ -10,69 +10,89 @@
 
   <section class="job-card sub-card" aria-labelledby="sub-name">
     <div class="job-title">
-      <span class="icon-box i-helmet" aria-hidden="true"></span>
+      {# Les initiales, comme la liste ; l'accès écrit une seule fois (relecture iOS R-56, D-539). #}
+      {% include "staff/_avatar.html" with person=person url="" %}
       <h2 id="sub-name">{{ person.display_name }}</h2>
       <span class="status status--{{ tone }}">{{ access }}</span>
     </div>
   </section>
 
-  <section class="info-card i-building" aria-labelledby="sub-company">
-    <div class="info-body">
-      <h2 id="sub-company" class="info-label">Entreprise</h2>
-      <p><a href="{% url 'directory:company' person.company_id %}">{{ person.company.name }}</a>{% if person.company.trade %} · {{ person.company.trade }}{% endif %}</p>
-    </div>
-  </section>
+  {# Cartes par deux dès 768 px (relecture iPad R-123, D-539, décision 13) ; au téléphone, l'une sous l'autre. #}
+  <div class="sheet-cards">
+    <section class="info-card i-building" aria-labelledby="sub-company">
+      <div class="info-body">
+        <h2 id="sub-company" class="info-label">Entreprise</h2>
+        <p><a href="{% url 'directory:company' person.company_id %}">{{ person.company.name }}</a>{% if person.company.trade %}{% dot %}{{ person.company.trade }}{% endif %}</p>
+      </div>
+    </section>
 
-  <section class="info-card i-phone" aria-labelledby="sub-contact">
-    <div class="info-body">
-      <h2 id="sub-contact" class="info-label">Coordonnées</h2>
-      <p>Téléphone : {{ person.phone|phone_link|default:"—" }}</p>
-      <p>E-mail : {{ person.email|default:"—" }}</p>
-    </div>
-  </section>
+    <section class="info-card i-phone" aria-labelledby="sub-contact">
+      <div class="info-body">
+        <h2 id="sub-contact" class="info-label">Coordonnées</h2>
+        {# Seulement les lignes remplies ; sans aucune, la phrase de la fiche d'un client ou d'une régie (relecture iOS R-109, D-539) : « Modifier », plus bas, les ajoute (D-615). #}
+        {% if person.phone or person.email %}
+          {% if person.phone %}<p>Téléphone : {{ person.phone|phone_link }}</p>{% endif %}
+          {% if person.email %}<p>E-mail : {{ person.email }}</p>{% endif %}
+        {% else %}
+          <p>Aucune coordonnée.</p>
+        {% endif %}
+      </div>
+    </section>
 
-  <section class="info-card i-shield" aria-labelledby="sub-access">
-    <div class="info-body">
-      <h2 id="sub-access" class="info-label">Accès</h2>
-      <p>Identifiant : {{ person.username }}</p>
-      <p>{{ access }} (dernier jour inclus)</p>
-      {% include "accounts/_provisional.html" with person=person only %}
-      <p>{{ two_factor }}</p>
-    </div>
-  </section>
+    <section class="info-card i-shield" aria-labelledby="sub-access">
+      <div class="info-body">
+        <h2 id="sub-access" class="info-label">Accès</h2>
+        {% url 'subcontractors:unlock' person.pk as unlock_url %}
+        {% include "accounts/_blocked.html" with until=blocked_until action=unlock_url %}
+        <p>Identifiant : {{ person.username }}</p>
+        <p>Le dernier jour est inclus ; le lendemain à 0 h, il ne peut plus se connecter.</p>
+        {% if person.provisional_until %}<p>Mot de passe provisoire{% if person.provisional_ended %} :{% else %},{% endif %} {% include "accounts/_provisional.html" with person=person only %}</p>{% endif %}
+        <p>{{ two_factor }}</p>
+      </div>
+    </section>
 
-  <section class="info-card i-calendar" aria-labelledby="sub-steps">
-    <div class="info-body">
-      <h2 id="sub-steps" class="info-label">Étapes</h2>
-      {% if steps %}
-        <ul class="sub-steps">
-          {% for step, late in steps %}
-            <li>
-              <a href="{% url 'worksites:detail' step.worksite.number %}">{{ step.worksite.name }}</a> · {{ step.label }}
-              <span class="sub-step-dates">du {{ step.start_date|date:"d.m.Y" }} au {{ step.end_date|date:"d.m.Y" }}{% if step.is_done %} · Terminée{% elif step.announced_end and step.announced_by_id == person.pk %} · Fin annoncée le {{ step.announced_end|date:"d.m.Y" }}{% endif %}</span>
-              {% if late %}<span class="status status--warn">Finit après la fin de son accès</span>{% endif %}
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p>Aucune étape pour l'instant : choisissez-le dans l'équipe d'une étape d'un chantier.</p>
-      {% endif %}
-    </div>
-  </section>
+    <section class="info-card i-calendar" aria-labelledby="sub-steps">
+      <div class="info-body">
+        <h2 id="sub-steps" class="info-label">Étapes</h2>
+        {% if steps %}
+          <ul class="sub-steps">
+            {% for step, late in steps %}
+              <li>
+                <a href="{% url 'worksites:detail' step.worksite.number %}">{{ step.worksite.name }}</a>{% dot %}{{ step.label }}
+                <span class="sub-step-dates">du {{ step.start_date|date:"d.m.Y" }} au {{ step.end_date|date:"d.m.Y" }}{% if step.is_done %}{% dot %}Terminée{% elif step.announced_end and step.announced_by_id == person.pk %}{% dot %}Fin annoncée le {{ step.announced_end|date:"d.m.Y" }}{% endif %}</span>
+                {% if late %}<span class="sub-step-late"><span class="status status--warn">Finit après la fin de son accès</span> <a href="{% url 'subcontractors:edit' person.pk %}">Prolonger l'accès</a></span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>Aucune étape pour l'instant : choisissez-le dans l'équipe d'une étape d'un chantier.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
 
   {# Gestes du bureau (FR-003, FR-012) : « Mettre fin à l'accès » tant qu'il court ; une nouvelle date (« Modifier ») le rétablit. #}
-  <div class="actions">
+  {# Quatre gestes à la largeur des cartes (relecture iOS R-55, D-539). Réinitialiser et mettre fin demandent d'abord (décision 11, D-392) : l'encadré dit ce qui part. Couper l'accès est rouge, comme « Désactiver le compte » d'un employé (D-614). #}
+  <div class="actions sub-actions">
     <a class="button secondary i-edit" href="{% url 'subcontractors:edit' person.pk %}">Modifier</a>
     <a class="button secondary i-lock" href="{% url 'subcontractors:password' person.pk %}">Nouveau mot de passe provisoire</a>
-    <form method="post" action="{% url 'subcontractors:two_factor_reset' person.pk %}">
-      {% csrf_token %}
-      <button type="submit" class="secondary i-shield">Réinitialiser la double authentification</button>
-    </form>
-    {% if is_open %}
-      <form method="post" action="{% url 'subcontractors:end_access' person.pk %}">
+    <details class="remove">
+      <summary class="button secondary i-shield">Réinitialiser la double authentification</summary>
+      <form method="post" action="{% url 'subcontractors:two_factor_reset' person.pk %}">
         {% csrf_token %}
-        <button type="submit" class="danger">Mettre fin à l'accès</button>
+        <p>Réinitialiser la double authentification {{ person.display_name|de }} ? Son application et ses codes de secours ne fonctionneront plus et ses sessions seront fermées : il faudra l'activer à nouveau à la prochaine connexion.</p>
+        <div class="actions"><button type="submit" class="danger">Réinitialiser la double authentification</button>{% include "core/_cancel.html" %}</div>
       </form>
+    </details>
+    {% if is_open %}
+      <details class="remove">
+        <summary class="button danger i-x">Mettre fin à l'accès</summary>
+        <form method="post" action="{% url 'subcontractors:end_access' person.pk %}">
+          {% csrf_token %}
+          <p>Mettre fin à l'accès {{ person.display_name|de }} ? Ses sessions sont fermées tout de suite et la connexion lui est refusée ; une nouvelle date de fin, dans «&nbsp;Modifier&nbsp;», la rétablit.</p>
+          <div class="actions"><button type="submit" class="danger">Mettre fin à l'accès</button>{% include "core/_cancel.html" %}</div>
+        </form>
+      </details>
     {% endif %}
   </div>
 {% endblock %}

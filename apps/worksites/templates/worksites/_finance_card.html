@@ -1,5 +1,5 @@
 {% load texts worksite_hooks %}
-{# Carte « Suivi financier » (spec 020, FR-014, FR-016, FR-018 ; D-332 à D-334) dans la colonne du bureau, jamais pour le terrain. La rentabilité n'existe que pour la Direction : pour le Bureau, ``card.profit`` vaut None et aucun coût horaire n'est lu (TM-081). Montants « CHF 12'000.00 » (filtre chf, D-391). Lot L5 : carte à elle (C-B1), budget d'heures dans la carte « Heures » (C-G16), rentabilité selon la décision 20 (C-B2). Lot F13 : sous un acompte, sa facture bexio (worksite_deposit_notes). #}
+{# Carte « Suivi financier » (spec 020, FR-014, FR-016, FR-018 ; D-332 à D-334) dans la colonne du bureau, jamais pour le terrain. La rentabilité n'existe que pour la Direction : pour le Bureau, ``card.profit`` vaut None et aucun coût horaire n'est lu (TM-081). Montants « CHF 12'000.00 » (filtre chf, D-391). Lot L5 : carte à elle (C-B1), budget d'heures dans la carte « Heures » (C-G16), rentabilité selon la décision 20 (C-B2). Lot F13 : sous un acompte, sa facture bexio (worksite_deposit_notes). R37-4 : chaque acompte a deux lignes, la date et le montant à droite, puis la référence et « Retirer ». #}
 {% with card=office.finance %}
 <section class="card fin-card" id="suivi-financier" aria-labelledby="suivi-financier-titre">
   <h2 id="suivi-financier-titre" class="card-title i-receipt">Suivi financier</h2>
@@ -11,18 +11,19 @@
   <h3 class="fin-sub">Acomptes ({{ card.deposits|length }})</h3>
   {% if card.deposits %}
     <ul class="fin-deposits">
-      {% for line in card.deposits %}<li class="fin-deposit"><span class="fin-deposit-day">{{ line.day|date:"d.m.Y" }}</span> <span class="fin-deposit-amount">{{ line.amount_text }}</span>{% if line.reference %} <span class="fin-deposit-ref">réf. {{ line.reference }}</span>{% endif %}{% if line.remove_url %} <details class="remove"><summary class="link-button">Retirer<span class="visually-hidden"> l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}</span></summary><form method="post" action="{{ line.remove_url }}">{% csrf_token %}<p>Retirer l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}{% if line.reference %}, réf. {{ line.reference }}{% endif %} ? Il sort des totaux ; il serait à ressaisir.</p><div class="actions"><button type="submit" class="danger">Retirer l'acompte</button>{% include "core/_cancel.html" %}</div></form></details>{% endif %}{% worksite_deposit_notes line.pk %}</li>{% endfor %}
+      {% for line in card.deposits %}<li class="fin-deposit"><span class="fin-deposit-day">{{ line.day|date:"d.m.Y" }}</span> <span class="fin-deposit-amount">{{ line.amount_text }}</span>{% if line.reference %} <span class="fin-deposit-ref">réf. {{ line.reference }}</span>{% elif line.remove_url %} <span class="fin-deposit-ref">sans référence</span>{% endif %}{% if line.remove_url %} <details class="remove"><summary class="link-button">Retirer<span class="visually-hidden"> l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}</span></summary><form method="post" action="{{ line.remove_url }}">{% csrf_token %}<p>Retirer l'acompte de {{ line.amount_text }} du {{ line.day|date:"d.m.Y" }}{% if line.reference %}, réf. {{ line.reference }}{% endif %} ? Il sort des totaux ; il serait à ressaisir.</p><div class="actions"><button type="submit" class="danger">Retirer l'acompte</button>{% include "core/_cancel.html" %}</div></form></details>{% endif %}{% worksite_deposit_notes line.pk %}</li>{% endfor %}
     </ul>
   {% else %}
     <p class="hint">Aucun acompte.</p>
   {% endif %}
   {% if card.add_url %}<p class="fin-add"><a class="button secondary i-plus" href="{{ card.add_url }}">Ajouter un acompte</a></p>{% endif %}
-  {% include "worksites/_balance.html" with balance=card.balance %}
-  {% if card.billable %}<p class="fin-extra-more">En plus du devis : {{ card.billable_text }}, sans prix (à chiffrer dans bexio).</p>{% endif %}
+  {% include "worksites/_balance.html" with balance=card.balance invoice=card.invoice %}
+  {# Chantier facturé (D-673) : ce que la facture comprend, sans jaune ; en jaune, ce qui reste à facturer en plus d'elle. #}
+  {% if card.included %}<p class="hint">{{ card.included_text }} <span class="doc-ref">{{ card.invoice.reference }}</span>.</p>{% endif %}
+  {% if card.billable %}<p class="fin-extra-more">En plus {% if card.invoice %}de la facture <span class="doc-ref">{{ card.invoice.reference }}</span>{% else %}du devis{% endif %} : {{ card.billable_text }}, sans prix (à chiffrer dans bexio).</p>{% endif %}
 
   {# Lot L5 (C-G16) : la liste des travaux est dans l'onglet « Étapes » ; ici, seulement ceux qui restent à classer, avec le lien vers eux. #}
-  {% if card.to_classify %}<p class="fin-to-classify"><span class="status status--warn">À classer</span> <a href="?onglet=etapes#ws-extras-title">{% if card.to_classify == 1 %}1 travail supplémentaire à classer{% else %}{{ card.to_classify }} travaux supplémentaires à classer{% endif %}</a></p>{% endif %}
-  {% if card.after_invoice %}<p class="hint">{% if card.after_invoice == 1 %}1 travail supplémentaire noté{% else %}{{ card.after_invoice }} travaux supplémentaires notés{% endif %} après la facture.</p>{% endif %}
+  {% if card.to_classify %}<p class="fin-to-classify"><span class="status status--warn">À décider</span> <a href="?onglet=etapes#ws-extras-title">{% if card.to_classify == 1 %}1 travail supplémentaire : à facturer ou non ?{% else %}{{ card.to_classify }} travaux supplémentaires : à facturer ou non ?{% endif %}</a></p>{% endif %}
   {% if card.recap_url %}<p><a class="fin-recap-link i-file" href="{{ card.recap_url }}">Récapitulatif</a></p>{% endif %}
 
   {% if card.profit %}
@@ -37,9 +38,10 @@
         <p class="fin-reserve">{{ card.profit_reserve }}</p>
         <dl class="fin-balance">
           <div><dt>Heures jusqu'à maintenant</dt><dd>{{ card.labour_hours }}</dd></div>
-          <div><dt>Main-d'œuvre à {{ card.rate|chf }} de l'heure</dt><dd>{{ card.profit.labour|chf }}</dd></div>
-          <div class="fin-balance-rest fin-profit-result"><dt>{% if card.finished %}Rentabilité{% else %}Rentabilité à ce jour{% endif %}</dt><dd>{% if card.profit.loss %}<span class="fin-loss i-alert">Perte de {{ card.profit.lost|chf }}</span>{% else %}{{ card.profit.amount|chf }}{% endif %}{% if card.finished and card.profit.share is not None %} <span class="fin-share">· {{ card.profit.share|floatformat:"1" }}&nbsp;% du devis</span>{% endif %}</dd></div>
+          <div><dt>Main-d'œuvre <span class="fin-rate">{{ card.rate|chf }} de l'heure</span></dt><dd>{{ card.profit.labour|chf }}</dd></div>
+          <div class="fin-balance-rest fin-profit-result"><dt>{% if card.finished %}Rentabilité{% else %}Rentabilité à ce jour{% endif %}</dt><dd>{% if card.profit.loss %}<span class="fin-loss i-alert">Perte de {{ card.profit.lost|chf }}</span>{% else %}{{ card.profit.amount|chf }}{% endif %}{% if card.finished and card.profit.share is not None %}<span class="fin-share">{% dot %}{{ card.profit.share|floatformat:"1" }}&nbsp;% du devis</span>{% endif %}</dd></div>
         </dl>
+        {% include "worksites/_left_out.html" with hours=office.hours can_complete=office.can_complete only %}
         <p class="hint">Les heures des semaines pas encore validées y sont comprises. Les travaux supplémentaires n'y entrent pas.</p>
       {% endif %}
     </div>

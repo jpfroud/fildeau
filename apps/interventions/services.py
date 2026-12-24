@@ -5,20 +5,22 @@ journalisé dans la même transaction que la modification.
 """
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, time
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.seen import reopen
 from apps.directory import services as directory
 from apps.directory.models import RequesterKind
 
 from . import absences, extensions, planning
 from .access import check_office
-from .appointments import Appointment
+from .appointments import Appointment, AppointmentSlot
 from .models import (
+    FIELD_OPEN,
     Assignment,
     ContactRole,
     Intervention,
@@ -27,11 +29,12 @@ from .models import (
     Priority,
     Status,
 )
-from .text import squeeze
+from .text import clean_reference, squeeze
 
-STALE = (
-    "Cette demande a été modifiée par quelqu'un d'autre pendant que vous la corrigiez. "
-    "Rechargez la page pour voir la dernière version, puis refaites votre correction."
+# Après un refus, un lien rouvre la page dans sa dernière version (liste C2, D-665).
+STALE = reopen(
+    "Cette intervention a été modifiée par quelqu'un d'autre pendant que vous la corrigiez : "
+    "refaites votre correction sur sa dernière version."
 )
 
 # Éléments d'une demande modifiables en L1, journalisés avec avant et après (FR-044).
@@ -48,9 +51,9 @@ EDITABLE = (
 )
 
 
-STALE_PLANNING = (
-    "Cette demande a été modifiée par quelqu'un d'autre entre-temps : rien n'est enregistré. "
-    "Rouvrez « Planifier » pour voir la dernière version, puis refaites votre planification."
+STALE_PLANNING = reopen(
+    "Cette intervention a été modifiée par quelqu'un d'autre entre-temps : rien n'est enregistré. "
+    "Refaites votre planification sur sa dernière version."
 )
 # Rendez-vous modifiable : à planifier, planifiée, en cours (D-032, D-043), ou à poursuivre,
 # pour la reprogrammer (D-044).
@@ -75,7 +78,7 @@ class NotPlannableError(ValidationError):
 
 def not_plannable_message(intervention) -> str:
     return (
-        f"La demande {intervention.number} ne se planifie plus : "
+        f"L'intervention {intervention.number} ne se planifie plus : "
         f"elle est « {intervention.get_status_display()} »."
     )
 
@@ -106,9 +109,11 @@ def create_intervention(
     subject="",
     kind=Kind.DEPANNAGE,
     due_date=None,
+    by_system=False,
 ) -> Intervention:
     """Seule façon de créer une demande : formulaire du bureau, bon reçu, entretien périodique
-    (``kind`` et ``due_date``, F14 ; le formulaire de la V1 ne les montre pas)."""
+    (``kind`` et ``due_date``, F14 ; le formulaire de la V1 ne les montre pas). ``by_system`` :
+    personne ne l'a saisie, le journal dit « Système » (R08-4, D-779)."""
     intervention = Intervention.objects.create(
         number=allocate_number(),
         requester=requester,
@@ -126,6 +131,58 @@ def create_intervention(
     )
     record(
         "intervention.create",
+        actor=None if by_system else actor,
+        object_type="intervention",
+        object_id=intervention.pk,
+        new_value=intervention.number,
+    )
+    return intervention
+
+
+def _known_contacts(location):
+    """Les contacts des demandes de cet immeuble, repris avant de créer une personne (D-023)."""
+    found = Intervention.objects.filter(location__building=location.building)
+    return found.values("onsite_contact")
+
+
+@transaction.atomic
+def create_closed_intervention(
+    *, actor, requester, location, description, day, invoice_ref="", occupant=""
+):
+    """Intervention déjà faite, importée d'un tableur (lot L7, D-472, D-476, D-478).
+
+    Seule création d'une intervention close, appelée par l'import seulement
+    (``tests/test_boundaries.py``) : « Terminée » sans numéro de facture, « Facturée » avec,
+    par la règle de la saisie (D-045) ; numéro de l'année du jour d'intervention ; demande datée
+    du début de ce jour, heure suisse ; rendez-vous d'un jour, sans intervenant ; objet vide, le
+    travail en description ; ``occupant`` : le contact sur place, sans toucher à qui habite là au
+    répertoire (D-823, comme D-024). Une seule entrée de journal « Importée », avec l'auteur et
+    l'instant de l'import : ni création ni changement de statut au journal, aucune notification.
+    """
+    check_office(actor)
+    reference = clean_reference(invoice_ref) if squeeze(invoice_ref) else ""
+    contact = None
+    if occupant := squeeze(occupant):
+        contact, _ = directory.find_or_create_person(
+            name=occupant, location=location, also_known=_known_contacts(location), actor=actor
+        )
+    intervention = Intervention.objects.create(
+        number=allocate_number(day),
+        onsite_contact=contact,
+        onsite_contact_role=ContactRole.OCCUPANT if contact else "",
+        requester=requester,
+        location=location,
+        description=description.strip(),
+        status=Status.FACTUREE if reference else Status.TERMINEE,
+        invoice_ref=reference,
+        created_by=actor,
+        created_at=timezone.make_aware(datetime.combine(day, time.min)),
+        appointment_start_date=day,
+        appointment_end_date=day,
+        appointment_slot=AppointmentSlot.JOURNEE,
+    )
+    record(
+        "intervention.import",
         actor=actor,
         object_type="intervention",
         object_id=intervention.pk,
@@ -134,15 +191,24 @@ def create_intervention(
     return intervention
 
 
-def _contact(data: dict, location, actor):
-    """Contact choisi, ou repris parmi les occupants du lieu et les contacts de l'immeuble."""
+def _contact(data: dict, requester, location, actor):
+    """Contact choisi, ou repris parmi les occupants du lieu et les contacts de l'immeuble ; avec
+    « C'est le demandeur » (D-735), la personne du demandeur, sans l'écrire deux fois."""
+    known = _known_contacts(location)
+    if data.get("contact_is_requester"):
+        return directory.requester_on_site(
+            requester,
+            # Le téléphone écrit ne compte que pour un demandeur écrit : c'est celui de la case.
+            phone="" if data["requester"] else data["requester_phone"],
+            chosen=data["contact"],
+            location=location,
+            also_known=known,
+            actor=actor,
+        )
     if data["contact"] is not None:
         return data["contact"]
     if not data["contact_name"]:
         return None
-    known = Intervention.objects.filter(location__building=location.building).values(
-        "onsite_contact"
-    )
     return directory.find_or_create_person(
         name=data["contact_name"],
         phone=data["contact_phone"],
@@ -189,7 +255,7 @@ def resolve_parties(data: dict, *, actor) -> dict:
             designation=data["designation"],
             actor=actor,
         )[0]
-    contact = _contact(data, location, actor)
+    contact = _contact(data, requester, location, actor)
     role = (data["contact_role"] or ContactRole.AUTRE) if contact else ""
     if contact and role == ContactRole.OCCUPANT:
         # Logement sans occupant : le contact « occupant » le devient (D-024).
@@ -214,16 +280,36 @@ def resolve_parties(data: dict, *, actor) -> dict:
     }
 
 
+def keep_concierge(data: dict, parties: dict, *, actor) -> bool:
+    """Concierge de l'immeuble (spéc. 023, FR-025, D-616) : celui du formulaire, sinon le
+    contact enregistré avec le rôle « Concierge » si l'immeuble n'en a pas. Un champ vide ne le
+    retire pas : cela se fait dans « Modifier l'immeuble ». Vrai si l'immeuble a changé."""
+    building = parties["location"].building
+    person, name = data.get("concierge"), data.get("concierge_name", "")
+    if person is None and not name:
+        contact = parties["onsite_contact"]
+        if contact is None or building.concierge_id:
+            return False
+        if parties["onsite_contact_role"] != ContactRole.CONCIERGE:
+            return False
+        person = contact
+    return directory.set_concierge(
+        building, actor=actor, person=person, name=name, phone=data.get("concierge_phone", "")
+    )
+
+
 @transaction.atomic
 def submit_request(data: dict, *, actor) -> Intervention:
     """Nouvelle demande saisie sur un seul écran (FR-021, FR-024)."""
+    parties = resolve_parties(data, actor=actor)
+    keep_concierge(data, parties, actor=actor)
     return create_intervention(
         actor=actor,
         description=data["description"],
         priority=data["priority"],
         work_order_ref=data["work_order_ref"],
         subject=data.get("subject", ""),
-        **resolve_parties(data, actor=actor),
+        **parties,
     )
 
 
@@ -234,20 +320,62 @@ def set_work_order_ref(intervention, reference: str, *, actor) -> bool:
     reference = reference.strip()
     if not reference or current.work_order_ref == reference:
         return False
-    before = current.work_order_ref
-    current.work_order_ref = reference
-    current.version += 1
-    current.save(update_fields=["work_order_ref", "version", "updated_at"])
-    record(
-        "intervention.update",
-        actor=actor,
-        object_type="intervention",
-        object_id=current.pk,
-        field="work_order_ref",
-        old_value=before,
-        new_value=reference,
-    )
+    _write(current, {"work_order_ref": reference}, actor)
     return True
+
+
+@transaction.atomic
+def set_onsite_contact(intervention, *, name: str, phone: str, role: str, actor):
+    """Contact sur place écrit par un bon reçu plus tard (recette du 22.12.2026, R06-3, D-747) : la
+    personne connue du lieu, sinon une nouvelle. Rend l'intervention relue ; le logement garde ses
+    occupants : « Détacher ce bon » défait tout ce que ce choix a fait."""
+    current = Intervention.objects.select_for_update().get(pk=intervention.pk)
+    data = {"contact": None, "contact_name": name, "contact_phone": phone}
+    person = _contact(data, current.requester, current.location, actor)
+    if person is not None and person.pk != current.onsite_contact_id:
+        role = role or ContactRole.OCCUPANT
+        _write(current, {"onsite_contact": person, "onsite_contact_role": role}, actor)
+    return current
+
+
+@transaction.atomic
+def take_back(intervention, *, reference=("", ""), contact=(None, None, ""), actor) -> list[str]:
+    """« Détacher » un bon (recette du 22.12.2026, R06-1, D-747) : ce qu'il avait écrit s'en va et
+    ce qu'il y avait avant revient ; changé à la main depuis, rien ne bouge. Rend les champs remis.
+
+    ``reference`` : celle du bon, celle d'avant ; ``contact`` : celui du bon, celui d'avant et son
+    rôle."""
+    current = Intervention.objects.select_for_update().get(pk=intervention.pk)
+    changes: dict = {}
+    given, before = reference
+    if given and given != before and current.work_order_ref == given:
+        changes["work_order_ref"] = before
+    person, former, role = contact
+    if person is not None and current.onsite_contact_id == person.pk:
+        changes |= {"onsite_contact": former, "onsite_contact_role": role if former else ""}
+    if changes:
+        _write(current, changes, actor)
+    return list(changes)
+
+
+def _write(current, changes: dict, actor) -> None:
+    """Valeurs changées sur une intervention verrouillée, journalisées une par une."""
+    before = {name: getattr(current, name) for name in changes}
+    for name, value in changes.items():
+        setattr(current, name, value)
+    current.version += 1
+    current.save(update_fields=[*changes, "version", "updated_at"])
+    for name, value in changes.items():
+        if before[name] != value:
+            record(
+                "intervention.update",
+                actor=actor,
+                object_type="intervention",
+                object_id=current.pk,
+                field=name,
+                old_value=_shown(current, name, before[name]),
+                new_value=_shown(current, name, value),
+            )
 
 
 def _shown(intervention, name, value) -> str:
@@ -262,6 +390,8 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
         raise StaleVersionError(STALE)
     before = {name: getattr(current, name) for name in EDITABLE}
     changes = resolve_parties(data, actor=actor)
+    # Le concierge est celui de l'immeuble : changé seul, la correction est tout de même faite.
+    concierge = keep_concierge(data, changes, actor=actor)
     changes.update(
         work_order_ref=data["work_order_ref"].strip(),
         subject=squeeze(data.get("subject", "")),
@@ -272,7 +402,7 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
         setattr(current, name, value)
     changed = [name for name in EDITABLE if getattr(current, name) != before[name]]
     if not changed:
-        return []
+        return ["concierge"] if concierge else []
     current.version += 1
     current.save()
     for name in changed:
@@ -285,7 +415,29 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
             old_value=_shown(current, name, before[name]),
             new_value=_shown(current, name, getattr(current, name)),
         )
+    if "location" in changed and current.status in FIELD_OPEN:
+        _tell_new_place(current, before["location"], actor)
     return changed
+
+
+def _place_text(location) -> str:
+    street, place = location.building.street_line, location.place
+    return f"{street} ({place})" if place else street
+
+
+def _tell_new_place(current, old_location, actor) -> None:
+    """Lieu d'une intervention planifiée ou en cours changé : ses intervenants l'apprennent
+    comme un rendez-vous déplacé, avec le nouveau lieu (constat R27-2, même règle que D-600 ;
+    D-622). La description, le contact et la personne à facturer ne préviennent personne."""
+    workers = frozenset(current.assignments.values_list("worker_id", flat=True))
+    appointment = Appointment.of(current)
+    status = current.status
+    extensions.planning_changed(
+        current,
+        extensions.PlanningSnapshot(status, appointment, workers, _place_text(old_location)),
+        extensions.PlanningSnapshot(status, appointment, workers, _place_text(current.location)),
+        actor,
+    )
 
 
 @dataclass(frozen=True)
@@ -305,7 +457,9 @@ def _check_new_workers(workers) -> None:
 
 
 @transaction.atomic
-def plan_intervention(intervention, *, appointment, workers, version, actor) -> PlanningResult:
+def plan_intervention(
+    intervention, *, appointment, workers, version, actor, cause: str = ""
+) -> PlanningResult:
     """Rendez-vous et intervenants d'une demande, journalisés (FR-031, FR-034, D-032, D-033).
 
     Planifiée dès qu'elle a une date et au moins un intervenant ; sinon, ou si on retire la
@@ -315,13 +469,15 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
     reprogrammée : avec une date et un intervenant, elle repasse « Planifiée », sinon rien n'est
     enregistré ; son motif reste (D-035, D-044). Les chevauchements sont rendus comme des
     alertes : ils ne bloquent pas (FR-033) ; de même pour un intervenant absent (FR-013, R3).
+    ``cause`` est transmise aux auditeurs du planning : vide pour « Planifier », ``ALREADY_DONE``
+    pour un travail déjà fait noté en une fois (spéc. 023).
     """
     check_office(actor)
     appointment.validate()
     current = Intervention.objects.select_for_update().get(pk=intervention.pk)
     if current.version != version:
         raise StaleVersionError(STALE_PLANNING)
-    return _plan_locked(current, appointment=appointment, workers=workers, actor=actor)
+    return _plan_locked(current, appointment=appointment, workers=workers, actor=actor, cause=cause)
 
 
 def plan_urgent(current, *, appointment, workers, actor) -> PlanningResult:
@@ -338,7 +494,7 @@ def plan_urgent(current, *, appointment, workers, actor) -> PlanningResult:
     )
 
 
-URGENT_STATUS = "La demande {number} ne s'envoie plus en urgence : elle est « {status} »."
+URGENT_STATUS = "L'intervention {number} ne s'envoie plus en urgence : elle est « {status} »."
 
 
 @transaction.atomic

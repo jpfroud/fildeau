@@ -3,8 +3,9 @@
 Au téléphone (390 × 844) et au bureau (1280 × 800) :
 
 - un seul gabarit de champ (D-364) : libellé sans deux-points, « (facultatif) » après le libellé,
-  puis le champ, son aide et ses erreurs dessous ; choix groupés : l'aide sous le titre du groupe,
-  avant les choix (gabarit de D-364) ; case à cocher à gauche de son texte ;
+  puis le champ, son aide et ses erreurs dessous ; choix groupés : le message d'une saisie refusée
+  puis l'aide sous le titre du groupe, avant les choix (D-609) ; case à cocher à gauche de son
+  texte ;
 - un seul en-tête (D-365) : bouton carré « ‹ », icône de la rubrique, titre ; plus aucun lien
   « ← », y compris sur les pages qui n'avaient pas de retour ;
 - le bouton principal en pilule (D-366) : pleine largeur au téléphone, largeur naturelle au bureau ;
@@ -52,7 +53,10 @@ FIELDS = """() => {
   }
   for (const list of form.querySelectorAll('.field .errorlist')) {
     const field = list.closest('.field');
-    const control = field.querySelector(
+    // Choix groupés (D-609) : le message suit le titre du groupe, avant les choix.
+    const group = list.parentElement.matches('fieldset')
+      && list.parentElement.querySelector(':scope > legend');
+    const control = group || field.querySelector(
       'input:not([type=hidden]):not([type=file]), select, textarea, .file-tile');
     if (control) out.errors.push({after: follows(control, list),
                                   below: box(list).top >= box(control).bottom - 1});
@@ -116,7 +120,7 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
         assert card["width"] <= 46 * 16 + 1, card  # 46 rem, carte comprise
 
     # « (facultatif) » invariable après le libellé (D-364).
-    optional = page.locator("main form label", has_text="Libellé").locator(".optional")
+    optional = page.locator("main form label", has_text="Titre").locator(".optional")
     expect(optional).to_have_text("(facultatif)")
 
     # Case à cocher à gauche de son texte, sur la même ligne.
@@ -125,17 +129,17 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
     assert box and text and box["x"] + box["width"] <= text["x"] + 1
     assert abs((box["y"] + box["height"] / 2) - (text["y"] + text["height"] / 2)) <= 6
 
-    # Numéro d'intervention : seulement pour un document rattaché à une intervention (D-368).
-    number = page.get_by_label(re.compile(r"^Numéro de l'intervention"))
-    expect(page.get_by_label("Entreprise", exact=True)).to_be_checked()
-    expect(number).to_be_hidden()
-    page.get_by_label("Intervention (n°)", exact=True).check()
-    expect(number).to_be_visible()
+    # La recherche de « Rattaché à » : seulement avec son rond (D-368, D-692).
+    search = page.get_by_label("Numéro, rue ou nom", exact=True)
+    expect(page.get_by_label("Notre entreprise", exact=True)).to_be_checked()
+    expect(search).to_be_hidden()
+    page.get_by_label("Intervention, chantier ou immeuble", exact=True).check()
+    expect(search).to_be_visible()
 
     # La tuile (D-367) : le champ du navigateur reste dedans, invisible ; elle dit le choix ; son
     # libellé ne porte que le nom du champ, comme celui de tout champ (D-364).
     tile = page.locator("main .file-tile")
-    expect(tile.locator("label.file-tile-label")).to_have_text("Fichiers")
+    expect(tile.locator("label.file-tile-label")).to_have_text("Choisir des fichiers")
     expect(tile).to_be_visible()
     tile_box = tile.bounding_box()
     assert tile_box and tile_box["height"] >= 90, tile_box
@@ -163,13 +167,82 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
     assert errors and all(e["after"] and e["below"] for e in errors), errors
 
 
+# Le point touché au milieu de l'élément est bien à lui, pas au menu du bas posé par-dessus.
+UNCOVERED = """(el) => {
+  const box = el.getBoundingClientRect();
+  return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+}"""
+
+
+@pytest.mark.browser_context_args(viewport={"width": 440, "height": 956})
+def test_a_refused_choice_is_seen_and_read_with_its_group(page: Page):
+    """Constat 2 des captures iPhone (D-609) : « Corrigez les éléments signalés », mais le message
+    des choix ronds, écrit après eux, était derrière le menu du bas. Il se lit dès l'arrivée, juste
+    sous le titre du groupe, rouge comme lui ; un lecteur d'écran dit le groupe invalide, avec ce
+    message."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/employes/")
+    person = page.locator("main a[href^='/employes/']", has_text="Démo Technicien").first
+    page.goto(f"{BASE_URL}{person.get_attribute('href')}documents/")
+    form = page.locator("main form", has=page.get_by_role("radio"))
+    form.evaluate("(form) => { form.noValidate = true; }")
+    form.locator("button.cta").click()
+    group = page.get_by_role("radiogroup", name="Sorte")
+    expect(group).to_have_attribute("aria-invalid", "true")
+    expect(group).to_have_accessible_description("Choisissez la sorte du document.")
+    title, message = group.locator("legend"), group.locator(".errorlist")
+    expect(message).to_be_in_viewport(ratio=1)
+    assert message.evaluate(UNCOVERED)
+    lines = [title, message, group.get_by_role("radio").first]
+    tops = [line.bounding_box()["y"] for line in lines]
+    assert tops == sorted(tops), tops
+    colors = {line.evaluate("(el) => getComputedStyle(el).color") for line in (title, message)}
+    assert len(colors) == 1, colors
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_the_message_of_a_short_field_takes_the_whole_row(page: Page, screen: str):
+    """« NPA » refusé : une phrase d'une ligne, pas cinq sous un champ étroit (constat R05-4) ; son
+    voisin « Localité » passe dessous."""
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/interventions/nouvelle/")
+    page.locator("#id_postal_code").fill("12O5")
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
+    message = page.locator("#id_postal_code_error")
+    expect(message).to_have_text("Le NPA compte 4 chiffres (5 en France).")
+    said, short, below = (
+        page.locator(name).bounding_box()
+        for name in ("#id_postal_code_error", "#id_postal_code", "#id_city")
+    )
+    assert said["height"] < 32, said
+    assert short["width"] < 130 and below["y"] > said["y"] + said["height"], (short, below)
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_the_sign_in_page_is_a_single_card(page: Page, screen: str):
+    """Un seul cadre à la fois (D-368), aussi hors connexion : la page est déjà la carte, son
+    formulaire n'en dessine pas une seconde ; le titre s'aligne sur les champs."""
+    page.goto(f"{BASE_URL}/connexion/")
+    seen = page.evaluate(
+        """() => {
+        const find = (s) => document.querySelector(s);
+        const border = (s) => parseFloat(getComputedStyle(find(s)).borderTopWidth);
+        const left = (s) => Math.round(find(s).getBoundingClientRect().left);
+        return {page: border('main'), form: border('main form'), title: left('main h1'),
+                field: left('main #id_username')}; }"""
+    )
+    assert seen["page"] >= 1 and seen["form"] == 0, seen
+    assert seen["title"] == seen["field"], seen
+
+
 @pytest.mark.parametrize("screen", VIEWPORTS)
 @pytest.mark.parametrize(
     ("address", "title"),
     [
         ("/documents/ajouter/", "Ajouter un document"),  # lien « ← Documents » avant
         ("/interventions/nouvelle/", "Nouvelle intervention"),  # sans retour avant
-        ("/comptes/nouveau/", "Ajouter un employé"),  # sans retour avant
+        ("/employes/nouveau/", "Ajouter un employé"),  # sans retour avant
     ],
 )
 def test_one_page_head(page: Page, screen: str, address: str, title: str):

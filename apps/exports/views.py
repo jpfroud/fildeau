@@ -5,19 +5,19 @@ directe, sans fichier ni entrée de journal. Chaque lecture passe par ``interven
 (droits par objet) ; la liste est celle de la vue de suivi, toutes pages (CA-8, D-053).
 """
 
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.core.audit import record
 from apps.core.policies import access_policy, refuse_head
 from apps.interventions import tracking
 from apps.interventions.access import interventions_visible_to
 
-from . import pdf, report, spreadsheet
+from . import pdf, report, sending, spreadsheet
 
 office = access_policy("office")
 
@@ -27,6 +27,8 @@ FORMATS = {
     "xlsx": (spreadsheet.xlsx_bytes, spreadsheet.XLSX_TYPE),
     "csv": (spreadsheet.csv_bytes, spreadsheet.CSV_TYPE),
 }
+# « Envoyer le rapport » (rang 9, D-469) : façon d'envoyer, et ce qu'en dit le journal.
+SENT_WAYS = {"partage": "par le partage", "message": "par un message"}
 
 
 def download(content: bytes, content_type: str, name: str) -> HttpResponse:
@@ -98,3 +100,28 @@ def report_pdf(request, number):
         object_id=intervention.pk,
     )
     return download(content, "application/pdf", f"rapport-{intervention.number}.pdf")
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def report_sent(request, number):
+    """Date d'envoi du rapport notée au journal (rang 9, D-469).
+
+    Le partage du téléphone ou de l'ordinateur, ou le message prérempli, est fait par le
+    navigateur (``exports/send_report.js``) : aucun serveur d'envoi, aucun contenu reçu ici.
+    Lue, l'adresse rend la phrase que la fiche garde sous le bouton (R20-1, D-699)."""
+    intervention = get_object_or_404(interventions_visible_to(request.user), number=number)
+    if request.method == "GET":
+        line = sending.sent_line(intervention)
+        return HttpResponse(line, content_type="text/plain; charset=utf-8")
+    noted = SENT_WAYS.get(request.POST.get("way", ""))
+    if noted is None:
+        return HttpResponseBadRequest("Façon d'envoyer inconnue.")
+    record(
+        sending.SENT,
+        actor=request.user,
+        object_type="intervention",
+        object_id=intervention.pk,
+        new_value=noted,
+    )
+    return HttpResponse(status=204)

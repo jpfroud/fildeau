@@ -1,16 +1,22 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Heures{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  {# Semaine de tous (lot F6, US2, FR-010), tuile « Heures » de « Employés » : une rangée par personne suivie au style de s1-16 (photo ou initiales, nom, total, état), puis ses sept jours ; la Direction valide une personne, ou toutes d'un geste (FR-012). #}
+  {# Semaine de tous (lot F6, US2, FR-010), tuile « Heures » de « Employés » : un tableau, une ligne par personne suivie (D-425), pour comparer avant de valider ; au téléphone, une carte par personne. La Direction valide une personne, ou toutes d'un geste (FR-012). #}
   <div class="page-head">
     <a class="back" href="{% url 'staff:list' %}"><span class="visually-hidden">Retour à la liste des employés</span></a>
     <h1 class="page-title i-clock">Heures</h1>
   </div>
-  {% include "timesheets/_notices.html" with notices=week.notices %}
-  <ul class="rows rows--links ts-request-link">
-    <li><a class="row-link i-send" href="{% url 'timesheets:requests' %}">Demandes de correction{% if waiting %} <span class="badge ts-waiting">{{ waiting }}<span class="visually-hidden"> en attente</span></span>{% endif %}</a></li>
-  </ul>
+  {% include "timesheets/_notices.html" %}
+  {# Constat R41-1 (D-841) : les semaines plus anciennes oubliées, chacune avec son lien. #}
+  {% if late.weeks %}
+    <div class="notice ts-late">
+      <p>Pas encore validées&nbsp;:</p>
+      <ul>{% for item in late.weeks %}<li><a href="{% url 'timesheets:week' %}?semaine={{ item.monday|date:'Y-m-d' }}">Semaine du {{ item.dates }}</a>{% dot %}<span class="ts-late-count">{{ item.count }} personne{{ item.count|pluralize }}</span></li>{% endfor %}</ul>
+      {% if late.more %}<p>Et {{ late.more }} semaine{{ late.more|pluralize }} plus récente{{ late.more|pluralize }}.</p>{% endif %}
+    </div>
+  {% endif %}
   <section class="card ts-everyone" aria-labelledby="ts-week-title">
     <div class="week-head ts-week-head">
       <nav class="week-nav" aria-label="Semaines">
@@ -18,14 +24,25 @@
         <h2 id="ts-week-title" class="week-title"><span class="week-title-lead">Semaine du </span>{{ dates }}</h2>
         <a class="week-step i-chevron-right" href="{% url 'timesheets:week' %}?semaine={{ next|date:'Y-m-d' }}"><span class="visually-hidden">Semaine suivante</span></a>
       </nav>
+      <a class="see-all ts-request-link" href="{% url 'timesheets:requests' %}">Demandes de correction{% if waiting %} <span class="badge ts-waiting">{{ waiting }}<span class="visually-hidden"> en attente</span></span>{% endif %}</a>
     </div>
     {% for refusal in common %}
       <p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>
     {% endfor %}
     {% if rows %}
-      <ul class="ts-people">
+      <table class="ts-people{% if can_validate %} ts-people--valid{% endif %}" role="table" aria-labelledby="ts-week-title">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader" class="ts-who">Employé</th>
+            {% for day in rows.0.0.days %}<th scope="col" role="columnheader" class="ts-num{% if day.today %} is-today{% endif %}"><span aria-hidden="true">{{ day.short_name }} {{ day.day|date:"j" }}</span><span class="visually-hidden">{{ day.full_name }}</span></th>{% endfor %}
+            <th scope="col" role="columnheader" class="ts-num ts-total">Total</th>
+            <th scope="col" role="columnheader" class="ts-num ts-extra"><span aria-hidden="true">Suppl.</span><span class="visually-hidden">Heures supplémentaires</span></th>
+            <th scope="col" role="columnheader" class="ts-state">État</th>
+            {% if can_validate %}<th scope="col" role="columnheader" class="ts-do"><span class="visually-hidden">Valider</span></th>{% endif %}
+          </tr>
+        </thead>
         {% for row, photo_url, refusal in rows %}{% include "timesheets/_row.html" %}{% endfor %}
-      </ul>
+      </table>
       {# Après la liste, et une page de confirmation d'abord (D-377) : un toucher trop rapide ne valide plus la semaine de tout le monde. #}
       {% if can_validate and week.to_validate %}
         <p class="ts-validate-all"><a class="button cta i-check" href="{% url 'timesheets:validate_all' %}?semaine={{ week.monday|date:'Y-m-d' }}">Valider la semaine pour tous ({{ week.to_validate }})</a></p>

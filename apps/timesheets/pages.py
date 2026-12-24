@@ -6,27 +6,34 @@ requêtes. Une semaine validée se lit dans son relevé ; le calcul du moment re
 l'écart, que seule la fiche du bureau signale (FR-016).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.templatetags.texts import de
 from apps.core.working_hours import CHIPS
+from apps.interventions import fieldwork
+from apps.interventions.access import interventions_visible_to
 from apps.interventions.appointments import MONTHS, WEEKDAYS, long_date
 from apps.interventions.availability import DayHours
-from apps.interventions.models import duration_label
+from apps.interventions.models import Intervention, duration_label
 from apps.interventions.planning import TITLE_LEAD, week_title
 from apps.staff import schedules as staff_schedules
+from apps.worksites.access import worksites_visible_to
 
-from . import days, overtime, rules
+from . import days, overtime, rules, sites
 from .models import CorrectionRequest, RequestStatus
 
 # État d'une semaine (FR-009) : libellé, ton de la pastille (research.md R10).
 FUTURE = ("À venir", "off")
 ONGOING = ("En cours", "live")
 TO_VALIDATE = ("À valider", "warn")
+# « Mes heures » dit qui valide (liste t1 n° 23, T-A18) ; le bureau garde « À valider ».
+TO_VALIDATE_MINE = ("À valider par la Direction", "warn")
 VALIDATED = ("Validée", "ok")
+OUTSIDE = "off"  # « Avant l'entrée », « Après le départ » (D-611)
 HALVES = {
     (True, True): "matin et après-midi",
     (True, False): "matin",
@@ -35,26 +42,62 @@ HALVES = {
 }
 
 
+def plus_text(minutes: int) -> str:
+    """« + 3 h » d'heures supplémentaires comme s1-14, ou « 0 h »."""
+    text = rules.hours_text(minutes)
+    return f"+ {text}" if minutes > 0 else text
+
+
 @dataclass(frozen=True)
 class WeekState:
+    """``due`` : faux quand la semaine n'a rien à valider, avant l'entrée ou après le départ."""
+
     label: str
     tone: str
     detail: str = ""
+    due: bool = True
 
 
-def week_state(monday: date, today: date, validation) -> WeekState:
-    """« En cours », « À valider », « Validée le 21.12.2026 à 08:15 par … », ou « À venir »."""
+def week_state(
+    monday: date, today: date, validation, employment: days.Employment, *, mine: bool = False
+) -> WeekState:
+    """« En cours », « À valider », « Validée le 21.12.2026 à 08:15 par … », « À venir » ; « Avant
+    l'entrée » ou « Après le départ » pour une semaine entièrement hors de l'entreprise. ``mine`` :
+    la semaine de qui la lit, « À valider par la Direction »."""
     if validation is not None:
         when = timezone.localtime(validation.validated_at)
         detail = (
             f"Validée le {when:%d.%m.%Y} à {when:%H:%M} par {validation.validated_by.display_name}"
         )
         return WeekState(*VALIDATED, detail)
+    if outside := employment.outside(monday):
+        return WeekState(outside, OUTSIDE, due=False)
     if monday > today:
         return WeekState(*FUTURE)
-    if monday + timedelta(days=6) >= today:
+    if not employment.finished(monday, today):
         return WeekState(*ONGOING)
-    return WeekState(*TO_VALIDATE)
+    return WeekState(*(TO_VALIDATE_MINE if mine else TO_VALIDATE))
+
+
+@dataclass(frozen=True)
+class ItemView:
+    """Une intervention d'un jour (son numéro mène à ses heures, son travail à côté) ou des
+    heures notées."""
+
+    number: str
+    text: str
+    url: str = ""
+    work: str = ""
+
+
+@dataclass(frozen=True)
+class SiteLine:
+    """Un chantier du jour et sa part de la journée (recette R17-1, D-789) ; ``url`` : sa fiche,
+    pour qui peut l'ouvrir."""
+
+    name: str
+    hours: str
+    url: str = ""
 
 
 @dataclass(frozen=True)
@@ -64,14 +107,36 @@ class DayView:
     count: rules.DayCount
     today: bool
     future: bool
+    links: dict[str, str] = field(default_factory=dict)
+    works: dict[str, str] = field(default_factory=dict)
+    sites: tuple[SiteLine, ...] = ()
+    # Sa demande de correction en attente pour ce jour (constat R42-5, D-841) ; 0 sinon.
+    asked: int = 0
 
     @property
     def day(self) -> date:
         return self.count.day
 
     @property
+    def items(self) -> list[ItemView]:
+        return [
+            ItemView(
+                item.number,
+                item.text,
+                self.links.get(item.number, ""),
+                self.works.get(item.number, ""),
+            )
+            for item in self.count.items
+        ]
+
+    @property
     def base_text(self) -> str:
         return rules.hours_text(self.count.base)
+
+    @property
+    def extra_text(self) -> str:
+        """« + 1 h 30 » d'heures supplémentaires, ou rien."""
+        return plus_text(self.count.extra) if self.count.extra > 0 else ""
 
     @property
     def outside_text(self) -> str:
@@ -117,8 +182,8 @@ class MonthView:
 
     @property
     def extra(self) -> str:
-        """« + 6 h » en vert comme s1-14, ou « 0 h »."""
-        return f"+ {rules.hours_text(self.totals.extra)}" if self.totals.extra > 0 else "0 h"
+        """« + 6 h » comme s1-14, ou « 0 h » ; en vert au-dessus de zéro seulement (E-F3)."""
+        return plus_text(self.totals.extra)
 
     @property
     def previous(self) -> date:
@@ -197,8 +262,12 @@ class PersonWeek:
         return rules.hours_text(self.totals.total)
 
     @property
+    def base(self) -> str:
+        return rules.hours_text(self.totals.base)
+
+    @property
     def extra(self) -> str:
-        return rules.hours_text(self.totals.extra)
+        return plus_text(self.totals.extra)
 
     @property
     def surplus(self) -> str:
@@ -210,9 +279,116 @@ class PersonWeek:
         return any(day.count.differs for day in self.days)
 
 
-def person_week(person, monday: date, *, now: datetime, month: date | None = None) -> PersonWeek:
+def item_links(viewer, people, start: date, end: date) -> dict[str, str]:
+    """Où mène le numéro de chaque intervention de ces journées (E-G3, D-425) : au bureau, ses
+    heures, où elles se corrigent ; à l'intervenant, sa fiche, seulement s'il la voit encore. Une
+    requête, avec ou sans heures."""
+    name = "interventions:hours" if viewer.allows("office") else "field:detail"
+    numbers = (
+        interventions_visible_to(viewer)
+        .filter(
+            time_entries__worker__in=people,
+            time_entries__day__gte=start,
+            time_entries__day__lte=end,
+            time_entries__removed_at__isnull=True,
+        )
+        .values_list("number", flat=True)
+        .distinct()
+    )
+    return {number: reverse(name, args=[number]) for number in numbers}
+
+
+def item_works(people, start: date, end: date) -> dict[str, str]:
+    """Le travail de chaque intervention de ces journées, à côté de son numéro (liste t1 n° 23,
+    T-A18) : celles où ces personnes ont des heures, même quand la fiche n'est plus à elles."""
+    found = (
+        Intervention.objects.filter(
+            time_entries__worker__in=people,
+            time_entries__day__gte=start,
+            time_entries__day__lte=end,
+            time_entries__removed_at__isnull=True,
+        )
+        .only("number", "subject", "description")
+        .distinct()
+    )
+    return {intervention.number: intervention.title for intervention in found}
+
+
+def site_lines(person, sheet, monday: date, *, viewer, now) -> dict[date, tuple[SiteLine, ...]]:
+    """Recette R17-1 (D-789) : chaque jour, les chantiers de la personne avec leur part de sa
+    journée, lue dans ``sites.worker_days`` : le calcul de la fiche du chantier (D-683), jamais
+    recopié. Le nom mène à la fiche pour qui peut l'ouvrir ; le total du jour ne change pas."""
+    found = sites.worker_days(person, monday, monday + timedelta(days=6), now=now, sheet=sheet)
+    numbers = {line.number for lines in found.values() for line in lines}
+    if not numbers:
+        return {}
+    visible = set(
+        worksites_visible_to(viewer).filter(number__in=numbers).values_list("number", flat=True)
+    )
+    return {
+        day: tuple(
+            SiteLine(line.name, line.text, line.url if line.number in visible else "")
+            for line in lines
+        )
+        for day, lines in found.items()
+    }
+
+
+def month_shown(monday: date, today: date) -> date:
+    """Un jour du mois de la carte quand ``?mois=`` manque (recette R44-6, D-653) : aujourd'hui
+    pour la semaine en cours, sinon le jeudi de la semaine montrée, le mois qui en a le plus de
+    jours. En janvier, la semaine du 14 au 20 décembre montre et exporte décembre."""
+    return today if monday <= today <= monday + timedelta(days=6) else monday + timedelta(days=3)
+
+
+@dataclass(frozen=True)
+class RunningTimer:
+    """Un chronomètre oublié : la phrase, et la page du travail pour qui peut l'ouvrir."""
+
+    text: str
+    url: str = ""
+    number: str = ""
+    started: datetime | None = None
+
+    @property
+    def reference(self) -> str:
+        """Pour l'arrêter depuis la réponse à une demande (constat T2c-1) ; une lecture."""
+        timer = fieldwork.timer_at(self.number, self.started)
+        return timer.reference if timer else ""
+
+
+# Au-delà, un chronomètre oublié se lit dans « Suivi » : la recherche reste bornée.
+TIMER_WINDOW = timedelta(days=366)
+
+
+def running_timer(person, *, viewer, now: datetime) -> RunningTimer | None:
+    """Le chronomètre démarré un autre jour qui tourne encore sur un travail de la personne
+    (constat R42-1, D-841) : dans la semaine, « Mes heures », la demande de correction et sa
+    réponse. Rien pour celui d'aujourd'hui : il se voit sur l'accueil."""
+    today = timezone.localtime(now).date()
+    found = fieldwork.running_starts(
+        [person.pk], today - TIMER_WINDOW, today - timedelta(days=1)
+    ).get(person.pk)
+    if found is None:
+        return None
+    started, number = found
+    when = timezone.localtime(started)
+    name = "interventions:detail" if viewer.allows("office") else "field:detail"
+    visible = interventions_visible_to(viewer).filter(number=number).exists()
+    return RunningTimer(
+        f"Un chronomètre démarré le {long_date(when.date())} à {when:%H:%M} tourne encore : ses "
+        "heures ne sont pas comptées tant qu'il n'est pas arrêté.",
+        reverse(name, args=[number]) if visible else "",
+        number,
+        started,
+    )
+
+
+def person_week(
+    person, monday: date, *, viewer, now: datetime, month: date | None = None
+) -> PersonWeek:
     """La semaine du ``monday`` et le mois de ``month`` (le mois en cours sans valeur), en une
-    lecture groupée."""
+    lecture groupée ; ``viewer`` : qui la lit, pour les liens des interventions."""
     now = timezone.localtime(now)
     today = now.date()
     first, last = days.month_bounds(month or today)
@@ -220,13 +396,34 @@ def person_week(person, monday: date, *, now: datetime, month: date | None = Non
     sheet = days.read([person], min(monday, first), max(sunday, last), now=now)
     week = sheet.week(person.pk, monday)
     validation = sheet.validation(person.pk, monday)
+    links = item_links(viewer, [person], monday, sunday)
+    works = item_works([person], monday, sunday)
+    on_sites = site_lines(person, sheet, monday, viewer=viewer, now=now)
+    asked = dict(
+        CorrectionRequest.objects.filter(
+            worker=person, status=RequestStatus.PENDING, day__range=(monday, sunday)
+        ).values_list("day", "pk")
+    )
     return PersonWeek(
         person=person,
         monday=monday,
         today=today,
-        days=tuple(DayView(count, count.day == today, count.day > today) for count in week),
+        days=tuple(
+            DayView(
+                count,
+                count.day == today,
+                count.day > today,
+                links,
+                works,
+                on_sites.get(count.day, ()),
+                asked.get(count.day, 0),
+            )
+            for count in week
+        ),
         totals=rules.totals(week),
-        state=week_state(monday, today, validation),
+        state=week_state(
+            monday, today, validation, sheet.employments[person.pk], mine=viewer.pk == person.pk
+        ),
         validation=validation,
         month=MonthView(first, rules.totals(sheet.span(person.pk, first, last))),
         schedule=schedule(person.pk, today, days.company_hours_by_weekday()),
@@ -238,25 +435,32 @@ def person_week(person, monday: date, *, now: datetime, month: date | None = Non
 
 @dataclass(frozen=True)
 class OvertimeRow:
-    """Des heures supplémentaires notées de la semaine : texte, auteur, retrait permis."""
+    """Des heures supplémentaires notées de la semaine : texte, auteur, retrait permis ;
+    ``removed`` : qui les a retirées et quand (elles restent lisibles, barrées, sans compter)."""
 
     text: str
     author: str
     remove_url: str = ""
+    removed: str = ""
 
 
 def overtime_rows(person, monday: date, *, validated: bool, remove_url) -> list[OvertimeRow]:
-    """Les heures supplémentaires gardées de la semaine ; ``remove_url(entry)`` donne l'adresse
-    du retrait, ou "" s'il n'est pas permis. Semaine validée : aucun retrait (FR-014)."""
+    """Les heures supplémentaires de la semaine, retirées comprises (constat R43-2, D-841) ;
+    ``remove_url(entry)`` donne l'adresse du retrait, ou "" s'il n'est pas permis. Semaine
+    validée : aucun retrait (FR-014)."""
     rows = []
-    for entry in overtime.week_entries(person, monday):
+    for entry in overtime.week_entries(person, monday, removed=True):
         text = f"{long_date(entry.day)}, {duration_label(entry.minutes)}"
         if entry.worksite_id:
             text += f", chantier {entry.worksite.number}"
         if entry.note:
             text += f" : {entry.note}"
-        url = "" if validated else remove_url(entry)
-        rows.append(OvertimeRow(text, entry.entered_by.display_name, url))
+        removed = ""
+        if entry.removed_at is not None:
+            when = timezone.localtime(entry.removed_at)
+            removed = f"retirées par {entry.removed_by.display_name} le {when:%d.%m.%Y}"
+        url = "" if validated or removed else remove_url(entry)
+        rows.append(OvertimeRow(text, entry.entered_by.display_name, url, removed))
     return rows
 
 
@@ -288,10 +492,40 @@ class RequestRow:
     week_url: str = ""
     answer_url: str = ""
     withdraw_url: str = ""
+    counted: DayView | None = None
 
 
-def request_row(item: CorrectionRequest, *, week_url="", answer_url="", withdraw_url=""):
-    """« mardi 22.12.2026 », envoyée le…, « En attente » ; la réponse et qui l'a donnée."""
+def request_days(items, *, viewer, now: datetime) -> dict[tuple[int, date], DayView]:
+    """La journée de chaque demande en attente (E-G3, D-429) : ce qui y est compté se lit à côté
+    du message. Une lecture groupée pour toutes, rien pour les demandes traitées ou retirées."""
+    waiting = [item for item in items if item.is_pending]
+    if not waiting:
+        return {}
+    people = {item.worker_id: item.worker for item in waiting}
+    first, last = min(item.day for item in waiting), max(item.day for item in waiting)
+    sheet = days.read(people.values(), first, last, now=now)
+    links = item_links(viewer, list(people), first, last)
+    works = item_works(list(people), first, last)
+    return {
+        (item.worker_id, item.day): DayView(
+            sheet.day(item.worker_id, item.day), item.day == sheet.today, False, links, works
+        )
+        for item in waiting
+    }
+
+
+def day_view(person, day: date, *, viewer, now: datetime) -> DayView:
+    """La journée d'une personne, à côté d'un formulaire de ses heures (décision 14)."""
+    sheet = days.read([person], day, day, now=now)
+    links, works = item_links(viewer, [person], day, day), item_works([person], day, day)
+    return DayView(sheet.day(person.pk, day), day == sheet.today, day > sheet.today, links, works)
+
+
+def request_row(
+    item: CorrectionRequest, *, week_url="", answer_url="", withdraw_url="", counted=None
+):
+    """« mardi 22.12.2026 », envoyée le…, « En attente » ; la réponse et qui l'a donnée ;
+    ``counted`` : la journée concernée."""
     answered = ""
     if item.status == RequestStatus.ANSWERED:
         answered = f"Réponse {de(item.answered_by.display_name)} le {_moment(item.answered_at)}"
@@ -310,4 +544,5 @@ def request_row(item: CorrectionRequest, *, week_url="", answer_url="", withdraw
         week_url=week_url,
         answer_url=answer_url if item.is_pending else "",
         withdraw_url=withdraw_url if item.is_pending else "",
+        counted=counted,
     )

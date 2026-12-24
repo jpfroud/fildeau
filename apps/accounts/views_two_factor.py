@@ -32,7 +32,7 @@ SETUP_CHANGED = (
     "puis scannez le nouveau code QR."
 )
 UNREADABLE = (
-    "Votre double authentification ne peut plus être vérifiée : demandez à la direction de la "
+    "Votre double authentification ne peut plus être vérifiée : demandez à la Direction de la "
     "réinitialiser."
 )
 QR_TITLE = "Code QR à scanner avec l'application d'authentification"
@@ -45,6 +45,10 @@ def _refused(form, result, kind: str) -> int:
         return 200
     if not result.throttled:
         form.add_error("code", WRONG_APP_CODE if kind == two_factor.TOTP else WRONG_CODE)
+    if kind == two_factor.TOTP:
+        # Ce code ne servira plus : le champ revient vide, prêt pour le suivant (R58-8).
+        form.data = form.data.copy()
+        form.data["code"] = ""
     if result.retry_at is not None:
         form.add_error(
             None,
@@ -57,6 +61,12 @@ def _refused(form, result, kind: str) -> int:
 
 def _codes_left_message(left: int):
     url = reverse("accounts:two_factor_recovery_codes")
+    if not left:
+        return format_html(
+            "Code de secours accepté ; c'était le dernier. "
+            '<a href="{}">Faites-en de nouveaux</a>.',
+            url,
+        )
     if left <= two_factor.RECOVERY_FEW:
         return format_html(
             "Code de secours accepté ; il ne vous en reste que {}. "
@@ -127,6 +137,7 @@ def login_recovery(request):
 
 def _setup_page(request, form, *, replace: bool):
     setup = two_factor.start_setup(request, request.user)
+    state = two_factor.state(request.user)
     return render(
         request,
         "accounts/two_factor_setup.html",
@@ -135,7 +146,10 @@ def _setup_page(request, form, *, replace: bool):
             "setup": setup,
             "qr": qr.svg(setup.uri, QR_TITLE),
             "replace": replace,
-            "state": two_factor.state(request.user),
+            "state": state,
+            # Aucune autre page ne s'ouvre avant l'activation (``TwoFactorPolicyMiddleware``).
+            "locked": not state.active
+            and (request.user.is_subcontractor or state.kind == "overdue"),
         },
     )
 

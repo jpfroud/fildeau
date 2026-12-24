@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load staff_ui texts %}
+{% block title %}Droits annuels {{ year }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  {# Droit et report de toute l'équipe sur une page (E-G8, D-426) : une ligne par personne, un seul « Enregistrer » ; une ligne vide reste à saisir. #}
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:leave' %}?annee={{ year }}#soldes"><span class="visually-hidden">Retour à Congés / Vacances</span></a>
+    <h1 class="page-title i-plane">Droits annuels</h1>
+  </div>
+  <section class="emp-rights-card" aria-labelledby="droits">
+    <div class="week-head emp-year-head">
+      {% include "staff/_year_nav.html" with title="Droits" anchor="droits" %}
+    </div>
+    <p class="hint">En jours, demi-journées comprises (0,5). Le report vient de l'année précédente ; il est négatif si des jours ont été pris d'avance. {{ part_time }} «&nbsp;Déjà pris avant Fildeau&nbsp;»&nbsp;: pour une entreprise qui commence en cours d'année ; ces jours comptent dans «&nbsp;Pris&nbsp;» et sont retirés du solde.</p>
+    <form method="post" action="{% url 'staff:entitlements' %}" class="emp-rights-form" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="year" value="{{ year }}">
+      {% if invalid %}<div class="errors" role="alert"><p>Rien n'est enregistré&nbsp;: corrigez {% if invalid == 1 %}la ligne signalée{% else %}les {{ invalid }} lignes signalées{% endif %}.</p>{% for line in lines %}{% for error in line.form.non_field_errors %}<p>{{ line.person.display_name }}&nbsp;: {{ error }}</p>{% endfor %}{% endfor %}</div>{% endif %}
+      <table class="emp-rights" role="table" aria-labelledby="droits">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">Employé</th>
+            <th scope="col" role="columnheader" class="emp-num">Restant {{ previous_year }}</th>
+            <th scope="col" role="columnheader">Droit {{ year }}</th>
+            <th scope="col" role="columnheader">Report</th>
+            <th scope="col" role="columnheader" class="emp-wrap">Déjà pris avant Fildeau</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {% for line in lines %}
+            <tr role="row">
+              <th scope="row" role="rowheader" class="emp-who">{{ line.person.display_name }}{{ line.form.seen }}</th>
+              <td role="cell" class="emp-num"><span class="emp-cell-label" aria-hidden="true">Restant {{ previous_year }} : </span>{{ line.previous.remaining|days }}</td>
+              {% for field in line.form.visible_fields %}
+                <td role="cell" class="emp-right{% if field.errors %} has-error{% endif %}">
+                  <label for="{{ field.id_for_label }}">{{ field.label }}<span class="visually-hidden"> {{ year }} {{ line.person.display_name|de }}, en jours</span></label>
+                  {{ field }}
+                  {{ field.errors }}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="actions">
+        <button type="submit" class="cta i-check">Enregistrer les droits {{ year }}</button>
+        <a class="button secondary" href="{% url 'staff:leave' %}?annee={{ year }}#soldes">Annuler</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

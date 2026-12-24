@@ -23,6 +23,15 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
 - ``material_removed`` : appelé par ``fieldwork.remove_material`` dans sa transaction, après que
   la ligne est marquée retirée ; un auditeur qui lève fait échouer le retrait (le dépôt annule
   ainsi la prise de cette ligne, lot F9, research.md R4).
+- ``line_origins`` : d'où viennent des lignes de matériel (le dépôt), pour « Retirer » de l'écran
+  « Matériel » : ce que la question annonce, ou pourquoi la ligne ne s'y retire plus (D-689).
+- ``meeting_changed`` : appelé dans la transaction de chaque enregistrement d'un rendez-vous
+  simple (création, modification, retrait ; spécification 025, R7), avec ses jours, son moment
+  et ses personnes avant et après ; un auditeur qui lève fait échouer l'enregistrement.
+- ``presences`` : état du jour de chaque employé (D-181), pour le point vert de sa ligne au
+  tableau de bord (s1-13, lot L8), une lecture par page.
+- ``email_order`` : commande arrivée par un e-mail sans pièce jointe, que les bons reçus gardent ;
+  avec les entretiens, ``expecting_order`` dit de qui on attend encore un bon (D-778).
 
 Sans auditeur ni lecteur inscrit, le planning garde exactement ses règles d'avant (R11).
 """
@@ -30,22 +39,29 @@ Sans auditeur ni lecteur inscrit, le planning garde exactement ses règles d'ava
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from django.utils.html import format_html_join
 from django.utils.safestring import SafeString
 
 from .appointments import Appointment
+from .models import Kind
 
 URGENT = "urgent"
+# Travail déjà fait, noté après coup (spéc. 023, D-461) : planifié puis terminé dans le même
+# envoi, sans prévenir personne.
+ALREADY_DONE = "already-done"
 
 
 @dataclass(frozen=True)
 class PlanningSnapshot:
-    """Ce que les notifications comparent : statut, rendez-vous et intervenants affectés."""
+    """Ce que les notifications comparent : statut, rendez-vous et intervenants affectés, et le
+    lieu écrit (``place``) quand la demande en change (constat R27-2, D-622) ; vide sinon."""
 
     status: str
     appointment: Appointment
     workers: frozenset = field(default_factory=frozenset)
+    place: str = ""
 
     @classmethod
     def of(cls, intervention, workers: Iterable[int] | None = None) -> PlanningSnapshot:
@@ -116,6 +132,12 @@ def urgent_states(interventions: Iterable) -> dict[int, UrgentState]:
     return found
 
 
+# Deux lignes de plus par bloc du tableau de bord quand l'écran a la hauteur (décision 30 de la
+# recette finale, look-c n° 11) : chaque bloc les lit avec les autres et les marque ; la feuille
+# de style ne les montre qu'au bureau, sur un écran assez haut (classe ``dash-more``).
+MORE_ROWS = 2
+
+
 @dataclass(frozen=True)
 class Box:
     """Encadré d'une fiche : gabarit de l'app inscrite et son contexte."""
@@ -139,6 +161,25 @@ def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]
     boxes: list[Box] = []
     for maker in _box_makers:
         boxes.extend(maker(request, intervention, for_field=for_field))
+    return boxes
+
+
+HomeBoxMaker = Callable[..., list]
+_home_box_makers: list[HomeBoxMaker] = []
+
+
+def register_home_box(maker: HomeBoxMaker) -> HomeBoxMaker:
+    """Encadrés en haut du tableau de bord du bureau, par une app du dessus (« À faire pour
+    démarrer », V16, D-532) ; chaque fabricant choisit qui les voit."""
+    if maker not in _home_box_makers:
+        _home_box_makers.append(maker)
+    return maker
+
+
+def home_boxes(request) -> list[Box]:
+    boxes: list[Box] = []
+    for maker in _home_box_makers:
+        boxes.extend(maker(request))
     return boxes
 
 
@@ -194,6 +235,27 @@ def suggested_workers(intervention) -> list:
     return list(found.values())
 
 
+# (personnes, premier jour, dernier jour) -> congés acceptés de celles qui n'interviennent pas sur
+# le terrain (bureau, Direction), en (personne, début, fin, période, nature) : l'app des employés
+# les lit ; leur ligne de la semaine, les alertes d'un rendez-vous et « Absences » les montrent.
+# Un intervenant a déjà son absence « Congé » au planning. Aucune lecture sans personne.
+OfficeLeaveReader = Callable[..., list]
+_office_leave_readers: list[OfficeLeaveReader] = []
+
+
+def register_office_leaves(reader: OfficeLeaveReader) -> OfficeLeaveReader:
+    if reader not in _office_leave_readers:
+        _office_leave_readers.append(reader)
+    return reader
+
+
+def office_leaves(ids, start, end) -> list[tuple]:
+    ids = list(ids)
+    if not ids:
+        return []
+    return [leave for reader in _office_leave_readers for leave in reader(ids, start, end)]
+
+
 @dataclass(frozen=True)
 class FieldAction:
     """Lien d'une app du dessus dans le menu « Saisies de l'intervention » du terrain : texte,
@@ -242,11 +304,12 @@ def register_invoice_notes(maker: NoteMaker) -> NoteMaker:
     return maker
 
 
-def invoice_notes(request, intervention) -> SafeString:
-    """Notes des apps du dessus, déjà échappées par leurs gabarits ; rien sans inscription."""
-    return format_html_join(
-        "", "{}", ((maker(request, intervention=intervention),) for maker in _invoice_notes)
-    )
+def invoice_notes(request, intervention, part: str = "below") -> SafeString:
+    """Notes des apps du dessus, déjà échappées par leurs gabarits ; rien sans inscription.
+    ``part`` : « below », sous la ligne d'« À facturer » ; « action », à côté de son bouton
+    « Facturer » (R21-7) ; « sheet », sur la fiche et sur « État et facturation » (R21-1)."""
+    notes = ((maker(request, intervention=intervention, part=part),) for maker in _invoice_notes)
+    return format_html_join("", "{}", notes)
 
 
 def register_invoice_header(maker: NoteMaker) -> NoteMaker:
@@ -271,6 +334,140 @@ def material_removed(line, actor) -> None:
         listener(line, actor)
 
 
+@dataclass(frozen=True)
+class LineOrigin:
+    """Ce que l'app d'où vient une ligne de matériel dit de son retrait (R50-5, D-689) :
+    ``asks`` s'ajoute à la question de « Retirer » ; ``kept`` remplace ce bouton par la raison ;
+    ``done`` est le message d'une ligne déjà retirée."""
+
+    asks: str = ""
+    kept: str = ""
+    done: str = ""
+
+
+# (identifiants de lignes) -> {identifiant: LineOrigin}, en une lecture.
+OriginReader = Callable[..., dict]
+_origin_readers: list[OriginReader] = []
+
+
+def register_line_origins(reader: OriginReader) -> OriginReader:
+    if reader not in _origin_readers:
+        _origin_readers.append(reader)
+    return reader
+
+
+def line_origins(ids: Iterable[int]) -> dict[int, LineOrigin]:
+    """Par identifiant de ligne ; rien pour une ligne écrite à la main, ni sans app inscrite."""
+    ids = list(ids)
+    found: dict[int, LineOrigin] = {}
+    for reader in _origin_readers if ids else []:
+        found.update(reader(ids))
+    return found
+
+
+# Travail sur le terrain (constat R16-4, D-645) : « Démarrer », des heures notées ou la visite
+# enregistrée, par la personne connectée ; l'app des urgences y lit la réponse de l'intervenant
+# désigné. Muet sans inscription.
+FieldListener = Callable[..., None]
+_field_listeners: list[FieldListener] = []
+
+
+def register_field_listener(listener: FieldListener) -> FieldListener:
+    if listener not in _field_listeners:
+        _field_listeners.append(listener)
+    return listener
+
+
+def field_worked(intervention, actor) -> None:
+    """Prévient chaque auditeur, dans la transaction du geste (intervention verrouillée)."""
+    for listener in _field_listeners:
+        listener(intervention, actor)
+
+
+@dataclass(frozen=True)
+class MeetingSnapshot:
+    """Ce que les notifications comparent d'un rendez-vous simple : jours, moment, personnes et
+    lieu (D-600). Vide avant la création et après le retrait. Le titre ne compte pas dans la
+    comparaison : il est gardé pour la cloche de qui est ôté (D-625)."""
+
+    span: Appointment = field(default_factory=Appointment)
+    people: frozenset = field(default_factory=frozenset)
+    place: str = ""
+    title: str = field(default="", compare=False)
+
+
+# (rendez-vous, avant, après, auteur) ; lève pour refuser l'enregistrement.
+MeetingListener = Callable[..., None]
+_meeting_listeners: list[MeetingListener] = []
+
+
+def register_meeting_listener(listener: MeetingListener) -> MeetingListener:
+    if listener not in _meeting_listeners:
+        _meeting_listeners.append(listener)
+    return listener
+
+
+def meeting_changed(meeting, before: MeetingSnapshot, after: MeetingSnapshot, actor) -> None:
+    """Prévient chaque auditeur, dans la transaction de l'enregistrement du rendez-vous."""
+    if before == after:
+        return
+    for listener in _meeting_listeners:
+        listener(meeting, before, after, actor)
+
+
+# (comptes, jour) -> état du jour (``label``, ``tone``) par identifiant de compte, en un nombre
+# fixe de requêtes, quel que soit le nombre de comptes.
+PresenceReader = Callable[..., dict]
+_presence_readers: list[PresenceReader] = []
+
+
+def register_presences(reader: PresenceReader) -> PresenceReader:
+    if reader not in _presence_readers:
+        _presence_readers.append(reader)
+    return reader
+
+
+def presences(workers: Iterable, day, *, at=None) -> dict[int, object]:
+    """État du jour de chaque employé (du moment ``at``, s'il est donné) ; vide sans lecteur
+    inscrit. Un sous-traitant n'en a pas : l'application ne sait pas quand il travaille."""
+    employees = [worker for worker in workers if not worker.is_subcontractor]
+    found: dict[int, object] = {}
+    for reader in _presence_readers:
+        found.update(reader(employees, day, at=at))
+    return found
+
+
+@dataclass(frozen=True)
+class EmailOrder:
+    """Commande arrivée par un e-mail sans pièce jointe : l'heure de l'e-mail et sa page."""
+
+    at: datetime
+    url: str
+
+
+# (identifiants des interventions commandées ainsi, en sous-requête ; commande d'une intervention)
+EmailOrders = tuple[Callable[[], object], Callable[..., EmailOrder | None]]
+_email_orders: list[EmailOrders] = []
+
+
+def register_email_orders(ordered: Callable[[], object], of: Callable[..., EmailOrder | None]):
+    if (ordered, of) not in _email_orders:
+        _email_orders.append((ordered, of))
+
+
+def expecting_order(queryset):
+    """Celles dont le bon doit encore arriver (R08-3, R06-7, D-778) : ni un entretien, qui n'en a
+    jamais, ni une commande arrivée par un e-mail sans pièce jointe."""
+    queryset = queryset.exclude(kind=Kind.ENTRETIEN)
+    for ordered, _ in _email_orders:
+        queryset = queryset.exclude(pk__in=ordered())
+    return queryset
+
+
+def email_order(intervention) -> EmailOrder | None:
+    return next((order for _, of in _email_orders if (order := of(intervention))), None)
+
+
 @contextmanager
 def use(
     *,
@@ -281,6 +478,10 @@ def use(
     workers: Iterable[WorkerReader] = (),
     actions: Iterable[ActionMaker] = (),
     material_listeners: Iterable[MaterialListener] = (),
+    meeting_listeners: Iterable[MeetingListener] = (),
+    field_listeners: Iterable[FieldListener] = (),
+    presence_readers: Iterable[PresenceReader] = (),
+    origin_readers: Iterable[OriginReader] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
     registries = (
@@ -291,9 +492,25 @@ def use(
         _worker_readers,
         _action_makers,
         _material_listeners,
+        _meeting_listeners,
+        _field_listeners,
+        _presence_readers,
+        _origin_readers,
     )
     saved = [list(registry) for registry in registries]
-    replacements = (listeners, readers, makers, tiles, workers, actions, material_listeners)
+    replacements = (
+        listeners,
+        readers,
+        makers,
+        tiles,
+        workers,
+        actions,
+        material_listeners,
+        meeting_listeners,
+        field_listeners,
+        presence_readers,
+        origin_readers,
+    )
     for registry, replacement in zip(registries, replacements, strict=True):
         registry[:] = list(replacement)
     try:

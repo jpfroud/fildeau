@@ -6,10 +6,11 @@ et horaires habituels saisis une seule fois, autres horaires pour un jour donné
 """
 
 import re
-from datetime import time
+from datetime import date, time
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry, SiteSettings, WorkingDay
 from apps.core.working_hours import (
@@ -22,6 +23,7 @@ from apps.core.working_hours import (
     compact,
     company_hours,
     initial_values,
+    total_text,
 )
 
 pytestmark = pytest.mark.django_db
@@ -76,7 +78,16 @@ def as_posted(initial: dict) -> dict:
             data[name] = f"{value:%H:%M}"
     if initial["absences_tracked"]:
         data["absences_tracked"] = "on"
+    if initial.get("hours_since"):
+        data["hours_since"] = f"{initial['hours_since']:%Y-%m-%d}"
     return data
+
+
+def day_states(page) -> list[str]:
+    """Le texte à droite de chaque jour de « Jours aux horaires différents » ; la ligne qui déplie
+    les pages de « Paramètres » (D-406) n'en est pas une."""
+    summaries = re.findall(r'<summary class="i-chevron-right">(.*?)</summary>', page)
+    return [(re.findall(r'class="hours">(.*?)</span>', text) or [""])[0] for text in summaries]
 
 
 def test_route_name():
@@ -100,6 +111,7 @@ def test_nothing_is_prefilled_nor_read_into_existence(boss):
     assert page.count('type="time"') == 4 + 28
     assert re.search(r'type="time" name="[\w-]+" value=', page) is None
     assert page.count("<details>") == 7 and "<details open>" not in page
+    assert day_states(page) == [""] * 7  # ni « Fermé » ni « habituels » tant que rien n'est choisi
     assert "Horaires non renseignés" in page
     assert not WorkingDay.objects.exists() and not SiteSettings.objects.exists()
     assert company_hours() == [] and absences_tracked() is False
@@ -112,7 +124,7 @@ def test_settings_page_links_to_the_hours(boss):
 def test_saving_creates_the_seven_days_and_journals(boss):
     response = boss.post(URL, STANDARD | {"absences_tracked": "on"})
     assert response.status_code == 302 and response.url == URL
-    assert "Horaires enregistrés." in boss.get(URL).content.decode()
+    assert "Horaires enregistrés" in boss.get(URL).content.decode()
     days = company_hours()
     assert [day.weekday for day in days] == list(range(7))
     assert (days[0].morning_start, days[0].afternoon_end) == (time(7, 30), time(17))
@@ -131,10 +143,53 @@ def test_saving_creates_the_seven_days_and_journals(boss):
     assert 'name="morning_start" value="07:30"' in page
     assert 'name="afternoon_end" value="17:00"' in page
     assert 'name="5-morning_start" value="08:00"' in page
-    assert "<summary>Samedi<span" in page and " : 08:00–12:00</span>" in page
+    # À droite de chaque jour, ce qu'il suit (E-F5, D-428).
+    assert day_states(page) == ["Horaires habituels"] * 5 + ["08:00–12:00", "Fermé"]
     assert page.count("<details open>") == 1
     assert 'name="0-morning_start" value=' not in page
     assert "Horaires non renseignés" not in page
+
+
+def test_the_page_and_the_message_say_how_many_hours_it_makes(boss):
+    """Recette R57-2 (D-714) : une faute de frappe se voit au total, avant qu'elle change les
+    heures de tout le monde."""
+    assert "par semaine" not in boss.get(URL).content.decode()  # rien d'enregistré : rien à dire
+    boss.post(URL, STANDARD)
+    page = boss.get(URL).content.decode().replace("\u00a0", " ")
+    assert "Horaires enregistrés : 8 h 30 par jour, 46 h 30 par semaine." in page
+    page = boss.get(URL).content.decode().replace("\u00a0", " ")
+    assert "Horaires enregistrés" not in page
+    assert '<p class="hours-base">8 h 30 par jour, 46 h 30 par semaine</p>' in page
+    # Une page refusée ne montre pas le total enregistré à côté d'une autre saisie.
+    refused = boss.post(URL, week((0,), ("07:30", "", "", ""))).content.decode()
+    assert "hours-base" not in refused
+
+
+@pytest.mark.parametrize(
+    ("data", "text"),
+    [
+        (week(range(5), ("07:30", "12:00", "13:00", "16:30")), "8 h par jour, 40 h par semaine"),
+        (
+            week(range(6), ("08:00", "12:00", "13:00", "17:00"), d5=("08:00", "09:00", "", "")),
+            "8 h par jour, 41 h par semaine",
+        ),
+        # Seulement des jours aux horaires propres : le plus fréquent, sinon le premier.
+        (week((5, 6), d5=SATURDAY, d6=("09:00", "11:00", "", "")), "4 h par jour, 6 h par semaine"),
+        (week((0,), ("08:00", "08:45", "", "")), "45 min par jour, 45 min par semaine"),
+    ],
+)
+def test_the_total_of_a_week(boss, data, text):
+    boss.post(URL, data)
+    assert total_text(company_hours()).replace("\u00a0", " ") == text
+
+
+def test_the_page_says_what_a_change_does_to_past_weeks(boss):
+    """Lot L6 (D-544) : les horaires n'ont pas de date d'effet ; à la première saisie, aucune
+    semaine ne se valide encore, et la phrase n'aiderait personne."""
+    told = "Un changement vaut aussi pour les semaines passées pas encore validées"
+    assert told not in boss.get(URL).content.decode()
+    boss.post(URL, STANDARD)
+    assert f"{told}&nbsp;: validez-les d'abord." in boss.get(URL).content.decode()
 
 
 def test_saving_the_same_values_changes_nothing(boss):
@@ -167,12 +222,15 @@ def test_saving_the_same_values_changes_nothing(boss):
 )
 def test_the_page_as_shown_saves_nothing_new(boss, data):
     boss.post(URL, data | {"absences_tracked": "on"})
+    # « Heures suivies depuis le » : la date proposée s'enregistre une fois (recette P50-1).
+    boss.post(URL, as_posted(initial_values()))
     saved = compact(company_hours())
     response = boss.post(URL, as_posted(initial_values()))
     assert response.status_code == 302
     assert "Aucune modification." in boss.get(URL).content.decode()
     assert compact(company_hours()) == saved
-    assert [field for field, _, _ in journal()] == ["working_hours", "absences_tracked"]
+    fields = [field for field, _, _ in journal()]
+    assert fields == ["working_hours", "absences_tracked", "hours_since"]
 
 
 def test_the_most_frequent_hours_become_the_usual_ones(boss):
@@ -260,10 +318,110 @@ def test_wrong_hours_save_nothing(boss, data, error):
     assert journal() == []
 
 
+@pytest.mark.parametrize(
+    ("data", "error", "field"),
+    [
+        (
+            week(range(5), ("00:00", "12:00", "13:00", "23:59")),
+            "22 h 59 par jour, 12 h au plus : vérifiez les heures.",
+            "afternoon_end",
+        ),
+        (
+            week(range(5), WEEKDAY, d0=("00:00", "12:00", "12:00", "23:00")),
+            "23 h le lundi, 12 h au plus : vérifiez les heures.",
+            "0-afternoon_end",
+        ),
+        (
+            week(range(5), ("06:00", "18:01", "", "")),
+            "12 h 01 par jour, 12 h au plus : vérifiez les heures.",
+            "morning_end",
+        ),
+        (
+            week(range(6), WEEKDAY, d5=("", "", "10:00", "23:30")),
+            "13 h 30 le samedi, 12 h au plus : vérifiez les heures.",
+            "5-afternoon_end",
+        ),
+    ],
+)
+def test_a_day_of_more_than_twelve_hours_is_refused(boss, data, error, field):
+    """Recette R57-2 (D-714) : « 23:59 » au lieu de « 16:30 » passait sans un mot, et toutes les
+    semaines pas encore validées changeaient aussitôt."""
+    response = boss.post(URL, data)
+    assert response.status_code == 200
+    (found,) = response.context["form"].errors.values()
+    assert [text.replace("\u00a0", " ") for text in found] == [error]
+    assert list(response.context["form"].errors) == [field]
+    assert not WorkingDay.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        week(range(5), ("06:00", "12:00", "13:00", "19:00")),  # 12 h tout juste
+        week(range(5), WEEKDAY, d0=("06:00", "18:00", "", "")),
+        # Des horaires habituels que personne ne suit : chaque jour ouvert a les siens.
+        week((5,), ("00:00", "12:00", "13:00", "23:59"), d5=SATURDAY),
+    ],
+)
+def test_twelve_hours_are_admitted(boss, data):
+    assert boss.post(URL, data).status_code == 302
+
+
+def test_hours_saved_before_the_limit_still_open_and_can_be_corrected(boss):
+    """Une journée de 23 h déjà enregistrée n'empêche rien : la page s'ouvre, dit son total, et une
+    correction passe."""
+    for weekday in range(7):
+        opened = weekday < 5
+        WorkingDay.objects.create(
+            weekday=weekday,
+            morning_start=time(0) if opened else None,
+            morning_end=time(12) if opened else None,
+            afternoon_start=time(12) if opened else None,
+            afternoon_end=time(23) if opened else None,
+        )
+    page = boss.get(URL).content.decode().replace("\u00a0", " ")
+    assert "23 h par jour, 115 h par semaine" in page
+    assert boss.post(URL, STANDARD).status_code == 302
+    assert compact(company_hours()) == STANDARD_COMPACT
+
+
+def test_the_state_of_a_day_follows_what_was_sent(boss):
+    """Une page refusée montre la saisie : un jour décoché est « Fermé », un jour incomplet
+    n'annonce rien, un numéro de jour inventé ne casse pas la page."""
+    data = STANDARD | {"days": ["0", "2", "٣x"], "5-morning_end": "", "afternoon_end": ""}
+    page = boss.post(URL, data).content.decode()
+    assert "Les horaires ne sont pas enregistrés" in page
+    usual, closed = "Horaires habituels", "Fermé"
+    assert day_states(page) == [usual, closed, usual, closed, closed, "", closed]
+
+
 def test_a_day_in_error_is_shown_open(boss):
     page = boss.post(URL, week((0,), WEEKDAY, d6=SATURDAY)).content.decode()
     assert page.count("<details open>") == 1
-    assert "<summary>Dimanche<span" in page
+    assert '<summary class="i-chevron-right">Dimanche<span' in page
+
+
+def test_the_error_of_the_open_days_is_under_their_title(boss):
+    """Comme tout choix groupé (D-609) : le titre, son erreur juste dessous, reliée au groupe, puis
+    les jours."""
+    page = boss.post(URL, week()).content.decode()
+    assert 'class="choices has-error" aria-describedby="days-errors"' in page
+    order = ["<legend>Jours ouverts</legend>", 'id="days-errors"', 'class="day-chip"']
+    found = [page.index(marker) for marker in order]
+    assert found == sorted(found)
+
+
+def test_the_two_hours_of_a_half_day_stay_together(boss):
+    """R-84 (D-548) : une demi-journée est une paire, début et fin ; l'erreur de l'une se lit sous
+    les deux, sur toute leur largeur (tests/e2e/test_phone_forms.py la mesure)."""
+    page = boss.post(URL, week((0,), ("07:30", "", "", ""))).content.decode()
+    pairs = page.split('<div class="hour-pair">')[1:]
+    assert len(pairs) == 2 + 2 * 7  # les horaires habituels, puis chaque jour
+    names = [re.findall(r'<input type="time" name="([^"]+)"', pair) for pair in pairs]
+    assert names[0] == ["morning_start", "morning_end"]
+    assert names[1] == ["afternoon_start", "afternoon_end"]
+    assert names[-1] == ["6-afternoon_start", "6-afternoon_end"]
+    assert BOTH_MORNING in pairs[0] and BOTH_MORNING not in pairs[1]
 
 
 def test_one_wrong_day_saves_none_of_the_others(boss):
@@ -285,3 +443,18 @@ def test_the_former_page_saves_nothing(boss):
     page = response.content.decode()
     assert NO_DAY in page and CLOSED_DAY.replace("'", "&#x27;") in page
     assert not WorkingDay.objects.exists()
+
+
+def test_the_tracking_start_is_proposed_saved_and_journalled(boss):
+    """Recette P50-1 (D-788) : « Heures suivies depuis le », proposé au premier du mois tant que
+    rien n'est choisi, ajouté sous la confirmation des absences ; chaque changement au journal."""
+    first = timezone.localdate().replace(day=1)
+    page = boss.get(URL).content.decode()
+    assert f'type="date" name="hours_since" value="{first:%Y-%m-%d}"' in page
+    assert page.index('name="absences_tracked"') < page.index('name="hours_since"')
+    assert not SiteSettings.objects.exists()  # proposé, pas enregistré
+    boss.post(URL, STANDARD | {"hours_since": "2026-11-01"})
+    assert SiteSettings.objects.get().hours_since == date(2026, 11, 1)
+    boss.post(URL, STANDARD)
+    assert SiteSettings.objects.get().hours_since is None
+    assert journal()[1:] == [("hours_since", "", "01.11.2026"), ("hours_since", "01.11.2026", "")]

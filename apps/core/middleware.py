@@ -1,17 +1,22 @@
 from django.http import Http404
+from django.template.loader import render_to_string
 
 from . import unread_body
 
 
 def content_security_policy(
-    img_sources: tuple[str, ...] = (), form_targets: tuple[str, ...] = ()
+    img_sources: tuple[str, ...] = (),
+    form_targets: tuple[str, ...] = (),
+    frame_ancestors: str = "'none'",
 ) -> str:
     """Politique de contenu de Fildeau, élargie pour une seule page par sa vue :
 
     - ``img_sources`` : origines d'images (fond de carte de la carte du jour, lot F12, D-319) ;
     - ``form_targets`` : origines où un formulaire de la page peut mener, redirection comprise
       (départ de l'autorisation bexio, lot F13, revue RV1 : Chrome applique ``form-action`` à
-      la redirection qui suit l'envoi).
+      la redirection qui suit l'envoi) ;
+    - ``frame_ancestors`` : « 'self' » pour le seul fichier d'un bon reçu, montré par Fildeau à
+      droite des champs dès 1280 px (liste t1 n° 7, D-594).
 
     Rien d'autre ne s'élargit."""
     return "; ".join(
@@ -25,7 +30,7 @@ def content_security_policy(
             "object-src 'none'",
             "base-uri 'none'",
             " ".join(["form-action 'self'", *form_targets]),
-            "frame-ancestors 'none'",
+            f"frame-ancestors {frame_ancestors}",
         ]
     )
 
@@ -89,6 +94,45 @@ class PlainAddressMiddleware:
     def process_view(self, request, view_func, view_args, view_kwargs):
         if "\0" in request.path_info or "%00" in request.META.get("QUERY_STRING", ""):
             raise Http404("Caractère nul dans l'adresse.")
+
+
+class WrongGestureMiddleware:
+    """Une adresse d'envoi ouverte dans la barre du navigateur (constat R28-3) : la page d'erreur de
+    l'application, avec son retour, au lieu d'une page blanche ; l'état 405 et « Allow » restent."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if (
+            response.status_code == 405
+            and request.method == "GET"
+            and not response.streaming
+            and not response.content
+            and "text/html" in request.headers.get("Accept", "")
+        ):
+            response.content = render_to_string("405.html", request=request)
+        return response
+
+
+class ExportMarkMiddleware:
+    """« Préparation du fichier… » (recette R22-10, D-822) : la page pose un témoin au toucher
+    d'un export (``core/shell.js``) ; la réponse qui apporte le fichier le retire, et la page
+    rend son bouton. Un témoin sans valeur ni secret : il ne donne et ne change aucun droit."""
+
+    COOKIE = "fildeau-export"
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if self.COOKIE in request.COOKIES and response.get("Content-Disposition", "").startswith(
+            "attachment"
+        ):
+            response.delete_cookie(self.COOKIE, samesite="Lax")
+        return response
 
 
 class SecurityHeadersMiddleware:

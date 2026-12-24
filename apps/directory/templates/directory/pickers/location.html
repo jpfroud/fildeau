@@ -1,4 +1,4 @@
-<div id="picker-location"{% if picker.oob %} hx-swap-oob="true"{% endif %} class="picker{% if picker.selected %} chosen{% endif %}">
+<div id="picker-location"{% if picker.oob %} hx-swap-oob="true"{% endif %} class="picker{% if picker.selected %} chosen{% endif %}" data-kept-choose="{{ picker.choose_url }}">
   {% if picker.selected %}
     <input type="hidden" name="location_id" value="{{ picker.selected.pk }}">
     <p class="chosen-item"><strong>{{ picker.selected.place }}</strong></p>
@@ -8,8 +8,8 @@
     <input type="hidden" name="location_id" value="">
     {% include "directory/pickers/errors.html" with errors=picker.errors.id %}
     {% if picker.building %}
-      <p class="hint">Lieux connus de cet immeuble : choisissez-en un, ou décrivez-en un nouveau ci-dessous.</p>
-      <div id="suggest-location" class="suggestions" aria-live="polite">{% include "directory/pickers/suggestions.html" with items=picker.options prefix="location" choose_url=picker.choose_url empty="Aucun lieu connu dans cet immeuble." %}</div>
+      <p class="hint known-places">Lieux connus de cet immeuble : choisissez-en un, ou décrivez-en un nouveau ci-dessous.</p>
+      <div id="suggest-location" class="suggestions" aria-live="polite">{% include "directory/pickers/suggestions.html" with items=picker.options prefix="location" choose_url=picker.choose_url empty=picker.no_place %}</div>
     {% endif %}
     <fieldset class="choices">
       <legend class="label">Nature du lieu</legend>
@@ -17,19 +17,24 @@
         <label class="choice"><input type="radio" name="location_kind" value="{{ value }}"{% if picker.kind == value %} checked{% endif %}> {{ label }}</label>
       {% endfor %}
     </fieldset>
-    <div class="field-row">
+    {# Étage et désignation côte à côte, même au téléphone, les champs alignés (D-468). #}
+    <div class="field-row aligned pair">
       <div class="field narrow{% if picker.errors.floor %} has-error{% endif %}">
         <label for="id_floor">Étage</label>
-        <input type="text" id="id_floor" name="floor" value="{{ picker.values.floor }}" maxlength="50" autocomplete="off"{% if picker.errors.floor %} aria-invalid="true"{% endif %}{% if picker.building %}
+        <input type="text" id="id_floor" name="floor" value="{{ picker.values.floor }}" maxlength="50" autocomplete="off"{% if picker.errors.floor %} aria-invalid="true" aria-describedby="id_floor_error"{% endif %}{% if picker.building %}
           hx-get="{% url 'directory:suggest' 'lieux' %}?building_id={{ picker.building.pk }}" hx-include="closest .picker" hx-trigger="input changed delay:300ms" hx-target="#suggest-location" hx-sync="this:replace"{% endif %}>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.floor %}
+        {% include "directory/pickers/errors.html" with errors=picker.errors.floor error_for="floor" %}
       </div>
       <div class="field grow{% if picker.errors.designation %} has-error{% endif %}">
-        <label for="id_designation">N° ou désignation du logement, ou emplacement de la partie commune</label>
-        <input type="text" id="id_designation" name="designation" value="{{ picker.values.designation }}" maxlength="100" autocomplete="off" list="common-places"{% if picker.errors.designation %} aria-invalid="true"{% endif %}{% if picker.building %}
+        {# Libellé court qui suit la nature choisie, sans script (feuille commune, D-468). #}
+        <label for="id_designation"><span class="for-lodging">N° ou nom du logement</span><span class="for-common">Emplacement</span></label>
+        <input type="text" id="id_designation" name="designation" value="{{ picker.values.designation }}" maxlength="100" autocomplete="off" list="common-places"{% if picker.errors.designation %} aria-invalid="true" aria-describedby="id_designation_error"{% endif %}{% if picker.building %}
           hx-get="{% url 'directory:suggest' 'lieux' %}?building_id={{ picker.building.pk }}" hx-include="closest .picker" hx-trigger="input changed delay:300ms" hx-target="#suggest-location" hx-sync="this:replace"{% endif %}>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.designation %}
+        {% include "directory/pickers/errors.html" with errors=picker.errors.designation error_for="designation" %}
       </div>
     </div>
+    {# Étage et logement facultatifs : l'adresse seule suffit (constat R05-2, D-737) ; « Emplacement » propose une liste : on le dit pour une partie commune. #}
+    <p class="hint for-lodging">Une maison : laissez vide.</p>
+    <p class="hint for-common">« Emplacement » propose une liste ({{ picker.common_examples }}…) ; vous pouvez aussi écrire un autre emplacement.</p>
   {% endif %}
 </div>

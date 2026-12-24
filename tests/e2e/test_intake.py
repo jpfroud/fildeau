@@ -24,6 +24,20 @@ NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/$")
 DETAIL = re.compile(r"/bons/\d+/$")
 # Onglet « Bons reçus » ouvert, avec son nombre s'il y en a un (spec 009, D-175).
 INBOX_TAB = re.compile(r"^Bons reçus( \(\d+\))?$")
+# Téléphone et ordinateur (spéc. 026, T016).
+SCREENS = [
+    pytest.param(
+        "390", marks=pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})
+    ),
+    pytest.param(
+        "1280", marks=pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
+    ),
+]
+
+# Le nom d'un fichier et la suite de sa phrase s'écrivent l'un sur l'autre.
+COVERED_BY_THE_REST = """name => [...name.getClientRects()].some(a =>
+  [...name.parentElement.querySelector(".hint").getClientRects()].some(b =>
+    a.left < b.right && b.left < a.right && a.top + 2 < b.bottom && b.top + 2 < a.bottom))"""
 
 pytestmark = pytest.mark.e2e
 
@@ -114,7 +128,7 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
     page.locator("#id_requester_kind").select_option("regie")
     page.locator("#id_requester_phone").fill("000 000 00 00")
     page.get_by_label(_label("Étage")).fill("3e")
-    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 31")
+    page.get_by_label(re.compile("^N° ou nom du logement")).fill("App. 31")
     page.locator("#id_contact_name").fill(f"Camille {token}")
     page.locator("#id_contact_phone").fill("000 111 11 11")
     page.get_by_label(_label("Description de la demande")).fill("Fuite sous l'évier (bon reçu).")
@@ -136,6 +150,128 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
     expect(row.get_by_role("link", name=f"Intervention {number}")).to_be_visible()
 
 
+@pytest.mark.parametrize("screen", SCREENS)
+def test_pdf_bon_proposes_the_contact_the_phone_the_floor_and_the_problem(page: Page, screen):
+    """Spéc. 026 (US1) : un bon PDF avec texte propose le contact sur place, son téléphone,
+    l'étage et le problème, « lu dans le PDF » ; « Créer l'intervention » les reprend."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    tenant = f"Mme Anne {token.capitalize()}"
+    problem = f"Fuite sous l'évier de la cuisine ({token})."
+    pdf = samples.text_pdf(
+        "Régie Fictive SA",
+        "Chemin de la Gérance 1, 1001 Exempleville",
+        f"Bon de travail n° BT-{secrets.randbelow(10**6):06d}",
+        f"Immeuble : Rue {token.capitalize()} 7, 1000 Exempleville",
+        f"Locataire : {tenant}, tél. 079 000 00 01",
+        "Étage : 3e",
+        f"Travaux : {problem}",
+    )
+    _login(page, "bureau.demo")
+    _inbox(page)
+    _deposit(page, f"bon-{token}.pdf", "application/pdf", pdf)
+    proposals = page.locator("dl.details")
+    expect(proposals).to_contain_text(tenant)
+    expect(proposals).to_contain_text("079 000 00 01")
+    expect(proposals.locator(".hint", has_text="lu dans le PDF")).to_have_count(4)
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+    # Le bon à droite de sa fiche dès 1280 px, rien sur une lecture réussie (liste t1 n° 13).
+    expect(page.get_by_text("Lecture du PDF")).to_have_count(0)
+    if screen == "1280":
+        expect(page.locator(".document-pane > iframe")).to_be_visible()
+        main = page.locator(".document-main").bounding_box()
+        pane = page.locator(".document-pane").bounding_box()
+        assert pane["x"] >= main["x"] + main["width"], (main, pane)
+    else:
+        expect(page.locator(".document-pane > iframe")).to_have_count(0)
+
+    page.get_by_role("link", name="Créer l'intervention").click()
+    expect(page.get_by_role("heading", name="Créer l'intervention")).to_be_visible()
+    expect(page.locator("#id_contact_name")).to_have_value(tenant)
+    expect(page.locator("#id_contact_phone")).to_have_value("079 000 00 01")
+    expect(page.locator("#id_floor")).to_have_value("3e")
+    expect(page.locator("#id_description")).to_have_value(problem)
+    expect(page.locator("input[name=contact_role][value=occupant]")).to_be_checked()
+    assert _no_horizontal_scroll(page)
+    # Le PDF à droite des champs dès 1280 px (N-G8, liste t1 n° 7, D-594) ; rien n'est chargé au
+    # téléphone, où « Ouvrir le bon » suffit. Le fichier accepte d'être montré par Fildeau.
+    frame = page.locator(".document-pane > iframe")
+    if screen == "1280":
+        expect(frame).to_be_visible()
+        # Sur toute la largeur du cadre, sans barre d'outils (R01-9).
+        view = re.compile(r"^/bons/\d+/fichier/#toolbar=0&navpanes=0&view=FitH$")
+        expect(frame).to_have_attribute("src", view)
+        form, pane = page.locator("form.request-form").bounding_box(), frame.bounding_box()
+        assert pane["x"] >= form["x"] + form["width"], (form, pane)
+        assert pane["height"] >= 600, pane
+        headers = page.request.get(frame.evaluate("(frame) => frame.src")).headers
+        assert "frame-ancestors 'self'" in headers["content-security-policy"]
+    else:
+        expect(frame).to_have_count(0)
+        expect(page.locator(".document-pane")).to_be_hidden()
+
+
+@pytest.mark.parametrize("screen", SCREENS)
+def test_a_bon_for_a_new_tenant_keeps_his_name_and_the_directory_follows(page: Page, screen):
+    """R09-1 : choisir le logement connu remettait l'ancienne occupante à la place du locataire
+    écrit sur le bon, sans un mot ; l'ouvrier appelait quelqu'un qui a déménagé."""
+    word = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8)).capitalize()
+    former, newcomer = f"Mme Ancienne {word}", f"M. Nouveau {word}"
+    name, phone = page.locator("#id_contact_name"), page.locator("#id_contact_phone")
+    save = page.get_by_role("button", name="Enregistrer l'intervention")
+
+    def receive(tenant: str, number: str, problem: str) -> None:
+        pdf = samples.text_pdf(
+            f"Régie {word}",
+            "Quai de la Gérance 1, 1001 Exempleville",
+            "Tél. gérance 022 000 00 10",
+            f"Bon de travail n° BT-{secrets.randbelow(10**6):06d}",
+            f"Immeuble : Rue {word} 14, 1000 Exempleville",
+            "Étage : 3e",
+            "Logement : 31",
+            f"Locataire : {tenant}",
+            f"Téléphone : {number}",
+            "Problème :",
+            problem,
+        )
+        _inbox(page)
+        _deposit(page, f"bon-{secrets.token_hex(4)}.pdf", "application/pdf", pdf)
+        page.get_by_role("link", name="Créer l'intervention").click()
+        expect(name).to_have_value(tenant)
+        expect(phone).to_have_value(number)
+
+    _login(page, "bureau.demo")
+    receive(former, "078 000 91 01", "Évier bouché.")
+    save.click()
+    expect(page).to_have_url(NUMBER)
+
+    receive(newcomer, "078 000 91 02", "Robinet de la baignoire à changer.")
+    known = page.locator("#suggest-location button", has_text="Logement 31, étage 3")
+    expect(known).to_contain_text(former)
+    known.click()
+    expect(page.locator("#picker-location.chosen")).to_contain_text("Logement 31, étage 3")
+    expect(name).to_have_value(newcomer)
+    expect(phone).to_have_value("078 000 91 02")
+    if screen == "1280":  # repliées au téléphone : le nom du bon joint, sans la suite par-dessus
+        assert not page.locator(".file-pair > p.field > strong").evaluate(COVERED_BY_THE_REST)
+    save.click()
+    expect(page).to_have_url(NUMBER)
+
+    # Le répertoire ne change jamais tout seul : une question, puis un toucher (D-782).
+    question = page.get_by_role("region", name="Occupant du logement")
+    expect(question).to_contain_text(f"Le répertoire note encore {former}")
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+    question.get_by_role("button", name=f"{newcomer} y habite maintenant").click()
+    expect(question).to_have_count(0)
+    page.get_by_role("link", name="Logement 31, étage 3").first.click()
+    now = page.get_by_role("listitem").filter(has_text="Occupant actuel")
+    expect(now).to_contain_text(newcomer)
+    before = page.get_by_role("listitem").filter(has_text=former)
+    expect(before).to_be_visible()
+    expect(before).not_to_contain_text("Occupant actuel")
+
+
 @pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})
 def test_phone_photo_arrives_without_extraction(page: Page):
     token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
@@ -149,6 +285,34 @@ def test_phone_photo_arrives_without_extraction(page: Page):
     expect(page.get_by_text("Lecture du PDF")).to_have_count(0)
     assert _no_horizontal_scroll(page)
     _accessible(page)
+
+    # Rien n'est lu dans une photo : elle reste en haut de l'écran pendant la saisie, et se replie
+    # (R02-1) ; « Enregistrer » est entier au-dessus du menu dès l'ouverture (R04-11).
+    page.get_by_role("link", name="Créer l'intervention").click()
+    expect(page.get_by_text("Une photo n'est pas lue : recopiez le bon.")).to_be_visible()
+    shown = page.locator(".bon-view img")
+    expect(shown).to_be_in_viewport()
+    save = page.get_by_role("button", name="Enregistrer l'intervention").bounding_box()
+    assert save["y"] + save["height"] <= page.locator(".tabbar").bounding_box()["y"], save
+    page.locator("#id_work_order_ref").scroll_into_view_if_needed()
+    expect(shown).to_be_in_viewport()
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+    # Le champ où l'on écrit n'est jamais sous la photo, même quand le clavier déplace la page.
+    page.locator("#id_street").focus()
+    page.evaluate(
+        """() => {
+          window.scrollBy(0, document.activeElement.getBoundingClientRect().top - 100);
+          window.visualViewport.dispatchEvent(new Event('resize'));
+        }"""
+    )
+    page.wait_for_function(
+        """() => document.activeElement.getBoundingClientRect().top
+          > document.querySelector('.bon-view').getBoundingClientRect().bottom"""
+    )
+    page.get_by_text("Voir le bon", exact=True).click()
+    expect(shown).to_be_hidden()
+    page.go_back()
 
     page.get_by_role("link", name="Classer sans suite").click()
     page.get_by_label(re.compile("^Motif")).fill("Essai du passage au téléphone")

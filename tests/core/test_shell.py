@@ -14,7 +14,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.templatetags.shell import day_and_time, initials
+from apps.core.templatetags.shell import day_and_time
 from apps.interventions.context_processors import shell
 from tests import factories, files, pages
 
@@ -34,7 +34,7 @@ DIRECTION_LINKS = ("site_settings",)
 # « Employés » mène à la page des employés pour tout le bureau (lot F4, D-180).
 OFFICE_MENU = (
     ("home", "Tableau de bord"),
-    ("intake:inbox", "Bons régie / Demandes"),
+    ("intake:inbox", "Bons régie&nbsp;/ Demandes"),  # la barre oblique jamais seule à la ligne
     ("billing:tracking", "Interventions"),
     ("worksites:list", "Chantiers"),
     ("planning:month", "Planning"),
@@ -197,6 +197,57 @@ def test_current_section_is_marked(login_client, bureau):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("left", "marked"),
+    [
+        ("billing:tracking", "billing:tracking"),
+        ("billing:to_invoice", "billing:tracking"),
+        ("interventions:list", "intake:inbox"),
+        ("planning:week", "planning:month"),
+        ("home", "home"),
+    ],
+)
+def test_a_new_intervention_keeps_the_menu_where_one_was(login_client, bureau, left, marked):
+    """Recette, R05-11 : ouverte depuis « Suivi », « Nouvelle intervention » allumait « Bons
+    régie / Demandes » ; le menu reste sur la rubrique où « ‹ » ramène."""
+    client = login_client(bureau)
+    client.get(reverse(left))
+    nav = _nav(client.get(reverse("interventions:create")).content.decode())
+    found = re.findall(r'<a class="nav-link [^"]+" href="([^"]+)" aria-current="page"', nav)
+    assert found == [reverse(marked)]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("names", "tab"),
+    [
+        (
+            (
+                "intake:inbox",
+                "interventions:list",
+                "maintenance:list",
+                "directory:index",
+            ),
+            "interventions:list",
+        ),
+        (
+            ("planning:month", "planning:week", "planning:day", "planning:absences"),
+            "planning:month",
+        ),
+        (("billing:tracking", "worksites:list", "documents:list"), None),
+    ],
+)
+def test_the_bottom_tab_of_the_office_follows_its_section(login_client, bureau, names, tab):
+    """R-129 : « À planifier » s'allume sur toute sa rubrique, comme le menu (D-145) ; une rubrique
+    sans onglet n'en allume aucun."""
+    client = login_client(bureau)
+    for name in names:
+        tabs = _tabbar(client.get(reverse(name)).content.decode())
+        marked = re.findall(r'<a class="tab [^"]+" href="([^"]+)" aria-current="page"', tabs)
+        assert marked == ([reverse(tab)] if tab else []), name
+
+
+@pytest.mark.django_db
 def test_menu_badge_counts_orders_to_process(login_client, bureau):
     """Pastille du menu : bons à traiter (FR-028, spec 009) ; les traités ne comptent pas."""
     client = login_client(bureau)
@@ -274,10 +325,12 @@ def test_office_search_finds_an_invoiced_intervention(login_client, bureau):
     done = factories.intervention(bureau, description="Chauffe-eau d'essai")
     factories.force_status(done, "facturee")
     client = login_client(bureau)
+    row = f'href="{reverse("interventions:detail", args=[done.number])}"'
     found = client.get(reverse("billing:tracking"), {"etat": "toutes", "q": done.number})
-    assert f">{done.number}<" in found.content.decode()
+    assert row in found.content.decode()
+    # Le nombre cherché reste écrit dans les filtres choisis (R-20), sans rangée.
     default = client.get(reverse("billing:tracking"), {"q": done.number})
-    assert f">{done.number}<" not in default.content.decode()
+    assert row not in default.content.decode()
 
 
 @pytest.mark.django_db
@@ -334,18 +387,6 @@ def test_logo_replaces_the_name_that_screen_readers_still_get(
     assert '<img class="brand-logo"' in shown and 'alt=""' in shown
     assert f'<span class="brand-name visually-hidden">{name}</span>' in shown
     assert "brand-mark" not in shown
-
-
-def test_initials():
-    class Person:
-        def __init__(self, first="", last="", username=""):
-            self.first_name, self.last_name, self.username = first, last, username
-
-    assert initials(Person("Camille", "Exemple")) == "CE"
-    assert initials(Person("émile", "zola")) == "ÉZ"
-    assert initials(Person("Noé")) == "N"
-    assert initials(Person(username="bureau.demo")) == "BU"
-    assert initials(Person()) == "?"
 
 
 # --- Pages d'erreur dans le look (D-133) -------------------------------------------------------

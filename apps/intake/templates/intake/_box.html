@@ -1,0 +1,15 @@
+{% load texts %}{# Encadré « Bon reçu » de la fiche du bureau (décision 25 du plan commun, D-442) : le bon devenu la pièce jointe « Bon de travail », sa page et « Détacher ce bon ». Jamais sur la fiche du technicien. #}
+<section class="card order-box" aria-labelledby="bon-recu">
+  <div class="card-head"><h2 id="bon-recu" class="card-title i-file">{% if box.context.orders|length > 1 %}Bons reçus{% else %}Bon reçu{% endif %}</h2></div>
+  {% for order in box.context.orders %}
+    <div class="order-box-row">
+      <p><a href="{% url 'intake:detail' order.pk %}">{{ order.title }}</a><span class="hint">{% dot %}reçu le {{ order.received_at|date:"d.m.Y" }}</span></p>
+      <form method="post" action="{% url 'intake:detach' order.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="secondary">Détacher ce bon<span class="visually-hidden"> « {{ order.title }} »</span></button>
+      </form>
+      {% if order.effects %}<p class="hint order-box-effects">{{ order.effects|join:" " }}</p>{% endif %}
+    </div>
+  {% endfor %}
+  <p class="hint">« Détacher ce bon » le retire de cette intervention et le remet « À traiter », avec son fichier.</p>
+</section>

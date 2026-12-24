@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.seen import reopen
 
 from .models import MAX_LABEL, UsualSteps
 
@@ -17,7 +18,7 @@ DEFAULTS = ("Dépose", "Colonnes et dérivations", "Appareillage")
 MAX_STEPS = 10
 TOO_MANY = f"{MAX_STEPS} étapes au plus : retirez-en avant d'en ajouter."
 SEPARATOR = " · "
-RACED = "La liste vient d'être enregistrée par quelqu'un d'autre : rechargez la page."
+RACED = reopen("La liste vient d'être enregistrée par quelqu'un d'autre.")
 
 
 def split(text: str) -> list[str]:
@@ -40,9 +41,11 @@ def clean(text: str) -> list[str]:
     return found
 
 
-def labels() -> list[str]:
-    """Étapes proposées, dans l'ordre choisi ; la liste du client tant qu'aucune n'est réglée."""
-    row = UsualSteps.objects.filter(pk=1).first()
+def labels(*, lock: bool = False) -> list[str]:
+    """Étapes proposées, dans l'ordre choisi ; la liste du client tant qu'aucune n'est réglée.
+    ``lock`` : lue pour être corrigée, elle ne change plus jusqu'à la fin de la requête (D-661)."""
+    rows = UsualSteps.objects.filter(pk=1)
+    row = (rows.select_for_update() if lock else rows).first()
     return split(row.labels) if row else list(DEFAULTS)
 
 

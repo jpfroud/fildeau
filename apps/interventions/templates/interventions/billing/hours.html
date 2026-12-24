@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Heures · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -7,30 +8,22 @@
     {% include "interventions/_head_context.html" %}
   </div>
   {% include "interventions/billing/_invoiced.html" %}
+  {# Venu de « Travail déjà fait », ou sans heures encore : le formulaire d'abord, « Heures saisies » et « Durée comptée » dessous (recette R18-2). #}
+  {% if add_first %}{% include "interventions/billing/_hours_add.html" %}{% endif %}
   <section aria-labelledby="saisies">
     <h2 id="saisies">Heures saisies</h2>
     {% if entries %}
-      <div class="table-wrap">
-        <table>
-          <caption class="visually-hidden">Heures de l'intervention {{ intervention.number }}</caption>
-          <thead><tr><th scope="col">Intervenant</th><th scope="col">Jour</th><th scope="col">Heures</th><th scope="col">Saisi par</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-          <tbody>
-            {% for entry in entries %}
-              <tr>
-                <td>{{ entry.worker.display_name }}</td>
-                <td>{{ entry.day|date:"d.m.Y" }}</td>
-                <td>{{ entry.hours_label }}</td>
-                <td>{{ entry.entered_by.display_name }}</td>
-                <td class="row-actions">
-                  <a class="button secondary" href="{% url 'interventions:hours_correct' intervention.number entry.pk %}">Corriger<span class="visually-hidden"> {{ entry.worker.display_name }}, {{ entry.label }}</span></a>
-                  {% url 'interventions:hours_remove' intervention.number entry.pk as remove_url %}
-                  {% with label=entry.worker.display_name|add:", "|add:entry.label %}{% include "interventions/billing/_remove.html" with url=remove_url %}{% endwith %}
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {# La même liste que « Corriger le matériel » : en tableau, « Corriger » et « Retirer » sortaient du cadre au téléphone. #}
+      <ul class="attachments">
+        {% for entry in entries %}
+          <li>
+            <span class="name">{{ entry.worker.display_name }}{% dot %}{{ entry.label|unbroken }}<span class="hint">{% dot %}saisi par {{ entry.entered_by.display_name }}</span></span>
+            <a class="button secondary" href="{% url 'interventions:hours_correct' intervention.number entry.pk %}">Corriger<span class="visually-hidden"> {{ entry.worker.display_name }}, {{ entry.label }}</span></a>
+            {% url 'interventions:hours_remove' intervention.number entry.pk as remove_url %}
+            {% with label=entry.worker.display_name|add:", "|add:entry.label %}{% include "interventions/billing/_remove.html" with url=remove_url told=True %}{% endwith %}
+          </li>
+        {% endfor %}
+      </ul>
     {% else %}
       <p>Aucune heure saisie.</p>
     {% endif %}
@@ -40,9 +33,10 @@
   <section aria-labelledby="duree-comptee">
     <h2 id="duree-comptee">Durée comptée</h2>
     <dl class="ts-billable">
-      <div><dt>Heures saisies</dt><dd>{{ billable.entered_text|default:"Aucune heure" }}</dd></div>
-      <div><dt>Heures facturables</dt><dd>{{ billable.billable_text|default:"—" }}</dd></div>
-      <div><dt>Dépassement</dt><dd{% if billable.overrun %} class="ts-overrun"{% endif %}>{{ billable.overrun_text|default:"—" }}</dd></div>
+      {# « Total saisi » : le titre « Heures saisies » est déjà celui de la partie du dessus (A-F20). #}
+      <div><dt>Total saisi</dt><dd>{{ billable.entered_text|default:"Aucune heure" }}</dd></div>
+      {# Mots de la relecture du bureau (G17, D-443) : la règle de D-262 et D-267 ne change pas. #}
+      <div><dt>Durée à facturer</dt><dd>{{ billable.billable_text|default:"—" }}{% if billable.overrun %}<span class="ts-overrun">{{ billable.overrun_text }} de plus que prévu</span>{% endif %}</dd></div>
     </dl>
     {% if invoiced %}
       <p>Durée comptée : {{ billable.counted_text|default:"pas fixée" }}. Cette intervention est facturée : sa durée comptée ne change plus.</p>
@@ -57,33 +51,13 @@
     {% endif %}
   </section>
 
-  <section aria-labelledby="ajouter">
-    <h2 id="ajouter">Ajouter des heures</h2>
-    {% if form.fields.worker.queryset.exists %}
-      <form method="post" action="{% url 'interventions:hours' intervention.number %}" class="request-form" novalidate>
-        {% csrf_token %}
-        {% include "interventions/billing/_errors.html" %}
-        {{ form.version }}
-        <div class="field{% if form.worker.errors %} has-error{% endif %}">{{ form.worker.as_field_group }}</div>
-        <div class="field{% if form.day.errors %} has-error{% endif %}">{{ form.day.as_field_group }}</div>
-        <div class="field-row">
-          <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
-          <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
-        </div>
-        <div class="field{% if form.duration.errors %} has-error{% endif %}">{{ form.duration.as_field_group }}</div>
-        <div class="field check{% if form.outside_hours.errors %} has-error{% endif %}">{{ form.outside_hours.as_field_group }}</div>
-        <div class="actions"><button type="submit" class="cta i-plus">Ajouter les heures</button></div>
-      </form>
-    {% else %}
-      <p>Aucun intervenant n'est affecté : planifiez d'abord l'intervention.</p>
-    {% endif %}
-  </section>
+  {% if not add_first %}{% include "interventions/billing/_hours_add.html" %}{% endif %}
 
   {% if removed %}
     <section aria-labelledby="retirees">
       <h2 id="retirees">Heures retirées ou corrigées</h2>
       <ul class="plain-list">
-        {% for entry in removed %}<li class="removed">{{ entry.worker.display_name }} · {{ entry.label }} <span class="hint">· retirées le {{ entry.removed_at|date:"d.m.Y à H:i" }} par {{ entry.removed_by.display_name }}</span></li>{% endfor %}
+        {% for entry in removed %}<li class="removed">{{ entry.worker.display_name }}{% dot %}{{ entry.label }}<span class="hint">{% dot %}retirées le {{ entry.removed_at|date:"d.m.Y à H:i" }} par {{ entry.removed_by.display_name }}</span></li>{% endfor %}
       </ul>
     </section>
   {% endif %}

@@ -56,8 +56,13 @@ def usual_workers(intervention) -> list:
 
 def location_block(request, *, building=None, location=None) -> SafeString:
     """Bloc « Entretiens » de la fiche d'un lieu (FR-014) : ses entretiens actifs et suspendus,
-    « Ajouter un entretien » ; rien sur la fiche d'un immeuble ni pour qui n'est pas du bureau."""
-    if location is None or not getattr(request.user, "is_office", False):
+    « Ajouter un entretien » ; rien pour qui n'est pas du bureau. La fiche d'un immeuble montre ceux
+    de son adresse seule (une maison), qui n'a pas d'autre fiche (D-737), et rien d'autre."""
+    if not getattr(request.user, "is_office", False):
+        return SafeString("")
+    if location is None and building is not None:
+        location = building.locations.unspecified().first()
+    if location is None:
         return SafeString("")
     rules = (
         MaintenanceRule.objects.filter(location=location)

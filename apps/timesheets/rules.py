@@ -16,7 +16,9 @@ depuis minuit, sur des intervalles demi-ouverts [début, fin).
 4. Durées sans heures : entières « hors des heures » si le jour n'a pas de plage ou si elles
    portent la marque ; sinon « pendant les plages ».
 5. Total : base + hors des heures + heures notées, compté à 16 h au plus ; le surplus est
-   indiqué. « En plus » = total compté − journée de base.
+   indiqué. « Heures supplémentaires » = total compté − journée de base, qui s'arrête aux mêmes
+   16 h : des horaires absurdes, enregistrés avant d'être refusés (12 h par jour au plus,
+   ``apps/core/working_hours.py``), ne donnent jamais d'heures négatives (D-714).
 6. Aujourd'hui, la journée de base s'arrête à l'instant ; les saisies et les heures notées
    comptent entières, puisqu'elles sont enregistrées après coup.
 """
@@ -45,6 +47,8 @@ KINDS = (BEFORE_START, HOLIDAY, CLOSURE, OFF, ABSENCE, WORK)
 WORK_LABEL = "Travail"
 OFF_LABEL = "Non travaillé"
 BEFORE_START_LABEL = "Avant l'entrée"
+# Recette P50-1 (D-788) : avant « Heures suivies depuis le » (« Horaires »), rien n'est attendu.
+BEFORE_TRACKING_LABEL = "Avant le suivi des heures"
 HALF_ABSENCE = {
     AppointmentSlot.MATIN: "absence le matin",
     AppointmentSlot.APRES_MIDI: "absence l'après-midi",
@@ -98,6 +102,7 @@ class DayFacts:
     absence: str = ""  # moment de l'absence en vigueur (journée, matin, après-midi), ou vide
     absence_label: str = ""  # « Congé », « Formation » ou « Absence »
     before_start: bool = False
+    before_tracking: bool = False  # avant « Heures suivies depuis le » (recette P50-1)
     tracked: bool = True  # faux : compte désactivé ou qui n'intervient plus
     entries: tuple[Entry, ...] = ()
     overtime: int = 0
@@ -123,6 +128,11 @@ class DayCount:
     # Semaine validée : sa validation, et le calcul du moment pour l'écart (``days``).
     validation: object = field(default=None, compare=False, repr=False)
     live: DayCount | None = field(default=None, compare=False, repr=False)
+    # Plages de base du jour (arrêtées à l'instant pour aujourd'hui), puis les mêmes moins les
+    # heures d'intervention saisies, en minutes : la répartition entre chantiers (spec 024, R8) et
+    # ce que les interventions leur retirent (R17-1, D-683).
+    ranges: tuple[tuple[int, int], ...] = field(default=(), compare=False, repr=False)
+    free: tuple[tuple[int, int], ...] = field(default=(), compare=False, repr=False)
 
     @property
     def extra(self) -> int:
@@ -191,6 +201,21 @@ def _overlap(first: list[tuple[int, int]], second: list[tuple[int, int]]) -> int
     )
 
 
+def _without(ranges, holes) -> list[tuple[int, int]]:
+    """Les plages moins les trous ; plages et trous triés, sans chevauchement entre eux."""
+    found = []
+    for start, end in ranges:
+        for hole_start, hole_end in holes:
+            if hole_end <= start or hole_start >= end:
+                continue
+            if hole_start > start:
+                found.append((start, hole_start))
+            start = max(start, hole_end)
+        if start < end:
+            found.append((start, end))
+    return found
+
+
 def _clipped(ranges: list[tuple[int, int]], now: int | None) -> list[tuple[int, int]]:
     if now is None:
         return ranges
@@ -212,6 +237,7 @@ def planned_ranges(facts: DayFacts) -> list[tuple[int, int]]:
     """Plages de base du jour, avant l'arrêt à l'instant d'aujourd'hui."""
     if (
         facts.before_start
+        or facts.before_tracking
         or facts.holiday
         or facts.closure
         or facts.hours is None
@@ -229,6 +255,8 @@ def kind_of(facts: DayFacts) -> tuple[str, str]:
     """Type du jour et son libellé, dans l'ordre de research.md R2."""
     if facts.before_start:
         return BEFORE_START, BEFORE_START_LABEL
+    if facts.before_tracking:
+        return BEFORE_START, BEFORE_TRACKING_LABEL
     if facts.holiday:
         return HOLIDAY, f"Férié · {facts.holiday}"
     if facts.closure:
@@ -273,6 +301,8 @@ def count_day(facts: DayFacts) -> DayCount:
     covered = _merged(covered)
     timed = _merged((item.start, item.end) for item in facts.entries if item.start is not None)
     inside = _overlap(timed, planned)
+    ranges = () if facts.future else tuple(_clipped(planned, facts.now))
+    free = tuple(_without(ranges, timed))
     outside = _length(timed) - _overlap(timed, covered)
     for item in facts.entries:
         if item.start is not None:
@@ -287,13 +317,15 @@ def count_day(facts: DayFacts) -> DayCount:
         day=facts.day,
         kind=kind,
         label=label,
-        base=base,
+        base=min(base, MAX_COUNTED),
         inside=inside,
         outside=outside,
         overtime=facts.overtime,
         total=total,
         surplus=raw - total,
         items=_items(facts),
+        ranges=ranges,
+        free=free,
     )
 
 
@@ -368,12 +400,13 @@ def snapshot(days: list[DayCount], *, hours_set: bool, holidays_known: bool) -> 
 
 
 def from_snapshot(entry: dict) -> DayCount:
-    """Un jour du relevé (version 1 ; une version future devra lire les précédentes)."""
+    """Un jour du relevé (version 1 ; une version future devra lire les précédentes). Une base
+    gardée avant D-714 se lit avec la même limite que le calcul ; le relevé n'est pas réécrit."""
     return DayCount(
         day=date.fromisoformat(entry["day"]),
         kind=entry["kind"],
         label=entry["label"],
-        base=int(entry["base"]),
+        base=min(int(entry["base"]), MAX_COUNTED),
         inside=int(entry["inside"]),
         outside=int(entry["outside"]),
         overtime=int(entry["overtime"]),

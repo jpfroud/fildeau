@@ -1,20 +1,25 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell texts %}
 {% block title %}Dépôt{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   <h1 class="page-title i-box">Dépôt</h1>
   {# Liste du dépôt au style « Employés » (s1-16, FR-004) : onglets de la rubrique (Articles, Familles, Mouvements, D-144), recherche en tête (la recherche du haut s'efface, D-140), « Nouvel article », « J'ai pris » pour qui va aussi sur le terrain ; filtres avec leur nombre ; rangées par famille. Aucun prix (FR-027). #}
-  <div class="list-bar">
+  <div class="list-bar stock-list-bar">
     {% section_tabs %}
     {% include "core/_list_search.html" with label="Rechercher un article" placeholder="Rechercher un article…" %}
-    <a class="button i-plus" href="{% url 'stock:article_new' %}">Nouvel article</a>
+    {# Depuis une famille, elle est déjà choisie dans le formulaire (R51-8). #}
+    <a class="button i-plus" href="{% url 'stock:article_new' %}{% if family %}?famille={{ family.pk }}{% endif %}">Nouvel article</a>
     {% if field %}<a class="button secondary i-box" href="{% url 'stock:take' %}">J'ai pris</a>{% endif %}
   </div>
+  {% if family %}<p class="stock-family-chosen">Famille « {{ family.name }} »{% dot %}<a href="{{ all_families_url }}">Toutes les familles</a></p>{% endif %}
   <nav class="filter-links stock-filters" aria-label="Filtrer les articles">
-    {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
+    {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count|count_text }})</a>{% endfor %}
   </nav>
+  {# « À racheter » est la liste des achats : elle s'imprime (G3), sur une feuille faite pour le papier (D-691). #}
+  {% if sheet %}<p class="stock-print"><button type="button" class="secondary" data-print>Imprimer la liste</button></p>{% include "stock/_shopping_list.html" %}{% endif %}
   {% if groups %}
+    {% include "interventions/billing/_pages.html" with at_top=True %}
     {% for family, items in groups %}
       <section class="stock-family" aria-labelledby="stock-family-{{ family.pk }}">
         <h2 id="stock-family-{{ family.pk }}" class="stock-family-title">{{ family.name }}</h2>
@@ -23,12 +28,15 @@
         </ul>
       </section>
     {% endfor %}
-    {% include "stock/_pages.html" %}
+    {% include "interventions/billing/_pages.html" %}
+  {# Liste vide (B-F13) : une carte, l'icône du dépôt, une phrase, puis l'action suivante. #}
   {% elif search %}
-    <p>Aucun article ne correspond à « {{ search }} ».</p>
-  {% elif filter == "tous" %}
-    <p>Aucun article pour l'instant : ajoutez le premier avec « Nouvel article ».</p>
+    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun article ne correspond à « {{ search }} ».</p><a class="button secondary" href="{{ clear_search_url }}">Effacer la recherche</a></div>
+  {% elif filter != "tous" %}
+    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>{% if filter == "a-racheter" %}Aucun article à racheter.{% elif filter == "negatif" %}Aucun article en stock négatif.{% else %}Aucun article archivé.{% endif %}</p><a class="button secondary" href="{{ all_filters_url }}">Voir tous les articles</a></div>
+  {% elif family %}
+    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun article dans la famille « {{ family.name }} ».</p><a class="button secondary" href="{% url 'stock:article_new' %}?famille={{ family.pk }}">Nouvel article</a></div>
   {% else %}
-    <p>Aucun article à afficher.</p>
+    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun article pour l'instant.</p><a class="button secondary" href="{% url 'stock:article_new' %}">Nouvel article</a>{% include "core/_import_link.html" with kind="articles" %}</div>
   {% endif %}
 {% endblock %}

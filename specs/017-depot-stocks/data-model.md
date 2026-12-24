@@ -35,11 +35,11 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 | Champ | Type | Règles |
 |---|---|---|
 | `article` | clé vers `Article` (`PROTECT`) | |
-| `kind` | choix : `start` (stock de départ), `take` (prise), `cancel` (prise annulée), `entry` (entrée), `count` (inventaire) | contrainte des valeurs |
+| `kind` | choix : `start` (stock de départ), `take` (prise), `cancel` (prise annulée), `entry` (entrée), `count` (inventaire), `unit` (unité changée, D-693) | contrainte des valeurs |
 | `quantity` | décimal signé | `take` < 0 ; `cancel` > 0 ; `entry` > 0 ; `start` ≥ 0 ; `count` : l'écart (signé, 0 permis) |
 | `unit` | texte, 20 au plus | unité de l'article au moment du mouvement |
-| `balance` | décimal signé | stock après le mouvement (inventaire : la quantité comptée) |
-| `note` | texte, 200 au plus, vide permis | entrée et inventaire |
+| `balance` | décimal signé | stock après le mouvement (inventaire et unité changée : la quantité comptée) |
+| `note` | texte, 200 au plus, vide permis | entrée et inventaire ; unité changée : l'ancien stock avec son unité (« 4 m ») |
 | `actor` | compte (`PROTECT`) | |
 | `created_at` | moment | |
 | `intervention` | clé vers `interventions.Intervention` (`PROTECT`), à vide permis | prise seulement |
@@ -67,7 +67,7 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 - Colonne `stock_article` : clé vers `stock.Article`, à vide permis, `SET_NULL`, sans nom inverse.
 - Index unique partiel : (`recipient`) quand `kind = stock_taken` et `read_at` vide (une ligne de prises non lue par personne, D-293).
 - Étiquette de l'appareil : `fildeau-<id>-<nombre>` pour `stock_taken`, comme pour les messages d'un groupe (types regroupés `GROUPED`) : chaque prise alerte (revue R5).
-- Textes de la cloche (enregistrés à la création, ni prix ni adresse) : « Prise au dépôt : 2 pce Joint 40 mm (Lou F.) », « 3 prises au dépôt » ; « À racheter : Joint 40 mm, 4 pce », « Stock négatif : Joint 40 mm, −2 pce ». Appareil : « Prise au dépôt », « Stock à racheter ».
+- Textes de la cloche (enregistrés à la création, ni prix ni adresse) : « Prise au dépôt : 2 pce Joint 40 mm (Lou F.) », « 3 prises au dépôt », « 3 prises au dépôt, et 2 annulées » (D-686 ; table de liens `stock_takes` vers les prises annoncées) ; « À racheter : Joint 40 mm, il en reste 4 (seuil 5) », « Stock négatif : Joint 40 mm, −2 pce », tenus à jour tant que la ligne n'est pas lue (D-687). Appareil : « Prise au dépôt », « Stock à racheter ».
 
 ## Journal (`core.AuditEntry`, aucune table de plus)
 
@@ -79,4 +79,4 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 ## Transitions
 
 - Article : actif ⇄ archivé (archiver, réactiver) ; jamais supprimé.
-- Prise : enregistrée → annulée (par son auteur le jour même, ou par le retrait de sa ligne par son auteur sur l'écran « Matériel », règles de la V1, sans limite de jour) ; une seule fois. Une prise peut aussi rester « Prise » avec sa ligne retirée (ligne corrigée ou retirée par le bureau, retirée par la version d'avant pendant un retour arrière ou la mise en ligne, unité de l'article changée depuis la prise, remise qui ferait sortir le stock des bornes) : elle ne s'annule plus (FR-017).
+- Prise : enregistrée → annulée (par son auteur le jour même, ou par le retrait de sa ligne par son auteur sur l'écran « Matériel », règles de la V1, le jour même aussi, D-689) ; une seule fois. Une prise peut aussi rester « Prise » avec sa ligne retirée (ligne corrigée ou retirée par le bureau, retirée par la version d'avant pendant un retour arrière ou la mise en ligne, unité de l'article changée depuis la prise, remise qui ferait sortir le stock des bornes) : elle ne s'annule plus (FR-017).

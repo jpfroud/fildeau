@@ -1,16 +1,25 @@
 {% extends "base.html" %}
 {% load shell %}
-{% block title %}Étapes des chantiers{% endblock %}
+{% block title %}Étapes habituelles des chantiers{% endblock %}
 {% block content %}
-  <h1 class="page-title i-gear">Paramètres</h1>
-  {# Onglet de la rubrique « Paramètres » (lot L5, rang 10, D-485) : le Bureau ne voit que celui-ci, la Direction tous (D-345). #}
-  <div class="list-bar">{% section_tabs %}</div>
-  <form method="post" class="card stack ws-usual" novalidate>
-    {% csrf_token %}
-    <div class="card-head"><h2 class="card-title i-helmet">Étapes habituelles des chantiers</h2></div>
-    <p>« Nouveau chantier » les propose dans cet ordre, avec leurs dates à remplir sur le même écran : une étape est créée quand elle a ses dates, les autres restent proposées sur la fiche. Les étapes déjà créées ne changent pas.</p>
-    {% if form.errors %}<div class="errors" role="alert"><p>La liste n'est pas enregistrée : corrigez l'élément signalé.</p></div>{% endif %}
-    <div class="field{% if form.labels.errors %} has-error{% endif %}">{{ form.labels.as_field_group }}</div>
-    <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
+  {# Onglet de la rubrique « Paramètres » (lot L5, rang 10, D-485) : la Direction a tous les onglets (D-345). Le Bureau n'a que celui-ci : pas d'onglet seul, mais le titre et la flèche de retour (relecture iOS R-127, D-539). #}
+  {% if alone %}
+    <div class="page-head">
+      <a class="back" href="{% url 'worksites:list' %}"><span class="visually-hidden">Retour aux chantiers</span></a>
+      <h1 class="i-gear">Étapes habituelles des chantiers</h1>
+    </div>
+  {% else %}
+    <h1 class="page-title i-gear">Paramètres</h1>
+    <div class="list-bar">{% section_tabs %}</div>
+  {% endif %}
+  <form method="post" class="card stack set-split" novalidate>
+    {% csrf_token %}{{ form.seen }}
+    {% if not alone %}<div class="card-head"><h2 class="card-title i-helmet">Étapes habituelles des chantiers</h2></div>{% endif %}
+    {% include "core/_form_refused.html" with told="La liste n'est pas enregistrée : corrigez l'élément signalé." %}
+    <div class="set-help"><p>« Nouveau chantier » les propose dans cet ordre, avec leurs dates à remplir sur le même écran&nbsp;: une étape est créée quand elle a ses dates, les autres restent proposées sur la fiche. Les étapes déjà créées ne changent pas.</p></div>
+    <div class="set-fields">
+      <div class="field{% if form.labels.errors %} has-error{% endif %}">{{ form.labels.as_field_group }}</div>
+      <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
+    </div>
   </form>
 {% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load texts %}
+{% block title %}Échéances{% endblock %}
+{% block content %}
+  {# Toutes les échéances (recette R26-3, D-829) : étapes à finir, offres à rendre et entretiens en retard, en retard d'abord ; « Voir tout » du tableau de bord. #}
+  <div class="page-head">
+    <a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>
+    <h1 class="i-calendar">Échéances</h1>
+  </div>
+  {% if lines %}
+    <p class="hint">Les étapes à finir, les offres à rendre et les entretiens en retard. Les plus urgentes d'abord.</p>
+    <ul class="dash-rows ws-deadline-rows ws-deadline-page">
+      {% for line in lines %}
+        <li>
+          {% include "worksites/_deadline_row.html" %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="card empty-state"><span class="row-icon i-calendar" aria-hidden="true"></span><p>Aucune échéance à venir ni en retard.</p></div>
+  {% endif %}
+{% endblock %}

@@ -11,6 +11,7 @@ from django.urls import reverse
 
 from apps.chat import services as chat
 from apps.chat.models import Group, Membership, Message
+from apps.chat.templatetags.chat import split_name
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -35,8 +36,12 @@ def test_his_list_shows_only_the_groups_of_his_worksites(
     subcontractor_client, his_group, other_group
 ):
     page = subcontractor_client.get(reverse("chat:groups")).content.decode()
-    assert his_group.name in page
-    assert other_group.name not in page
+    # R-6 : le nom du chantier d'abord, son numéro à part ; chacun cherché seul.
+    his_title, his_number = split_name(his_group.name)
+    assert his_number and his_title in page and his_number in page
+    other_title, other_number = split_name(other_group.name)
+    assert other_title not in page
+    assert not other_number or other_number not in page
 
 
 def test_another_group_its_messages_and_files_are_refused(
@@ -51,6 +56,7 @@ def test_another_group_its_messages_and_files_are_refused(
         ("chat:members", [other_group.pk], {}),
         ("chat:file", [item.pk], {}),
         ("chat:thumb", [item.pk], {}),
+        ("chat:photo_open", [item.pk], {}),
         ("chat:conversation", [other_group.pk + 1000], {}),
     ]
     for name, args, params in reads:
@@ -62,8 +68,10 @@ def test_another_group_its_messages_and_files_are_refused(
         ("chat:mute", [other_group.pk], {"muted": "1"}),
         ("chat:members", [other_group.pk], {"action": "remove", "user": technicien.pk}),
         ("chat:retract", [other_group.pk, message.pk], {}),
+        ("chat:thumbs_up", [other_group.pk, message.pk], {"pouce": "1"}),
         # Un message d'un autre groupe sous l'adresse de son groupe : refusé de même.
         ("chat:retract", [his_group.pk, message.pk], {}),
+        ("chat:thumbs_up", [his_group.pk, message.pk], {"pouce": "1"}),
     ]
     for name, args, data in writes:
         response = subcontractor_client.post(reverse(name, args=args), data)

@@ -127,6 +127,8 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
+    # Témoin d'un export, retiré à l'arrivée du fichier (recette R22-10, D-822).
+    "apps.core.middleware.ExportMarkMiddleware",
     # Celui de Django, sauf qu'une requête passive (pastille) ne prolonge pas la session (R17).
     "apps.accounts.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -146,6 +148,8 @@ MIDDLEWARE = [
     "apps.accounts.middleware.TwoFactorPolicyMiddleware",
     # Liste fermée du sous-traitant (lot F11, D-306) : après le mot de passe et l'activation.
     "apps.subcontractors.scope.SubcontractorScopeMiddleware",
+    # Après les comptes et leurs droits : la page d'erreur porte leur menu (R28-3).
+    "apps.core.middleware.WrongGestureMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
 ]
@@ -172,6 +176,8 @@ TEMPLATES = [
                 # Cloche et pastille des groupes de discussion, en une lecture (spec 012).
                 "apps.notifications.context_processors.bell",
             ],
+            # « 0 article » : le pluriel du français remplace celui de Django (D-770).
+            "builtins": ["apps.core.templatetags.french"],
         },
     },
 ]
@@ -199,6 +205,8 @@ AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
     # Limites par compte et par adresse, avant toute vérification du mot de passe (T111).
     "apps.accounts.limits.LoginLimitsBackend",
+    # Compte désactivé : reconnu après son mot de passe, pour dire pourquoi il n'entre pas (D-722).
+    "apps.accounts.auth.ClosedAccountBackend",
     "django.contrib.auth.backends.ModelBackend",
 ]
 
@@ -249,14 +257,16 @@ SILENCED_SYSTEM_CHECKS = [
     "security.W021",  # preload volontairement absent
 ]
 
-# django-axes : 5 échecs pour un même compte depuis une même origine → refus pendant 15 minutes
-# après le dernier échec.
+# django-axes : 5 échecs pour un même compte depuis une même origine → refus pendant 15 minutes.
+# Un essai pendant ce temps est refusé sans rien vérifier et ne le prolonge pas (D-712).
 AXES_ENABLED = True
+AXES_HANDLER = "apps.accounts.limits.LoginHandler"
 AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_RESET_ON_SUCCESS = True
-AXES_LOCKOUT_TEMPLATE = "accounts/lockout.html"
+AXES_LOCKOUT_CALLABLE = "apps.accounts.views.locked_out"
 # Une adresse IPv6 compte pour son bloc /64 (apps.core.http.client_network).
 AXES_CLIENT_IP_CALLABLE = "apps.core.http.client_network"
 AXES_USERNAME_CALLABLE = "apps.accounts.auth.axes_username"
@@ -267,8 +277,8 @@ AXES_ENABLE_ACCESS_FAILURE_LOG = False
 AXES_VERBOSE = False
 
 # Limites plus larges, comptées sur les mêmes tentatives (apps.accounts.limits, T111) :
-# au-delà, connexion refusée jusqu'à 15 minutes après le dernier échec, sauf depuis un
-# navigateur où le compte s'est déjà connecté (cookie d'appareil, valable 90 jours).
+# au-delà, connexion refusée 15 minutes au plus, sauf depuis un navigateur où le compte s'est
+# déjà connecté (cookie d'appareil, valable 90 jours).
 LOGIN_FAILURES_PER_ACCOUNT = 10
 LOGIN_FAILURES_PER_ADDRESS = 30
 LOGIN_DEVICE_AGE = timedelta(days=90)
@@ -283,7 +293,8 @@ STATIC_ROOT = Path(os.environ.get("FILDEAU_STATIC_ROOT", BASE_DIR / "staticfiles
 MEDIA_ROOT = Path(os.environ.get("FILDEAU_MEDIA_ROOT", BASE_DIR / "media"))
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    # WhiteNoise, avec nos feuilles de style sans leurs commentaires (D-741).
+    "staticfiles": {"BACKEND": "apps.core.static_storage.LightManifestStorage"},
 }
 # Mémoire de chaque processus, rien sur le disque. « vignettes » : les vignettes des photos du
 # terrain (D-147), faites une fois par le serveur ; 300 au plus, environ 40 ko chacune.

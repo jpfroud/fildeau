@@ -12,13 +12,16 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.core import back
 from apps.core.models import AuditEntry
 from apps.core.policies import access_policy
+from apps.core.seen import sentences
 
-from . import billing, corrections, fieldwork, services, sites, tracking
+from . import billing, corrections, extensions, fieldwork, services, sites, tracking, visits
 from .access import interventions_visible_to
 from .counted import billable
 from .forms_billing import (
@@ -33,9 +36,9 @@ from .forms_billing import (
 )
 from .forms_field import UNITS
 from .models import AttachmentKind, Intervention, MaterialLine, Status, TimeEntry, duration_label
+from .planning import name_order
 from .services import StaleVersionError
-from .views import URGENT_FIRST, visible_intervention
-from .views_planning import with_workers
+from .views import URGENT_FIRST, visible_intervention, with_workers
 
 office = access_policy("office")
 
@@ -53,6 +56,7 @@ def _page(request, queryset, size):
 
 @office
 @require_GET
+@back.remembered("Retour à « À facturer »")
 def to_invoice(request):
     """Exactement les « Terminée » : urgentes d'abord, puis les plus anciennes (D-049) ; lignes
     partagées avec le tableau « À facturer » (lot F15, ``billing.ready_to_invoice``)."""
@@ -60,7 +64,11 @@ def to_invoice(request):
     page = _page(request, interventions, PAGE_SIZE)
     # Heures facturables et dépassement : au bureau seulement (lot F6, FR-019, FR-020).
     found = billing.invoice_rows(page.object_list)
-    rows = [(row.intervention, row.total, row.hours) for row in found]
+    # Du matériel ou une photo ajoutés après la signature (recette R60-1, D-809) : une marque.
+    added = visits.added_since(page.object_list)
+    rows = [
+        (row.intervention, row.total, row.hours, added.get(row.intervention.pk)) for row in found
+    ]
     context = {"page": page, "rows": rows, **tracking.search_context(text)}
     if not text and page.number == 1:
         # Chantiers terminés sans référence de facture, en tête (lot F5, FR-060).
@@ -70,49 +78,53 @@ def to_invoice(request):
 
 @office
 @require_GET
+@back.remembered("Retour à « À reprogrammer »")
 def to_reschedule(request):
     """Exactement les « À poursuivre » : urgentes d'abord, puis les plus anciennes (D-049)."""
     interventions = with_workers(
         interventions_visible_to(request.user)
         .filter(status=Status.A_POURSUIVRE)
         .annotate(intervention_date=tracking.INTERVENTION_DATE)
-        .select_related("location__building", "continue_photo")
+        .select_related("requester", "location__building", "continue_photo")
         .order_by(URGENT_FIRST, "intervention_date", "created_at", "pk")
     )
     interventions, text = tracking.searched(interventions, request.GET)
     page = _page(request, interventions, PAGE_SIZE)
-    context = {"page": page, **tracking.search_context(text)}
+    context = {
+        "page": page,
+        "urgent_states": extensions.urgent_states(page.object_list),
+        **tracking.search_context(text),
+    }
     return render(request, "interventions/billing/to_reschedule.html", context)
 
 
 @office
 @require_GET
+@back.remembered("Retour au suivi")
 def tracking_page(request):
     """Vue de suivi filtrable (US5-7, D-050) ; aucune liste si un filtre est invalide."""
     result = tracking.tracked(request.GET, queryset=interventions_visible_to(request.user))
     page = rows = None
     if result.interventions is not None:
-        page = _page(request, result.interventions, PAGE_SIZE)
+        # Les intervenants de chaque ligne (colonne « Intervenant », N-G11), lus avec la page.
+        page = _page(request, with_workers(result.interventions), PAGE_SIZE)
         rows = [(intervention, tracking.row(intervention)) for intervention in page.object_list]
     params = request.GET.copy()
     params.pop("page", None)
-    # Lot L5 (I-4) : la même liste sans le filtre d'immeuble ou de lieu venu d'une fiche.
-    elsewhere = params.copy()
-    for name in ("immeuble", "lieu"):
-        elsewhere.pop(name, None)
     context = {
         "tracking": result,
         "listed": page is not None,
         "page": page,
         "rows": rows,
-        "columns": tracking.COLUMNS,
+        "columns": tracking.PAGE_COLUMNS,
         "query": params.urlencode(),
-        "elsewhere": elsewhere.urlencode(),
+        # Urgence ouverte à côté de l'état (N-G10) : lue une fois pour la page.
+        "urgent_states": extensions.urgent_states(page.object_list if page else []),
     }
     return render(request, "interventions/billing/tracking.html", context)
 
 
-# Statut et facturation ----------------------------------------------------------------------
+# État et facturation ------------------------------------------------------------------------
 
 
 def _keep(form, intervention, error) -> None:
@@ -136,6 +148,11 @@ def _status_page(request, intervention, posted=None, lost=None):
         "forms": forms,
         "lost": lost,
         "reschedule": intervention.status == Status.A_POURSUIVRE,
+        # Ce qui s'est ajouté au rapport signé (D-809) ; un refus le dit déjà dans sa phrase.
+        "added": billing.added_to_invoice(intervention) if posted is None else None,
+        # Pourquoi « Facturée » n'est pas encore là (N-G15, D-596).
+        "billing_later": intervention.status
+        in {Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE},
     }
     return render(request, "interventions/billing/status.html", context)
 
@@ -176,7 +193,7 @@ class Lost:
 @office
 @require_http_methods(["GET", "POST"])
 def status(request, number):
-    """« Statut et facturation » : transitions du bureau (D-044 à D-046, D-048)."""
+    """« État et facturation » : transitions du bureau (D-044 à D-046, D-048)."""
     intervention = visible_intervention(request, number)
     if request.method == "GET":
         return _status_page(request, intervention)
@@ -220,10 +237,6 @@ def _corrected(request, intervention, text) -> None:
         messages.warning(request, corrections.BEXIO_REMINDER)
 
 
-def _duration_text(minutes) -> str:
-    return f"{minutes // 60}:{minutes % 60:02d}" if minutes else ""
-
-
 def _line_or_list(request, model, intervention, line_id, gone, name):
     """Ligne de cette intervention (404 sinon) ; une ligne retirée renvoie à la liste."""
     line = get_object_or_404(model, pk=line_id, intervention=intervention)
@@ -234,20 +247,19 @@ def _line_or_list(request, model, intervention, line_id, gone, name):
 
 
 def _counted_form(intervention, data=None) -> CountedForm:
-    minutes = intervention.counted_minutes
-    initial = {
-        "version": intervention.version,
-        "counted": duration_label(minutes) if minutes else "",
-    }
+    initial = {"version": intervention.version, "counted": intervention.counted_minutes}
     return CountedForm(data, initial=initial)
 
 
-def _hours_page(request, intervention, form, counted_form=None):
+def _hours_page(request, intervention, form, counted_form=None, *, done_work=False):
     entries = list(intervention.time_entries.select_related("worker", "entered_by", "removed_by"))
     kept = [entry for entry in entries if not entry.is_removed]
     context = {
         "intervention": intervention,
         "form": form,
+        # Venu de « Travail déjà fait », ou rien encore à corriger : ajouter d'abord (R18-2).
+        "done_work": done_work,
+        "add_first": done_work or not kept,
         "entries": kept,
         "removed": [entry for entry in entries if entry.is_removed],
         "invoiced": intervention.status == Status.FACTUREE,
@@ -261,12 +273,23 @@ def _hours_page(request, intervention, form, counted_form=None):
 @office
 @require_http_methods(["GET", "POST"])
 def hours(request, number):
-    """« Corriger les heures » : la liste, et des heures ajoutées par le bureau (D-047)."""
+    """« Corriger les heures » : la liste, et des heures ajoutées par le bureau (D-047).
+
+    ``?fait=1`` vient de « Travail déjà fait » (recette R18-2) : le formulaire en tête, le jour,
+    le début, la fin et la première personne sans heures déjà remplis ; après l'ajout, la
+    suivante, tant qu'il en reste."""
     intervention = visible_intervention(request, number)
+    done_work = request.GET.get("fait") == "1"
+    initial = {"version": intervention.version}
+    first = intervention.appointment_start_date
+    if first is not None and first <= timezone.localdate():
+        initial["day"] = first  # le jour du rendez-vous, déjà mis (constat R42-3, D-841)
+    if done_work and request.method == "GET":
+        initial |= _done_work_initial(intervention)
     form = OfficeHoursForm(
         request.POST or None,
         workers=corrections.eligible_workers(intervention),
-        initial={"version": intervention.version},
+        initial=initial,
     )
     if request.method == "POST" and form.is_valid():
         try:
@@ -284,8 +307,36 @@ def hours(request, number):
             form.add_error(None, error)
         else:
             _corrected(request, intervention, "Heures ajoutées.")
-            return redirect("interventions:hours", number=number)
-    return _hours_page(request, intervention, form)
+            target = reverse("interventions:hours", kwargs={"number": number})
+            if done_work and _without_hours(intervention):
+                target += "?fait=1"
+            return redirect(target)
+    return _hours_page(request, intervention, form, done_work=done_work)
+
+
+def _without_hours(intervention) -> list:
+    """Les intervenants de l'intervention qui n'ont encore aucune heure, dans l'ordre des noms."""
+    with_hours = set(
+        intervention.time_entries.filter(removed_at__isnull=True).values_list(
+            "worker_id", flat=True
+        )
+    )
+    workers = (a.worker for a in intervention.assignments.select_related("worker"))
+    return sorted((w for w in workers if w.pk not in with_hours), key=name_order)
+
+
+def _done_work_initial(intervention) -> dict:
+    """Le rendez-vous du travail déjà fait : son premier jour, ses heures précises s'il en a,
+    et la première personne sans heures (recette R18-2)."""
+    initial = {
+        "day": intervention.appointment_start_date,
+        "start_time": intervention.start_time,
+        "end_time": intervention.end_time,
+    }
+    waiting = _without_hours(intervention)
+    if waiting:
+        initial["worker"] = waiting[0].pk
+    return {key: value for key, value in initial.items() if value is not None}
 
 
 @office
@@ -352,7 +403,7 @@ def hours_correct(request, number, entry_id):
         "day": entry.day,
         "start_time": entry.start_time,
         "end_time": entry.end_time,
-        "duration": _duration_text(entry.duration_minutes),
+        "duration": entry.duration_minutes,
         "outside_hours": entry.outside_hours,
     }
     form = OfficeHoursCorrectionForm(request.POST or None, initial=initial)
@@ -366,7 +417,7 @@ def hours_correct(request, number, entry_id):
                 **form.times(),
             )
         except corrections.LineGoneError as gone:
-            messages.error(request, " ".join(gone.messages))
+            messages.error(request, sentences(gone.messages))
             return redirect("interventions:hours", number=number)
         except StaleVersionError as stale:
             intervention = visible_intervention(request, number)
@@ -394,7 +445,7 @@ def _removal(request, number, remove, done) -> None:
         remove(intervention, actor=request.user, version=form.cleaned_data["version"])
     except ValidationError as error:
         # Ligne retirée ou corrigée entre-temps, ou intervention changée : rien n'est fait.
-        messages.error(request, " ".join(error.messages))
+        messages.error(request, sentences(error.messages))
     else:
         _corrected(request, intervention, done)
 
@@ -482,7 +533,7 @@ def material_correct(request, number, line_id):
                 label=data["label"],
             )
         except corrections.LineGoneError as gone:
-            messages.error(request, " ".join(gone.messages))
+            messages.error(request, sentences(gone.messages))
             return redirect("interventions:material", number=number)
         except StaleVersionError as stale:
             intervention = visible_intervention(request, number)
@@ -555,8 +606,9 @@ def report(request, number):
 
 ACTIONS = {
     "intervention.create": "Demande créée",
+    "intervention.import": "Importée",  # lot L7 (D-476) : intervention sans bon importée
     "intervention.update": "Modification",
-    "intervention.status": "Changement de statut",
+    "intervention.status": "Changement d'état",  # « État », jamais « Statut »
     "intervention.appointment": "Rendez-vous",
     "assignment.add": "Intervenant ajouté",
     "assignment.remove": "Intervenant retiré",
@@ -573,6 +625,7 @@ ACTIONS = {
     "attachment.visibility": "Visibilité d'une pièce jointe",
     "attachment.remove": "Pièce jointe retirée",
     "export.report_pdf": "Rapport PDF produit",  # L5, D-056
+    "export.report_sent": "Rapport envoyé",  # « Envoyer le rapport » (rang 9, D-469)
     "visit.record": "Passage enregistré",  # F1, D-191 : issue, preuve et empreintes
     "attachment.label": "Étiquette d'une photo",  # F1, D-197
     # Urgences (spec 004, D-217) : écrites par l'app des notifications, lues ici.
@@ -598,9 +651,10 @@ ACTIONS = {
     "bexio.contact_create": "Contact créé dans bexio",
     "bexio.draft": "Facture préparée dans bexio",
     "bexio.invoiced": "Facturée d'après bexio",
+    "bexio.seen": "Écart avec la facture bexio vu",
 }
 FIELDS = {
-    "status": "Statut",
+    "status": "État",
     "counted_minutes": "Durée comptée",
     "report": "Compte rendu",
     "invoice_ref": "Référence de facture",
@@ -631,16 +685,41 @@ class JournalRow:
     field: str
     old: str
     new: str
+    prints: tuple[str, ...] = ()
+
+
+# Une action qui nomme déjà son champ ne le redit pas (relecture de l'iPhone : « Rendez-vous ·
+# Rendez-vous », « Changement d'état · État ») : la cellule reste vide, et son « · » avec elle.
+SAYS_ITS_FIELD = {
+    ("intervention.status", "status"),
+    ("intervention.appointment", "appointment"),
+    ("visit.record", "visit"),
+    ("assignment.add", "worker"),
+    ("assignment.remove", "worker"),
+}
+
+
+def _prints(text: str) -> tuple[str, tuple[str, ...]]:
+    """Les empreintes d'un passage (« récapitulatif SHA-256 … ») restent dans la base et le PDF ;
+    à l'écran, elles se replient sous « Empreintes » (liste t1, V10)."""
+    parts = text.split(" · ")
+    prints = tuple(part for part in parts if "SHA-256 " in part)
+    if not prints:
+        return text, ()
+    return " · ".join(part for part in parts if "SHA-256 " not in part), prints
 
 
 def journal_row(entry) -> JournalRow:
+    said = (entry.action, entry.field) in SAYS_ITS_FIELD
+    new, prints = _prints(entry.new_value)
     return JournalRow(
         at=timezone.localtime(entry.at),
         who=entry.actor.display_name if entry.actor else "Système",
         action=ACTIONS.get(entry.action, entry.action),
-        field=FIELDS.get(entry.field, entry.field),
+        field="" if said else FIELDS.get(entry.field, entry.field),
         old=entry.old_value,
-        new=entry.new_value,
+        new=new,
+        prints=prints,
     )
 
 

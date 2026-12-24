@@ -1,21 +1,41 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell texts %}
 {% block title %}Mouvements du dépôt{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   {# Tous les mouvements (FR-020) : du plus récent au plus ancien, filtres par type et par chantier, 50 par page. Aucun prix (FR-027). #}
-  <h1 class="page-title i-box stock-title">Dépôt</h1>
-  <div class="list-bar">{% section_tabs %}</div>
-  {% if worksite %}<p class="hint">Seuls les mouvements du chantier {{ worksite.name }}. <a href="{{ all_url }}">Voir tous les mouvements</a></p>{% endif %}
-  <nav class="filter-links stock-filters" aria-label="Type de mouvement">
-    {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
+  {# Décision 3 : depuis un chantier, le bouton carré « ‹ » à gauche du titre ramène à sa fiche. #}
+  <div class="page-head">
+    {% if worksite %}<a class="back" href="{% url 'worksites:detail' worksite.number %}"><span class="visually-hidden">Retour au chantier {{ worksite.number }}</span></a>{% endif %}
+    <h1 class="page-title i-box stock-title">Dépôt</h1>
+  </div>
+  <div class="list-bar">
+    {% section_tabs %}
+    {% include "core/_list_search.html" with label="Rechercher un article" placeholder="Rechercher un article…" %}
+  </div>
+  {# G14 : depuis un chantier, son numéro une fois ; il n'est pas répété à chaque ligne. #}
+  {% if worksite %}<p class="stock-move-scope">Mouvements du chantier {{ worksite.number }}{% dot %}<a href="{{ all_url }}">Tous les mouvements</a></p>{% endif %}
+  <nav class="filter-links stock-filters stock-move-filters" aria-label="Type de mouvement">
+    {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count|count_text }})</a>{% endfor %}
   </nav>
+  {# Téléphone, jusqu'à 767 px (R51-9) : les six filtres tiennent dans une liste plutôt que sur trois rangées ; elle agit au choix (décision 16, D-399) et garde le chantier et la recherche ; « Afficher » ne se montre que sans script. Dès 768 px, les liens ci-dessus. #}
+  <form method="get" action="{% url 'stock:movements' %}" class="stock-move-type" hx-get="{% url 'stock:movements' %}" hx-trigger="change, submit" hx-target="#contenu" hx-select="#contenu" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
+    {% if worksite %}<input type="hidden" name="chantier" value="{{ worksite.number }}">{% endif %}
+    {% if search %}<input type="hidden" name="q" value="{{ search }}">{% endif %}
+    <div class="field"><label for="stock-move-type">Type de mouvement</label><select id="stock-move-type" name="type">{% for name, label, count in type_choices %}<option value="{{ name }}"{% if name == type_key %} selected{% endif %}>{{ label }} ({{ count|count_text }})</option>{% endfor %}</select></div>
+    <button type="submit" class="button secondary filter-submit">Afficher</button>
+  </form>
   {% if page.rows %}
-    <ul class="stock-move-list">
-      {% for move in page.rows %}{% include "stock/_movement.html" with show_article=True %}{% endfor %}
-    </ul>
-    {% include "stock/_pages.html" %}
+    <h2 id="stock-moves-title" class="visually-hidden">Mouvements</h2>
+    {% include "interventions/billing/_pages.html" with at_top=True %}
+    {% if worksite %}{% include "stock/_movement_table.html" with show_article=True labelled_by="stock-moves-title" %}{% else %}{% include "stock/_movement_table.html" with show_article=True show_target=True labelled_by="stock-moves-title" %}{% endif %}
+    {% include "interventions/billing/_pages.html" %}
+  {# Liste vide (B-F13) : une carte, l'icône du dépôt, une phrase, puis l'action suivante. #}
+  {% elif search %}
+    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun mouvement pour « {{ search }} »{% if worksite %} sur ce chantier{% endif %}.</p><a class="button secondary" href="{{ clear_url }}">Effacer la recherche</a></div>
+  {% elif type_key %}
+    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun mouvement de ce type{% if worksite %} pour ce chantier{% endif %}.</p><a class="button secondary" href="{{ all_types_url }}">Voir tous les mouvements</a></div>
   {% else %}
-    <p>Aucun mouvement{% if worksite %} pour ce chantier{% endif %}.</p>
+    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucun mouvement{% if worksite %} pour ce chantier{% endif %}.</p></div>
   {% endif %}
 {% endblock %}

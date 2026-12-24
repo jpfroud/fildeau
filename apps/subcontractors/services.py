@@ -7,17 +7,19 @@ choisie dans le répertoire ou reprise par la clé de son nom (``Company.objects
 """
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, F
 from django.utils import timezone
 
-from apps.accounts import two_factor
-from apps.accounts.models import Company, Role, User
+from apps.accounts import lockout, two_factor
+from apps.accounts.models import END_ACCESS, Company, Role, User
 from apps.core.audit import record
 from apps.notifications.models import Device
 from apps.worksites.models import Step
+
+from . import groups
 
 # Fin d'accès saisie : d'aujourd'hui à 366 jours après le jour de la saisie (FR-004).
 ACCESS_DAYS = 366
@@ -78,23 +80,28 @@ def create_subcontractor(
         object_id=person.pk,
         new_value=f"{person.username} ({firm.name}), accès jusqu'au {access_ends_on:%d.%m.%Y}",
     )
+    groups.reconcile_companies([firm], actor=actor)  # groupe de l'entreprise (lot L7, US9)
     return person
 
 
 @transaction.atomic
 def update_subcontractor(person, *, actor, company: CompanyChoice, **values) -> list[str]:
     """Noms, coordonnées, entreprise et fin d'accès ; une fin d'accès nouvelle rétablit
-    l'accès. Deux modifications simultanées : la dernière gagne, le journal garde les deux
-    (ligne verrouillée). Rend les champs changés."""
+    l'accès. Ligne verrouillée ; la page prévient qui remplacerait une valeur changée entre-temps
+    (``core.seen``, D-661). Rend les champs changés."""
     current = _locked(person)
     values["company"] = company.resolve(actor)
     before = {name: getattr(current, name) for name in EDITABLE}
     changed = [name for name in EDITABLE if name in values and values[name] != before[name]]
-    if not changed:
-        return []
     for name in changed:
         setattr(current, name, values[name])
-    current.save(update_fields=changed)
+    if changed:
+        current.save(update_fields=changed)
+    # Même sans changement, la fiche enregistrée remet le groupe de l'entreprise d'aplomb ; un
+    # changement d'entreprise touche l'ancienne et la nouvelle (lot L7, FR-032, revue Q3).
+    groups.reconcile_companies([before["company"], current.company], actor=actor)
+    if not changed:
+        return []
     ends = "access_ends_on" in changed
     record(
         "subcontractor.update",
@@ -116,6 +123,7 @@ def end_access(person, *, actor) -> bool:
     current = _locked(person)
     today = timezone.localdate()
     if not current.access_open(today):
+        groups.reconcile_companies([current.company], actor=actor)
         return False
     before = current.access_ends_on
     current.access_ends_on = today - timedelta(days=1)
@@ -123,12 +131,13 @@ def end_access(person, *, actor) -> bool:
     current.save(update_fields=["access_ends_on", "sessions_revoked_at"])
     Device.objects.filter(user=current).delete()
     record(
-        "subcontractor.end_access",
+        END_ACCESS,
         actor=actor,
         object_type="account",
         object_id=current.pk,
         old_value=before.isoformat(),
     )
+    groups.reconcile_companies([current.company], actor=actor)  # archivé si c'était le dernier
     return True
 
 
@@ -144,9 +153,21 @@ def remove_ended_devices(today: date | None = None) -> int:
 
 @transaction.atomic
 def reset_password(person, password: str, *, actor) -> None:
-    """Nouveau mot de passe provisoire : à changer, sessions fermées (journal sans valeur)."""
+    """Nouveau mot de passe provisoire : à changer, sessions fermées et appareils retirés des
+    notifications (D-541 ; journal sans valeur)."""
     _locked(person).set_provisional_password(password)
     record("subcontractor.password_reset", actor=actor, object_type="account", object_id=person.pk)
+
+
+def blocked_until(person, today: date) -> datetime | None:
+    """Fin du blocage après trop de mots de passe faux (D-713) ; ``None`` aussi quand son accès a
+    pris fin : bloqué ou non, il n'entre pas."""
+    return lockout.of_account(person.username) if person.access_open(today) else None
+
+
+def unlock(person, *, actor) -> bool:
+    """« Débloquer » (D-713), au journal ; faux si sa connexion n'était plus bloquée."""
+    return lockout.release(person, actor=actor, action="subcontractor.unlock")
 
 
 def reset_two_factor(person, *, actor) -> None:
@@ -171,6 +192,18 @@ def worksite_counts(people) -> dict[int, int]:
     )
     totals = links.values("user_id").annotate(total=Count("step__worksite", distinct=True))
     return {row["user_id"]: row["total"] for row in totals}
+
+
+def short_accesses(people) -> set[int]:
+    """Ceux dont une étape finit après leur accès (R40-4, D-684), sur un chantier pas encore
+    facturé : ``crew.ends_early`` en base, en une lecture."""
+    waiting = open_steps().filter(done_at__isnull=True, worksite__invoice_reference="")
+    links = Step.team.through.objects.filter(
+        user_id__in=[person.pk for person in people],
+        step__in=waiting,
+        step__end_date__gt=F("user__access_ends_on"),
+    )
+    return set(links.values_list("user_id", flat=True))
 
 
 def steps_of(person):

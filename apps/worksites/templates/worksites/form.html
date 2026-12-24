@@ -1,14 +1,15 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
   <div class="page-head">
     {% if number %}<a class="back" href="{% url 'worksites:detail' number %}"><span class="visually-hidden">Retour au chantier {{ number }}</span></a>{% else %}<a class="back" href="{% url 'worksites:list' %}"><span class="visually-hidden">Retour aux chantiers</span></a>{% endif %}
-    <h1 class="i-helmet">{{ title }}</h1>
+    <h1 class="i-helmet"><span>{{ title|whole_numbers }}</span></h1>
   </div>
   {# Fiche d'un chantier (FR-002) : client et lieu choisis dans le répertoire ou saisis, comme pour une demande (D-023) ; devis, responsable, équipe par défaut et photo. #}
   {% for block in blocks %}{{ block }}{% endfor %}
   <form method="post" class="request-form ws-form" enctype="multipart/form-data" novalidate>
-    {% csrf_token %}
+    {% csrf_token %}{% if number %}{{ form.seen }}{% endif %}
     {% if form.non_field_errors %}
       <div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
     {% elif form.errors or plan.total_error_count %}
@@ -19,6 +20,8 @@
     <fieldset class="section">
       <legend>Chantier</legend>
       <div class="field{% if form.name.errors %} has-error{% endif %}">{{ form.name.as_field_group }}</div>
+      {# C-G10 (décision 23) : un chantier n'a pas de dates à lui ; « Modifier » ne les cherche plus. #}
+      <p class="hint">Les dates viennent des étapes.</p>
     </fieldset>
 
     <fieldset class="section">
@@ -30,7 +33,7 @@
       <legend>Lieu</legend>
       {% include pickers.building.template with picker=pickers.building %}
       {# Le choix d'un immeuble renvoie aussi le choix du lieu exact d'une demande : un chantier n'en a pas, il reste caché. #}
-      <div hidden><div id="picker-location"></div></div>
+      <div hidden><div id="picker-location"></div><div id="picker-concierge"></div></div>
       {# Lot L5 (rang 12, D-487) : le contact sur place, facultatif, lu par toute l'équipe. #}
       <div class="field-row ws-contact-fields">
         <div class="field grow{% if form.contact_name.errors %} has-error{% endif %}">{{ form.contact_name.as_field_group }}</div>
@@ -40,25 +43,48 @@
 
     <fieldset class="section">
       <legend>Devis</legend>
-      <p class="hint">Réservé au bureau : jamais montré aux intervenants.</p>
-      <div class="field-row">
-        <div class="field grow{% if form.quote_reference.errors %} has-error{% endif %}">{{ form.quote_reference.as_field_group }}</div>
+      <p class="hint">Réservé au bureau : jamais montré à l'équipe.</p>
+      {% if settled %}
+      {# Chantier facturé (R38-2, D-674) : la facture a été faite sur ce devis ; il se lit, avec la phrase qui dit comment le rouvrir. Refusé sur une page ouverte avant la facture : la valeur enregistrée est de nouveau là. #}
+      <dl class="fin-settled">
+        <div><dt>Référence du devis (bexio)</dt><dd>{% if settled.quote_reference %}<span class="doc-ref">{{ settled.quote_reference }}</span>{% else %}Aucune{% endif %}</dd></div>
+        <div><dt>Montant du devis</dt><dd>{% if settled.quote_amount is not None %}{{ settled.quote_amount|chf }}{% else %}Pas saisi{% endif %}</dd></div>
+      </dl>
+      {% if form.quote_reference.errors or form.quote_amount.errors %}{% firstof form.quote_amount.errors form.quote_reference.errors %}{% else %}<p class="hint fin-settled-note i-lock">{{ settled_text }}</p>{% endif %}
+      {% else %}
+      {# Deux colonnes alignées : un libellé sur deux lignes ne décale plus son champ (R31-6). #}
+      <div class="field-row aligned">
+        <div class="field{% if form.quote_reference.errors %} has-error{% endif %}">{{ form.quote_reference.as_field_group }}</div>
         <div class="field{% if form.quote_amount.errors %} has-error{% endif %}">{{ form.quote_amount.as_field_group }}</div>
       </div>
-      <div class="field narrow{% if form.hours_budget.errors %} has-error{% endif %}">{{ form.hours_budget.as_field_group }}</div>
+      {% endif %}
+    </fieldset>
+
+    {# La photo avant l'équipe (R37-5) : au bureau, les deux colonnes ont à peu près la même hauteur et le bouton suit le dernier champ. #}
+    <fieldset class="section">
+      <legend>Photo</legend>
+      {% if form.cover %}<div class="field{% if form.cover.errors %} has-error{% endif %}">{{ form.cover.as_field_group }}</div>{% endif %}
+      <div class="field{% if form.cover_upload.errors %} has-error{% endif %}">{{ form.cover_upload.as_field_group }}</div>
     </fieldset>
 
     <fieldset class="section">
       <legend>Équipe</legend>
       <div class="field{% if form.manager.errors %} has-error{% endif %}">{{ form.manager.as_field_group }}</div>
       <div class="field{% if form.team.errors %} has-error{% endif %}">{{ form.team.as_field_group }}</div>
+      {# Le budget d'heures avec l'équipe qui les fait (C-G10, décision 23) ; bureau seulement, comme tout ce formulaire. #}
+      {% if settled %}
+      <dl class="fin-settled"><div><dt>Budget d'heures</dt><dd>{% if settled.hours_budget %}{{ settled.hours_budget }}&nbsp;h{% else %}Aucun{% endif %}</dd></div></dl>
+      {% if form.hours_budget.errors %}{{ form.hours_budget.errors }}{% else %}<p class="hint fin-settled-note i-lock">{{ settled_text }}</p>{% endif %}
+      {% else %}
+      <div class="field narrow{% if form.hours_budget.errors %} has-error{% endif %}">{{ form.hours_budget.as_field_group }}</div>
+      {% endif %}
     </fieldset>
 
     {% if plan is not None %}
       {# Lot L5 (rang 10, D-485, D-413) : une rangée par étape habituelle, nom et dates ; créée avec le chantier et son équipe par défaut quand elle a ses dates, sinon proposée ensuite sur la fiche. #}
       <fieldset class="section ws-plan" aria-describedby="ws-plan-hint">
         <legend>Étapes</legend>
-        <p class="hint" id="ws-plan-hint">Une étape est créée quand elle a ses dates. Les autres restent proposées sur la fiche.</p>
+        <p class="hint" id="ws-plan-hint">Une étape est créée quand elle a ses dates. Les autres restent proposées sur la fiche. {{ team_reads }}</p>
         {{ plan.management_form }}
         {% if plan.non_form_errors %}<div class="errors" role="alert">{% for error in plan.non_form_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
         {% if plan.forms %}
@@ -70,21 +96,24 @@
                   <div class="field{% if row.start_date.errors %} has-error{% endif %}">{{ row.start_date.as_field_group }}</div>
                   <div class="field{% if row.end_date.errors %} has-error{% endif %}">{{ row.end_date.as_field_group }}</div>
                 </div>
+                {# Spec 024 (T017) : moment de l'étape, liste et deux heures, mêmes règles que le créneau d'un rendez-vous ; les deux heures restent ensemble. #}
+                <div class="stp-plan-moment">
+                  <div class="field stp-plan-slot{% if row.slot.errors %} has-error{% endif %}">{{ row.slot.as_field_group }}</div>
+                  <div class="stp-plan-times">
+                    <div class="field{% if row.start_time.errors %} has-error{% endif %}">{{ row.start_time.as_field_group }}</div>
+                    <div class="field{% if row.end_time.errors %} has-error{% endif %}">{{ row.end_time.as_field_group }}</div>
+                  </div>
+                </div>
               </li>
             {% endfor %}
           </ol>
         {% else %}
           <p class="hint">Aucune étape habituelle : vous ajoutez les étapes sur la fiche, juste après la création.</p>
         {% endif %}
-        <p class="ws-plan-settings"><a href="{% url 'usual_steps:settings' %}">Modifier la liste des étapes habituelles</a></p>
+        {# Ouverte dans un nouvel onglet : ce qui est déjà tapé reste ici (relecture iOS R-127, D-539 ; vérifié : par le menu, la saisie était perdue). #}
+        <p class="ws-plan-settings"><a href="{% url 'usual_steps:settings' %}" target="_blank" rel="noopener">Modifier la liste des étapes habituelles</a> <span class="hint">(s'ouvre à part : votre saisie reste ici)</span></p>
       </fieldset>
     {% endif %}
-
-    <fieldset class="section">
-      <legend>Photo</legend>
-      {% if form.cover %}<div class="field{% if form.cover.errors %} has-error{% endif %}">{{ form.cover.as_field_group }}</div>{% endif %}
-      <div class="field{% if form.cover_upload.errors %} has-error{% endif %}">{{ form.cover_upload.as_field_group }}</div>
-    </fieldset>
 
     <div class="actions">
       <button type="submit" class="cta {% if number %}i-check{% else %}i-plus{% endif %}">{% if number %}Enregistrer le chantier{% else %}Créer le chantier{% endif %}</button>

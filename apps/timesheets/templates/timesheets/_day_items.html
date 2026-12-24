@@ -1,0 +1,11 @@
+{% load texts %}{# Ce qu'un jour contient (FR-009) : ses chantiers avec leur part de la journée (recette R17-1, D-789), ses interventions, dont le numéro mène à leurs heures au bureau (E-G3) et le travail est à côté (liste t1 n° 23, T-A18), ses heures notées à la main, ce qui est hors des heures de travail et le surplus. #}
+{% if day.items or day.sites %}
+  <ul class="ts-items">
+    {% for site in day.sites %}<li class="ts-item-site">{% if site.url %}<a href="{{ site.url }}"><span class="visually-hidden">Chantier </span>{{ site.name }}</a>{% else %}<span class="visually-hidden">Chantier </span>{{ site.name }}{% endif %}{% dot %}<span class="ts-item-text">{{ site.hours|unbroken }}</span></li>{% endfor %}
+    {# Constat R60-2 : une journée partagée entre plusieurs chantiers dit, dans « Mes heures », d'où vient la part de chacun. #}
+    {% if request_url and day.sites|length > 1 %}<li class="hint ts-item-shared">Réparti d'après votre planning.</li>{% endif %}
+    {% for item in day.items %}<li>{% if item.url %}<a class="ts-item-number" href="{{ item.url }}"><span class="visually-hidden">Intervention </span>{{ item.number }}</a> {% elif item.number %}<span class="ts-item-number">{{ item.number }}</span> {% endif %}{% if item.work %}<span class="ts-item-work">{{ item.work }}</span>{% dot %}{% endif %}<span class="ts-item-text">{{ item.text|unbroken }}</span></li>{% endfor %}
+  </ul>
+{% endif %}
+{% if day.count.outside %}<p class="hint ts-day-line">Dont {{ day.outside_text|unbroken }} hors des heures de travail</p>{% endif %}
+{% if day.count.surplus %}<p class="ts-surplus">Au-delà de 16&nbsp;h&nbsp;: {{ day.surplus_text|unbroken }}, non compté</p>{% endif %}

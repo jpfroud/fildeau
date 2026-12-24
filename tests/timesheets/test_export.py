@@ -66,6 +66,8 @@ def test_the_office_exports_a_month_with_real_dates_and_numbers(login_client, bu
     assert workbook.sheetnames == ["Heures 2026-12"]
     values = _values(sheet)
     assert values[0] == list(export.COLUMNS)
+    # Le même mot qu'à l'écran pour le même nombre (décision 23, D-425, D-608).
+    assert values[0][5:8] == ["Heures supplémentaires notées", "Total", "Heures supplémentaires"]
     assert len(values) == 1 + 31 + 1
     assert [row[0] for row in values[1:32]] == [datetime(2026, 12, day) for day in range(1, 32)]
     assert sheet["A2"].is_date and sheet["A2"].number_format == "DD.MM.YYYY"
@@ -94,7 +96,7 @@ def test_the_month_total_is_computed_on_the_minutes(login_client, bureau, week_w
     assert _values(sheet)[-1][5] == 1
     rows = _csv(_get(client, week_worker, "csv"))
     monday = next(row for row in rows if row[0] == "21.12.2026")
-    assert monday[5] == "0.33" and monday[7] == "0.33"  # notées, et « En plus »
+    assert monday[5] == "0.33" and monday[7] == "0.33"  # notées, et heures supplémentaires
     assert rows[-1][0] == "Total du mois" and rows[-1][5] == "1.00"
 
 

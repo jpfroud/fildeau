@@ -12,6 +12,8 @@ import html
 from datetime import timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.accounts.models import TwoFactor, User
@@ -79,7 +81,7 @@ def test_end_access_closes_everything_at_once(
     after = subcontractor_client.get("/sous-traitant/")
     assert after.status_code == 302 and after.url.startswith("/connexion/")
     page = html.unescape(office.get(url(subcontractor)).content.decode())
-    assert f"Accès terminé le {day(-1):%d.%m.%Y}" in page
+    assert f"Accès terminé le {day(0):%d.%m.%Y}" in page  # le jour du geste (R40-6, D-685)
     assert "Mettre fin à l'accès" not in page  # déjà terminé
 
 
@@ -199,3 +201,16 @@ def test_field_and_subcontractors_are_forbidden(request, login_client, firm, vie
     target.refresh_from_db()
     assert target.access_open() and target.sessions_revoked_at is None
     assert User.objects.get(pk=target.pk).password == target.password
+
+
+def test_the_sheet_is_locked_while_it_is_sent(office, subcontractor):
+    """Deux personnes envoient au même instant : la seconde attend, puis se compare à la première
+    (D-661) ; ouvrir la page ne verrouille rien."""
+    page = url(subcontractor, "modifier/")
+    with CaptureQueriesContext(connection) as opened:
+        assert office.get(page).status_code == 200
+    with CaptureQueriesContext(connection) as sent:
+        office.post(page, {})
+    lock = 'FOR UPDATE OF "accounts_user"'
+    assert not [query for query in opened if lock in query["sql"]]
+    assert [query for query in sent if lock in query["sql"]]

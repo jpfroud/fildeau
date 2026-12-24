@@ -1,4 +1,4 @@
-{% load static django_htmx shell %}<!doctype html>
+{% load static django_htmx people shell texts %}<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
@@ -6,14 +6,18 @@
   {# Un numéro (« 2026-0145 ») n'est pas un téléphone : les vrais sont des liens « tel: » (D-378). #}
   <meta name="format-detection" content="telephone=no">
   <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
+  {# Police du téléphone chargée tout de suite, en même temps que la feuille (D-450) ; le bureau n'en emploie que les grands titres. #}
+  <link rel="preload" href="{% static 'core/fonts/fildeau-sans.woff2' %}" as="font" type="font/woff2" media="(max-width: 63.99rem)" crossorigin>
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
+  {# Feuilles de style propres à une page, dans l'en-tête : elles agissent avant ses scripts (R-110). #}
+  {% block head_styles %}{% endblock %}
   {# Icône d'onglet (T1, D-154) : la goutte de Fildeau, jamais le logo de l'entreprise (D-029). #}
   <link rel="icon" href="{% static 'core/icons/favicon-32.png' %}" sizes="32x32" type="image/png">
   <link rel="icon" href="{% static 'core/icons/favicon.svg' %}" type="image/svg+xml">
-  {# Écran d'accueil du téléphone (FR-050, D-041) : manifeste et icônes, sans service worker. #}
+  {# Écran d'accueil du téléphone (FR-050, D-041) : manifeste et icônes, sans service worker. Le lancement et la barre du navigateur ont la couleur de fond du téléphone (D-728). #}
   <link rel="manifest" href="{% static 'core/manifest.webmanifest' %}">
   <link rel="apple-touch-icon" href="{% static 'core/icons/apple-touch-icon.png' %}">
-  <meta name="theme-color" content="#020e18">
+  <meta name="theme-color" content="#03070a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Fildeau">
@@ -21,11 +25,17 @@
     {# HTMX servi par le site, sans eval ni style en ligne : CSP inchangée (research.md R4). La page de connexion reste sans script. #}
     <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"selfRequestsOnly":true}'>
     {% htmx_script %}
+    <script src="{% static 'core/spacing.js' %}" defer></script>
     <script src="{% static 'core/field.js' %}" defer></script>
+    <script src="{% static 'core/send_check.js' %}" data-session-state="{% url 'accounts:session_state' %}" data-login="{% url 'accounts:login' %}" data-account="{{ user|account_mark }}" defer></script>
+    <script src="{% static 'core/refused.js' %}" defer></script>
     <script src="{% static 'core/signature.js' %}" defer></script>
     <script src="{% static 'core/shell.js' %}" defer></script>
+    {# Le clavier dans les champs à propositions, tous au bureau (P43-3, D-740). #}
+    {% if user.is_office %}<script src="{% static 'core/suggestions.js' %}" defer></script>{% endif %}
     <script src="{% static 'notifications/bell.js' %}" defer></script>
     <script src="{% static 'notifications/devices.js' %}" defer></script>
+    <script src="{% static 'interventions/hours.js' %}" defer></script>
   {% endif %}
 </head>
 <body>
@@ -47,12 +57,12 @@
         <button type="button" class="nav-close" popovertarget="site-nav" popovertargetaction="hide" aria-label="Fermer le menu"><span class="nav-close-icon" aria-hidden="true"></span></button>
         {% if user.is_office %}
           <a class="nav-link i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Tableau de bord</a>
-          <a class="nav-link nav-link--two i-clipboard" href="{% url 'intake:inbox' %}"{% if section == "requests" %} aria-current="page"{% endif %}><span class="nav-text">Bons régie / Demandes</span>{% if nav_orders %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_orders }}<span class="visually-hidden"> à traiter)</span></span>{% endif %}</a>
+          <a class="nav-link nav-link--two i-clipboard" href="{% url 'intake:inbox' %}"{% if section == "requests" %} aria-current="page"{% endif %}><span class="nav-text">Bons régie&nbsp;/ Demandes</span>{% if nav_orders %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_orders }}<span class="visually-hidden"> à traiter)</span></span>{% endif %}</a>
           <a class="nav-link i-wrench" href="{% url 'billing:tracking' %}"{% if section == "interventions" %} aria-current="page"{% endif %}><span class="nav-text">Interventions</span>{% if nav_to_reschedule %}<span class="visually-hidden"> ({{ nav_to_reschedule }} à reprogrammer)</span><span class="nav-badge" aria-hidden="true">{{ nav_to_reschedule }}</span>{% endif %}</a>
           <a class="nav-link i-helmet" href="{% url 'worksites:list' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
           {# Pastille neutre « n à planifier » (D-282, FR-024), absente à 0 : le nombre est lu en description, le lien garde son nom « Planning ». #}
           <a class="nav-link i-calendar" href="{% url 'planning:month' %}"{% if section == "planning" and current != "field:planning" and current != "field:week" %} aria-current="page"{% endif %}{% if nav_to_plan %} aria-describedby="nav-a-planifier"{% endif %}><span class="nav-text">Planning</span>{% if nav_to_plan %}<span class="nav-badge nav-badge--neutral" aria-hidden="true">{{ nav_to_plan }}</span>{% endif %}</a>{% if nav_to_plan %}<span id="nav-a-planifier" class="visually-hidden">{{ nav_to_plan }} à planifier</span>{% endif %}
-          {% if user.is_field_worker %}<a class="nav-link i-calendar-check" href="{% url 'field:planning' %}"{% if current == "field:planning" or current == "field:week" %} aria-current="page"{% endif %}>Mon planning</a>{% endif %}
+          {% if user.is_field_worker %}<a class="nav-link i-calendar" href="{% url 'field:planning' %}"{% if current == "field:planning" or current == "field:week" %} aria-current="page"{% endif %}>Mon planning</a>{% endif %}
           <a class="nav-link i-users" href="{% url 'staff:list' %}"{% if section == "employees" %} aria-current="page"{% endif %}>Employés</a>
           <a class="nav-link i-folder" href="{% url 'documents:list' %}"{% if section == "documents" %} aria-current="page"{% endif %}>Documents</a>
           <a class="nav-link i-box" href="{% url 'stock:index' %}"{% if section == "depot" %} aria-current="page"{% endif %}>Dépôt</a>
@@ -98,11 +108,13 @@
         <details class="account-menu">
           <summary class="account-chip">
             <span class="visually-hidden">Mon compte :</span>
-            <span class="avatar" aria-hidden="true">{{ user|initials }}</span>
+            <span class="avatar" aria-hidden="true">{% person_initials user %}</span>
             <span class="account-text"><span class="account-name">{{ user.display_name }}</span><span class="account-org">{{ site_settings.company_name|default:user.get_role_display }}</span></span>
           </summary>
           <div class="account-panel">
-            <p class="who">{{ user.display_name }} · {{ user.get_role_display }}</p>
+            <p class="who">{{ user.display_name }}{% dot %}{{ user.get_role_display }}</p>
+            {# Le nom entier : le bouton coupe un nom de plus d'une trentaine de lettres (D-727). #}
+            {% if site_settings.company_name %}<p class="who who-org">{{ site_settings.company_name }}</p>{% endif %}
             <a class="account-link i-user" href="{% url 'accounts:profile' %}">Profil</a>
             <a class="account-link i-lock" href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a>
             <form method="post" action="{% url 'accounts:logout' %}">
@@ -124,8 +136,9 @@
       {# « J'ai pris au dépôt » n'a pas d'onglet : il part de l'accueil du terrain (T-A21). #}
       <a class="tab i-home" href="{% url 'home' %}"{% if section == "home" or section == "depot" and user.is_field_worker %} aria-current="page"{% endif %}>Accueil</a>
       {% if user.is_office %}
-        <a class="tab i-clipboard" href="{% url 'interventions:list' %}"{% if current == "interventions:list" or current == "interventions:create" %} aria-current="page"{% endif %}>Demandes</a>
-        <a class="tab i-calendar" href="{% url 'planning:month' %}"{% if current == "planning:month" or current == "planning:week" or current == "planning:day" or current == "planning:absences" %} aria-current="page"{% endif %}>Planning</a>
+        {# Allumé sur toute la rubrique : bons, « À planifier », entretiens et répertoire compris (D-145, R-129). #}
+        <a class="tab i-clipboard" href="{% url 'interventions:list' %}"{% if section == "requests" %} aria-current="page"{% endif %}>Demandes</a>
+        <a class="tab i-calendar" href="{% url 'planning:month' %}"{% if section == "planning" %} aria-current="page"{% endif %}>Planning</a>
       {% elif user.is_field_worker %}
         <a class="tab i-calendar" href="{% url 'field:planning' %}"{% if section == "planning" %} aria-current="page"{% endif %}>Planning</a>
         <a class="tab i-helmet" href="{% url 'worksites:list' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>

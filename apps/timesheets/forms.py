@@ -7,7 +7,9 @@ fait que lire la saisie.
 
 from django import forms
 
+from apps.core.durations import DurationField
 from apps.core.submissions import OnceForm
+from apps.core.templatetags.texts import unbroken
 from apps.worksites.models import Worksite
 
 from . import overtime
@@ -24,16 +26,15 @@ class SiteChoice(forms.ModelChoiceField):
 class OvertimeForm(OnceForm):
     """Heures supplémentaires d'un jour : durée, chantier facultatif, remarque (FR-025)."""
 
-    optional_fields = ("worksite",)
+    optional_fields = ("worksite", "note")
 
     day = forms.DateField(
         label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
     )
-    duration = forms.CharField(
+    duration = DurationField(
         label="Durée",
-        max_length=12,
-        help_text="Par exemple 1 h 30, 1:30 ou 1,5 ; de 5 min à 12 h.",
-        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+        help_text=unbroken("De 5 min à 12 h, par 5 minutes."),
+        error_messages={"required": "Indiquez la durée."},
     )
     worksite = SiteChoice(
         label="Chantier",
@@ -41,6 +42,7 @@ class OvertimeForm(OnceForm):
         queryset=Worksite.objects.none(),
         empty_label="Aucun",
         help_text="Un chantier où vous travaillez ce jour-là.",
+        error_messages={"invalid_choice": "Ce chantier n'est pas prévu ce jour-là."},
     )
     note = forms.CharField(
         label="Remarque",
@@ -49,8 +51,10 @@ class OvertimeForm(OnceForm):
         widget=forms.TextInput(attrs={"autocomplete": "off"}),
     )
 
-    def __init__(self, *args, sites=(), **kwargs):
+    def __init__(self, *args, sites=(), own: bool = True, **kwargs):
         super().__init__(*args, **kwargs)
+        if not own:  # le bureau note pour quelqu'un d'autre
+            self.fields["worksite"].help_text = "Un chantier où la personne travaille ce jour-là."
         self.fields["worksite"].queryset = Worksite.objects.filter(
             pk__in=[site.pk for site in sites]
         ).order_by("number")
@@ -78,7 +82,7 @@ class CorrectionForm(forms.Form):
         label="Ce qu'il faut corriger",
         max_length=MAX_MESSAGE,
         widget=forms.Textarea(attrs={"rows": 4}),
-        help_text=(
+        help_text=unbroken(
             f"{MAX_MESSAGE} caractères au plus. N'écrivez jamais de raison de santé : "
             "« absent » suffit."
         ),

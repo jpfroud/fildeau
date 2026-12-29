@@ -1,6 +1,7 @@
 """Pages des véhicules (lot F12, spec 019, US2, FR-013 à FR-018, contracts/routes.md). Un lundi
 fixe ; données fictives seulement."""
 
+import re
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -58,12 +59,28 @@ def test_the_list_shows_tiles_and_one_row_per_vehicle(login_client, bureau, tech
     assert "Service le 13.12.2026" in _row(page, late)
     assert '<span class="status status--ok">À jour</span>' in _row(page, fine)
     assert "Aucune échéance saisie" in _row(page, bare)
+    assert "GE 4</span> · Sans conducteur" in _row(page, bare)
     assert "Fourgon E" not in page
     # G4 : dépassée, proche, à jour, sans échéance (et non plus l'ordre des noms).
     order = [page.index(f"Fourgon {letter}") for letter in "BACD"]
     assert order == sorted(order)
     assert '<a href="?retires=1">Véhicules retirés (1)</a>' in page
     assert f'href="{reverse("fleet:vehicle_add")}"' in page
+
+
+def test_each_deadline_is_on_the_row_the_nearest_first(login_client, bureau):
+    """D-866 : le service et l'expertise, chacun avec sa date ; l'état est celui du plus proche."""
+    both = _vehicle(
+        "Fourgon A", "GE 1", service_due=date(2027, 6, 1), inspection_due=date(2027, 1, 3)
+    )
+    same = _vehicle(
+        "Fourgon B", "GE 2", service_due=date(2027, 7, 1), inspection_due=date(2027, 7, 1)
+    )
+    page = _page(login_client(bureau))
+    dates = re.compile(r'<span class="vehicle-due">([^<]+)</span>')
+    assert dates.findall(_row(page, both)) == ["Expertise le 03.01.2027", "Service le 01.06.2027"]
+    assert '<span class="status status--warn">Échéance proche</span>' in _row(page, both)
+    assert dates.findall(_row(page, same)) == ["Service le 01.07.2027", "Expertise le 01.07.2027"]
 
 
 def test_a_deactivated_driver_is_said_so(login_client, bureau, technicien):

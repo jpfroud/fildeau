@@ -1050,10 +1050,20 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
     .nav-link--two { --nav-h: 2.6875rem; --nav-pad: 0rem; }
     .nav-link.i-chat { --nav-out: 0.125rem; }
     /* Lot F9 : avec « Dépôt », le menu de la Direction a douze rubriques, deux de plus que la
-       maquette ; elles se serrent de 3 px (pas de 35 px) pour que la traînée tienne encore en
+       maquette ; elles se serrent de 4 px (pas de 34 px) pour que la traînée tienne encore en
        entier sous « Paramètres » (D-209, tests/e2e/test_shell_overlaps.py). */
-    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link { --nav-h: 2.125rem; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link { --nav-h: 2.0625rem; }
     .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two { --nav-h: 2.5rem; }
+  }
+  /* Avec « Véhicules » (D-866), le menu de la Direction a treize rubriques : elles se serrent encore,
+     pour la même raison, à la hauteur des deux maquettes. */
+  @media (max-height: 48rem) {
+    .site-nav:has(> a.nav-link:nth-of-type(13)) .nav-link { --nav-h: 2.1875rem; }
+    .site-nav:has(> a.nav-link:nth-of-type(13)) .nav-link--two { --nav-h: 2.5625rem; }
+  }
+  @media (max-height: 44rem) {
+    .site-nav:has(> a.nav-link:nth-of-type(13)) .nav-link { --nav-h: 1.875rem; }
+    .site-nav:has(> a.nav-link:nth-of-type(13)) .nav-link--two { --nav-h: 2.375rem; }
   }
 
   .signed-in .main-col { position: relative; min-height: 100vh; isolation: isolate; }

@@ -6,12 +6,12 @@
   {# L'en-tête d'abord, comme les autres pages des véhicules : avec « ‹ » (véhicules retirés), la feuille commune y cache la recherche générale. #}
   <div class="page-head">
     {% if retired %}<a class="back" href="{% url 'fleet:vehicles' %}"><span class="visually-hidden">Retour aux véhicules du parc</span></a>{% endif %}
-    <h1 class="page-title i-pin">Géolocalisation</h1>
+    <h1 class="page-title i-van">Véhicules</h1>
   </div>
-  {# Onglet « Véhicules » de la rubrique « Géolocalisation » (lot F12, US2) : onglets et « Ajouter un véhicule » en tête, comme la liste de référence (s1-16) ; tuiles comme le tableau de bord (s1-13, FR-016) ; une rangée par véhicule : nom, plaque et conducteur, état des échéances en mots avec la date la plus proche, chevron (FR-015). #}
+  {# Rubrique « Véhicules » du menu (lot F12, US2 ; à part de la carte depuis D-866) : « Ajouter un véhicule » et la carte du jour en tête, comme la liste de référence (s1-16) ; tuiles comme le tableau de bord (s1-13, FR-016) ; une rangée par véhicule : nom, plaque et conducteur, état des échéances en mots avec chaque date, chevron (FR-015). #}
   <div class="list-bar fleet-bar">
-    {% section_tabs %}
     {% if not retired %}<a class="button i-plus" href="{% url 'fleet:vehicle_add' %}">Ajouter un véhicule</a>{% endif %}
+    <a class="button secondary i-pin" href="{% url 'fleet:map' %}">Carte du jour</a>
   </div>
   {% if retired %}
     <h2 class="vehicle-list-title">Véhicules retirés ({{ rows|length }})</h2>

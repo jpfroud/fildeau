@@ -59,12 +59,6 @@ TABS = {
         Tab("billing:to_reschedule", "À reprogrammer"),
         Tab("billing:to_invoice", "À facturer"),
     ),
-    # Lot F12 (spec 019, s1-16) : la carte du jour et les véhicules ; la réception des positions
-    # (Direction seule) se règle depuis la page des véhicules.
-    "geolocation": (
-        Tab("fleet:map", "Carte du jour"),
-        Tab("fleet:vehicles", "Véhicules"),
-    ),
     # Pages de la Direction (D-144), sauf les étapes habituelles des chantiers, que le Bureau
     # règle aussi (lot L5, rang 10, D-485) : il ne voit que cet onglet (D-345).
     "settings": (
@@ -138,7 +132,6 @@ COUNTED_AS = {"settings": "réglages"}
 SECTION_NAMES = {
     "requests": "Bons régie / Demandes",
     "interventions": "Interventions",
-    "geolocation": "Géolocalisation",
     "settings": "Paramètres",
     "chantiers": "Chantiers",
     "depot": "Dépôt",
@@ -231,8 +224,10 @@ PREFIXES = (
     # Lot F9 (spec 017) : la liste du bureau, ses fiches et « J'ai pris au dépôt » (le réglage,
     # dans EXACT, reste dans Paramètres).
     ("stock:", "depot"),
-    # Lot F12 (spec 019) : la carte du jour, les véhicules et la réception des positions.
-    ("fleet:", "geolocation"),
+    # Lot F12 (spec 019) : les véhicules et la réception des positions (Direction seule), rubrique
+    # à part de la carte du jour depuis le retour du client (D-866).
+    ("fleet:map", "geolocation"),
+    ("fleet:", "vehicles"),
     # Lot F15 (spec 021) : les tableaux, leurs exports, les statistiques et l'import.
     ("tables:", "tables"),
 )
@@ -296,6 +291,7 @@ QUICK = (
     # sur la tuile (décision 10, R-138 : « Géo-localisation » s'y coupait en deux) ; le menu garde
     # « Géolocalisation », comme la maquette.
     Quick("fleet:map", "Carte", "i-pin", "office"),
+    Quick("fleet:vehicles", "Véhicules", "i-van", "office"),  # D-866
     Quick("chat:groups", "Groupes", "i-chat", "authenticated"),
     # Lot F15 (spec 021) : le premier tableau ; jamais un technicien.
     Quick("tables:index", "Tableaux", "i-chart", "office"),

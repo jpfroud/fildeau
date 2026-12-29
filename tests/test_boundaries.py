@@ -499,11 +499,11 @@ STOCK_LINKS = {
 }
 
 # Liens des autres apps vers la géolocalisation (lot F12, D-319) : le menu, la rubrique ouverte,
-# ses deux onglets et la tuile de l'« Accès rapide ». La cloche nomme la fiche d'un véhicule
+# et les deux tuiles de l'« Accès rapide ». La cloche nomme la fiche d'un véhicule
 # depuis les notifications, dernière couche (test ci-dessous).
 FLEET_LINKS = {
     "core/sections.py": ["fleet:map", "fleet:vehicles"],
-    "core/templates/base.html": ["fleet:map"],
+    "core/templates/base.html": ["fleet:map", "fleet:vehicles"],
 }
 
 # Liens des autres apps vers les tableaux (lot F15, D-345) : le menu, la rubrique ouverte, ses

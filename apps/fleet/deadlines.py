@@ -37,6 +37,8 @@ class DeadlineState:
     label: str  # « Échéance dépassée », « Échéance proche », « À jour », « Aucune échéance saisie »
     due: date | None  # la date la plus proche des deux
     deadlines: tuple[str, ...]  # échéances à cette date (Deadline), service d'abord
+    # Chaque échéance saisie, la plus proche d'abord (D-866) : « Service », date.
+    dates: tuple[tuple[str, date], ...] = ()
 
     @property
     def tone(self) -> str:
@@ -71,7 +73,9 @@ def state(vehicle: Vehicle, today: date) -> DeadlineState:
     deadlines = tuple(deadline for deadline, due in entered.items() if due == nearest)
     stage = stage_of(nearest, today)
     label = Stage(stage).label if stage in Stage.values else UP_TO_DATE
-    return DeadlineState(stage, label, nearest, deadlines)
+    ordered = sorted(entered.items(), key=lambda item: item[1])  # service d'abord à la même date
+    listed = tuple((Deadline(deadline).label.capitalize(), due) for deadline, due in ordered)
+    return DeadlineState(stage, label, nearest, deadlines, listed)
 
 
 # Alertes dues (FR-020, FR-021, revue D4) ------------------------------------------------------

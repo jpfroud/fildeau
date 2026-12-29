@@ -187,6 +187,22 @@ La Direction range le contrat, le permis, une attestation ou un certificat de fo
 
 ---
 
+### User Story 11 - Les fiches de salaire (Priority: P1)
+
+Demande du client du 29.12.2026 : la secrétaire (Bureau) dépose le PDF de chaque employé, et chaque employé consulte uniquement ses propres fiches.
+
+**Independent Test**: le Bureau dépose une fiche à un technicien ; il l'ouvre depuis « Profil », « Mes fiches de salaire » ; un autre technicien, un sous-traitant et une personne non connectée n'y arrivent par aucune adresse, et le Bureau n'apprend toujours rien des autres documents.
+
+**Acceptance Scenarios**:
+
+1. **Given** le Bureau ou la Direction sur « Fiches de salaire » d'un employé, **When** il choisit le mois et un PDF, **Then** la fiche est dans la liste, le mois le plus récent d'abord ; si le mois en avait déjà une, la page le dit sans bloquer (13e salaire).
+2. **Given** une image, un fichier trop lourd ou un mois futur, **When** le Bureau l'envoie, **Then** rien n'est enregistré et le champ dit pourquoi.
+3. **Given** un employé, **When** il ouvre « Mes fiches de salaire », **Then** il voit et ouvre les siennes seulement, sans rien pouvoir changer ; l'adresse de celle d'un autre répond 404.
+4. **Given** le Bureau, **When** il ouvre le numéro d'un contrat par l'adresse des fiches de salaire, **Then** il reçoit 404 ; la page « Documents » lui répond toujours 403.
+5. **Given** une fiche déposée par erreur, **When** le Bureau la retire et confirme, **Then** la ligne et le fichier sont effacés, et le journal le note.
+
+---
+
 ### User Story 9 - Travailler d'une page, sans rien perdre (Priority: P2)
 
 La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un congé, note une absence et règle Paramètres sans chercher où agir, sans refaire deux fois le même choix et sans perdre ce qu'elle a écrit.
@@ -306,6 +322,13 @@ Un employé quitte l'entreprise : la Direction désactive son compte en sachant 
 - **FR-031**: Retirer un document DOIT effacer sa ligne tout de suite et son fichier dès l'enregistrement du retrait ; un effacement de fichier manqué DOIT être signalé dans les journaux techniques. Les copies chiffrées des sauvegardes gardent le fichier jusqu'à leur rotation (politique de données).
 - **FR-032**: Avec une durée de conservation choisie (FR-019), la purge de la nuit DOIT effacer les documents d'un compte désactivé depuis plus longtemps que cette durée, et ajoutés depuis plus longtemps qu'elle ; elle DOIT noter leur nombre au journal, sans autre donnée. Sans durée choisie, ou si le compte est actif, elle NE DOIT rien effacer. L'écran où la durée se choisit DOIT dire qu'elle vaut aussi pour ces documents.
 
+**Fiches de salaire (US11, D-864)**
+
+- **FR-043**: Le Bureau et la Direction DOIVENT pouvoir déposer, ouvrir et retirer (après confirmation) les fiches de salaire de chaque employé : un mois (le mois en cours proposé, jamais un mois futur) et un PDF de 20 Mo au plus. Une seconde fiche du même mois DOIT être acceptée et signalée. Pour un compte désactivé, la Direction seule (404 pour le Bureau, comme le reste de sa fiche).
+- **FR-044**: La personne DOIT trouver les siennes, et elles seules, dans « Profil », « Mes fiches de salaire », en lecture. Celle d'un autre par cette adresse : 404 ; un technicien ou un sous-traitant sur les pages du bureau : 403 ; un sous-traitant n'a pas la page.
+- **FR-045**: Les fiches de salaire et les autres documents d'un employé NE DOIVENT jamais s'ouvrir ni se retirer par les adresses les uns des autres. Le Bureau NE DOIT toujours rien savoir des autres (FR-028).
+- **FR-046**: FR-029 à FR-032 valent aussi pour les fiches de salaire ; le journal note en plus le mois.
+
 **Écrans du lot L6 (US9)**
 
 - **FR-033**: « Ajouter un employé » DOIT demander d'une page la personne (prénom et nom obligatoires ; fonction, téléphone, e-mail et date d'entrée facultatifs) et sa connexion (rôle, identifiant, mot de passe provisoire). Le serveur DOIT proposer l'identifiant quand il est laissé vide ; la page le montre pendant la saisie. Le compte et la fiche DOIVENT être créés ensemble ou pas du tout. L'ancienne adresse DOIT y renvoyer sans perdre un envoi en cours. « Compte et accès » DOIT refuser un prénom ou un nom vide et garder en tête le compte enregistré, pas la saisie refusée.
@@ -336,7 +359,7 @@ Un employé quitte l'entreprise : la Direction désactive son compte en sachant 
 ### Key Entities
 
 - **Fiche d'employé** (`Employee`) : une par compte ; fonction, téléphone et e-mail professionnels, date d'entrée, taux d'activité, photo (nom du fichier enregistré), date depuis laquelle la purge voit le compte désactivé.
-- **Document d'un employé** (`EmployeeDocument`) : employé, sorte (contrat, permis, attestation, certificat de formation), fichier, nom d'origine, type, taille, empreinte, auteur et date de l'ajout.
+- **Document d'un employé** (`EmployeeDocument`) : employé, sorte (contrat, permis, attestation, certificat de formation, fiche de salaire), mois (fiche de salaire seulement), fichier, nom d'origine, type, taille, empreinte, auteur et date de l'ajout.
 - **Réglages des employés** (`StaffSettings`, une seule ligne) : canton, jours fériés travaillés, durée de conservation.
 - **Fermeture** (`Closure`) : premier et dernier jour, libellé, auteur.
 - **Droit annuel** (`LeaveEntitlement`) : employé, année, droit, report, jours déjà pris avant Fildeau.

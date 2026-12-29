@@ -37,6 +37,8 @@
     <a class="staff-tile i-aid" href="{% url 'staff:employee_absences' person.pk %}">Absences</a>
     {# Onglet « Documents » de s1-14 (lot L6, D-422) : la Direction seulement ; le Bureau n'apprend pas qu'il existe. #}
     {% if direction %}<a class="staff-tile i-file" href="{% url 'staff:documents' person.pk %}">Documents</a>{% endif %}
+    {# Fiches de salaire (D-864) : le Bureau aussi. #}
+    <a class="staff-tile i-receipt" href="{% url 'staff:payslips' person.pk %}">Fiches de salaire</a>
   </nav>
   {# Les cartes de la colonne de droite de s1-14, dans le même ordre (E-G4, D-424) : le solde et la #}
   {# saisie d'un congé, les demandes en attente, les heures du mois, puis « Modifier ». #}

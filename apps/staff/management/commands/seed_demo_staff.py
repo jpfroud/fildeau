@@ -1,8 +1,8 @@
 """Employés fictifs pour le poste local et la recette visuelle (lot F4, T022).
 
 Complète les fiches des comptes de ``seed_demo`` (fonction, téléphone, e-mail et date d'entrée
-inventés), leur droit annuel de l'année, une demande en attente, un congé accepté et deux
-documents inventés.
+inventés), leur droit annuel de l'année, une demande en attente, un congé accepté, deux
+documents et une fiche de salaire inventés.
 Refusé sur un environnement qui contient des données réelles, comme ``seed_demo``, qu'il suit.
 Relancé, il ne duplique rien.
 """
@@ -36,6 +36,7 @@ PAPERS = (
     (DocumentKind.CONTRAT, "Contrat de travail (exemple).pdf"),
     (DocumentKind.FORMATION, "Cours de soudure (exemple).pdf"),
 )
+PAYSLIP = "Fiche de salaire (exemple).pdf"
 DAYS = Decimal("25")
 NOTE = "Demande fictive de démonstration."
 
@@ -62,8 +63,8 @@ def _paper(name: str) -> SimpleUploadedFile:
 class Command(BaseCommand):
     help = (
         "Complète les fiches des comptes fictifs (seed_demo) : fonction, e-mail, droit annuel, "
-        "une demande en attente, un congé accepté et deux documents. Refusé sur un environnement "
-        "qui contient des données réelles."
+        "une demande en attente, un congé accepté, deux documents et une fiche de salaire. "
+        "Refusé sur un environnement qui contient des données réelles."
     )
 
     def handle(self, *args, **options):
@@ -83,7 +84,7 @@ class Command(BaseCommand):
                         employee=user, year=today.year, defaults={"days": DAYS, "updated_by": boss}
                     )
             self._leaves(people, boss, today)
-            self._documents(people, boss)
+            self._documents(people, boss, today)
         self.stdout.write("Employés fictifs prêts : " + ", ".join(sorted(people)))
 
     def _leaves(self, people, boss, today: date) -> None:
@@ -116,8 +117,11 @@ class Command(BaseCommand):
                 actor=boss,
             )
 
-    def _documents(self, people, boss) -> None:
+    def _documents(self, people, boss, today: date) -> None:
         worker = people.get("technicien.demo")
         if worker and not documents.of(worker).exists():
             for kind, name in PAPERS:
                 documents.add(worker, kind=kind, uploaded=_paper(name), actor=boss)
+        if worker and not documents.payslips_of(worker).exists():
+            month = today.replace(day=1) - timedelta(days=1)
+            documents.add_payslip(worker, month=month, uploaded=_paper(PAYSLIP), actor=boss)

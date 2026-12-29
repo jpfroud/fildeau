@@ -2826,10 +2826,13 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
 /* Tableau de bord : la même phrase, en petit sous le nom de qui n'est pas là aujourd'hui ; la marge
    droite de la case lui revient, sinon sa date passait seule à la ligne. */
 .worker-away { display: block; margin: 0.15rem -0.3rem 0 0; color: var(--amber-text); font-size: 0.75rem; font-weight: 600; line-height: 1.25; white-space: normal; }
-/* Cinquième tuile de la fiche, « Documents » (Direction, D-422) : une ligne de cinq ; au téléphone,
-   sous les quatre autres, sur toute la largeur. */
+/* Cinquième tuile de la fiche, « Fiches de salaire » (D-864) : une ligne de cinq ; au téléphone,
+   sous les quatre autres, sur toute la largeur. Six avec « Documents » (Direction, D-422) : une
+   ligne de six, deux lignes de trois sur une tablette, trois de deux au téléphone. */
 .staff-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .staff-tiles:has(> :nth-child(5)) > .staff-tile { justify-content: flex-start; }
+.staff-tiles:has(> :nth-child(6)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 63.99rem) { .staff-tiles:has(> :nth-child(6)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 48rem) {
   .staff-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .staff-tiles > :nth-child(5):last-child { grid-column: 1 / -1; }

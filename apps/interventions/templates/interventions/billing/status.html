@@ -41,6 +41,7 @@
     <section class="section" aria-labelledby="action-{{ form.transition.action }}">
       <h2 id="action-{{ form.transition.action }}">{{ form.transition.title|default:form.transition.label }}</h2>
       <p class="hint">{{ form.transition.help }}</p>
+      {% if form.transition.action == "invoice" %}<p>{% include "core/_new_invoice.html" with label="Ouvrir bexio" what="à la page « Nouvelle facture »" %}</p>{% endif %}
       <form method="post" action="{% url 'interventions:status' intervention.number %}" class="request-form" novalidate>
         {% csrf_token %}
         {% include "interventions/billing/_errors.html" %}

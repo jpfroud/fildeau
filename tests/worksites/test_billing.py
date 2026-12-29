@@ -6,6 +6,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from apps.core.bexio_page import NEW_INVOICE_URL
 from apps.core.models import AuditEntry
 from apps.worksites import extras, services
 from apps.worksites.models import Worksite
@@ -77,6 +78,18 @@ def test_finished_worksite_is_to_invoice_until_its_reference(office, finished, b
     assert "Chantiers terminés (0)" in page and "Villa Terminée" not in page
 
 
+def test_a_finished_worksite_opens_bexio_and_keeps_the_way_to_its_reference(office, finished):
+    """D-865 : comme une intervention ; rien du chantier ne part dans l'adresse de bexio."""
+    page = office.get(reverse("billing:to_invoice")).content.decode()
+    box = page[page.index('id="chantiers-a-facturer"') :]
+    link = f'<a class="button secondary" href="{NEW_INVOICE_URL}" target="_blank" rel="noopener">'
+    assert link in box
+    assert f'Facturer<span class="visually-hidden"> le chantier {finished.name} dans bexio' in box
+    sheet = reverse("worksites:detail", args=[finished.number])
+    assert f'href="{sheet}#ws-invoice-title">Noter la facture<' in box
+    assert 'id="ws-invoice-title"' in office.get(sheet).content.decode()
+
+
 def test_reopening_a_step_takes_it_out_of_to_invoice(office, finished, bureau):
     services.reopen_step(finished.steps.get(), actor=bureau)
     found = PROVIDER.office(make.today(), boxes=False)
@@ -142,8 +155,9 @@ def test_the_line_counts_works_and_its_recap_link_follows_it(office, finished, b
     detail = reverse("worksites:detail", args=[finished.number])
     recap = reverse("worksites:recap", args=[finished.number])
     assert line.startswith(f'<li class="fin-line"><a class="dash-row" href="{detail}">')
-    # La ligne se ferme avant le lien « Récapitulatif » : aucun lien dans un lien.
-    assert line.count("<a ") == 2 and line.index("</a>") < line.index(f'href="{recap}"')
+    # La ligne se ferme avant ses liens (« Récapitulatif », « Facturer », « Noter la facture ») :
+    # aucun lien dans un lien.
+    assert line.count("<a ") == 4 and line.index("</a>") < line.index(f'href="{recap}"')
     assert "Récapitulatif" in line
 
 

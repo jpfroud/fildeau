@@ -90,6 +90,7 @@ def test_pages_are_identical_and_cost_no_query_without_activation(
     assert with_bexio == without
     assert queries_with == queries_without
     # Le mot « bexio » existe déjà (référence saisie à la main, D-045) : aucune adresse du lot.
+    assert all("Préparer" not in page for page in with_bexio)
     assert all("/reglages/bexio/" not in page and "/bexio/" not in page for page in with_bexio)
 
 

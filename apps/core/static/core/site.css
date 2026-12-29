@@ -8619,7 +8619,8 @@ html:has(> .viewer) { background: #000000; }
    rangée de moins par intervention (R21-8) ; la flèche reste au milieu des lignes du dessus. */
 @media (min-width: 48rem) and (max-width: 63.99rem) {
   :is(.invoice-table, .reschedule-table) .iv-extra { align-items: center; min-height: var(--touch); padding-right: 7.5rem; }
-  .invoice-table tbody:has(td.row-action .bx-link) .iv-extra { padding-right: 17rem; }
+  .invoice-table .iv-extra { padding-right: 15.5rem; }
+  .invoice-table tbody:has(td.row-action .bx-link) .iv-extra { padding-right: 25rem; }
   :is(.invoice-table, .reschedule-table) .iv-extra::before { margin-top: 0; }
   :is(.invoice-table, .reschedule-table) .iv-card a.row-go { top: calc((100% - var(--touch)) / 2); }
   table.row-table:is(.invoice-table, .reschedule-table) td.row-action { margin-top: calc(-1 * var(--touch) - 0.35rem); }
@@ -11262,6 +11263,13 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
   table.row-table tbody tr.row-below > td {
     position: relative;
     padding: 0 0.8rem 0.6rem;
+/* « Facturer » (bexio) et « Noter la facture » (D-865) : l'un sous l'autre dans le tableau, côte à
+   côte dans une carte. */
+.invoice-links { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; }
+.invoice-note { display: inline-flex; align-items: center; min-height: max(24px, 1.5rem); font-size: 0.875rem; white-space: nowrap; }
+.fin-line > .invoice-links { flex-direction: row; align-items: center; gap: 0.4rem 0.9rem; margin-left: auto; }
+@media (max-width: 79.99rem), (pointer: coarse) { .invoice-note, .fin-line .invoice-links > .button { min-height: 44px; } }
+@media (max-width: 63.99rem) { .invoice-links { flex-direction: row-reverse; align-items: center; gap: 0.9rem; } }
     background:
       linear-gradient(var(--list-low), var(--list-low)) padding-box,
       var(--list-left) 0 100% / var(--radius) 2000% no-repeat border-box,

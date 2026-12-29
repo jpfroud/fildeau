@@ -1095,6 +1095,11 @@ class OfficeWeek:
         return self.title.removeprefix(TITLE_LEAD)
 
     @property
+    def two_years(self) -> bool:
+        """Semaine à cheval sur deux années : son titre, le plus long, dit deux fois l'année."""
+        return self.monday.year != (self.monday + timedelta(days=6)).year
+
+    @property
     def today_column(self) -> int:
         """Colonne du jour en cours parmi les jours montrés (à partir de 1), sinon 0."""
         return self.shown.index(self.today) + 1 if self.today in self.shown else 0

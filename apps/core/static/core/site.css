@@ -4279,6 +4279,12 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 }
 .week-head .segmented { margin-left: auto; }
 /* Au bureau, commandes de la semaine à la taille de la maquette : flèches en carrés arrondis de
+/* Semaine à cheval sur deux années (« 28 décembre 2026 au 3 janvier 2027 ») : même règle jusqu'à la
+   carte de 1280 px, où les vues passaient sur une deuxième ligne et la page dépassait l'écran. */
+@container dash-planning (max-width: 52rem) {
+  .week-title--years .week-title-lead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dash-planning .week-head .week-nav:has(.week-title--years) { gap: 0.5rem; margin-left: 0; }
+}
    24 px, « Semaine du … » en petit, vues et « Aujourd'hui » de 24 px de haut (la cible minimale
    des écrans d'ordinateur, WCAG 2.2) ; au téléphone, les cibles de 44 px restent (D-080). */
 @media (min-width: 64rem) {

@@ -5,7 +5,7 @@ contrôlent la saisie et mettent chaque message sous son champ.
 """
 
 import re
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django import forms
@@ -28,10 +28,11 @@ from .models import (
     ACTIVITY_RATES,
     DOCUMENT_MAX_SIZE,
     KIND_LABELS,
+    PAPER_KINDS,
     RETENTION_YEARS,
     YEARS,
-    DocumentKind,
     LeaveKind,
+    month_name,
 )
 
 PHOTO_TYPES = "image/jpeg,image/png,image/webp"
@@ -39,6 +40,8 @@ DOCUMENT_TYPES = f"application/pdf,.pdf,{PHOTO_TYPES}"
 PHONE = re.compile(r"[0-9 +().\-]*")
 HALF_STEP = Decimal("0.5")
 SATURDAY = 5
+# Fiches de salaire (D-864) : trois ans de mois proposés, pour reprendre les anciennes.
+PAYSLIP_MONTHS = 36
 
 
 def _date_input():
@@ -224,7 +227,7 @@ class DocumentForm(forms.Form):
 
     kind = forms.ChoiceField(
         label="Sorte",
-        choices=DocumentKind.choices,
+        choices=PAPER_KINDS,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         error_messages={"required": "Choisissez la sorte du document."},
     )
@@ -236,6 +239,44 @@ class DocumentForm(forms.Form):
         help_text="PDF ou image, 20 Mo au plus.",
         error_messages={"required": "Choisissez un fichier."},
     )
+
+
+def payslip_months(today: date) -> list[tuple[str, str]]:
+    """Mois proposés, le mois en cours d'abord : (« 2026-12 », « Décembre 2026 »)."""
+    found, first = [], today.replace(day=1)
+    for _ in range(PAYSLIP_MONTHS):
+        found.append((f"{first:%Y-%m}", month_name(first).capitalize()))
+        first = (first - timedelta(days=1)).replace(day=1)
+    return found
+
+
+class PayslipForm(forms.Form):
+    """Déposer une fiche de salaire (Bureau et Direction, FR-043) : son mois et son PDF."""
+
+    month = forms.ChoiceField(
+        label="Mois",
+        error_messages={
+            "required": "Choisissez le mois.",
+            "invalid_choice": "Choisissez un mois de la liste.",
+        },
+    )
+    file = forms.FileField(
+        label="Choisir un fichier",
+        widget=forms.FileInput(
+            attrs={"accept": "application/pdf,.pdf", **size_attrs(DOCUMENT_MAX_SIZE)}
+        ),
+        help_text="PDF, 20 Mo au plus.",
+        error_messages={"required": "Choisissez un fichier."},
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        choices = payslip_months(timezone.localdate())
+        self.fields["month"].choices = choices
+        self.fields["month"].initial = choices[0][0]
+
+    def clean_month(self) -> date:
+        return date.fromisoformat(f"{self.cleaned_data['month']}-01")
 
 
 class LeaveForm(forms.Form):

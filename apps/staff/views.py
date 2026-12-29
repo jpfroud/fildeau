@@ -3,7 +3,8 @@
 Bureau (Direction et Bureau) : liste, fiches, congés et absences, en lecture pour le Bureau,
 qui ne voit que les employés actifs (404 sur la page d'un compte désactivé, revue R10).
 Direction : modifications, photo, décisions, réglages, documents d'un employé (lot L6 : elle
-seule et la personne les voient). Chaque employé : « Mes congés » et « Mes documents ».
+seule et la personne les voient). Fiches de salaire (D-864) : le bureau les range. Chaque
+employé : « Mes congés », « Mes documents » et « Mes fiches de salaire ».
 Les règles et le journal sont dans les services ; une erreur de saisie répond 200 avec le
 message sous son champ.
 """
@@ -59,6 +60,7 @@ from .forms import (
     LeaveForForm,
     LeaveForm,
     NewEmployeeForm,
+    PayslipForm,
     RefuseForm,
     RetentionForm,
     WorkScheduleForm,
@@ -73,6 +75,7 @@ from .models import (
     LeaveStatus,
     StaffSettings,
     WorkSchedule,
+    month_name,
 )
 from .search import employees_for, searched
 
@@ -401,6 +404,87 @@ def my_document_file(request, document_id):
     """Ouvre un de ses documents ; celui d'un autre n'existe pas pour elle (404)."""
     document = get_object_or_404(documents.of(request.user), pk=document_id)
     return documents.opened(document, actor=request.user)
+
+
+# Fiches de salaire (US11, FR-043 à FR-046, D-864) ------------------------------------------------
+
+
+@office
+@transaction.non_atomic_requests
+@require_http_methods(["GET", "POST"])
+def employee_payslips(request, pk):
+    """Fiches de salaire d'un employé : la liste par mois et le dépôt (Bureau et Direction). Hors
+    de la transaction de la requête, comme les documents (D-065)."""
+    user = _employee_user(request, pk)
+    if request.method == "POST":
+        form = PayslipForm(request.POST, request.FILES)
+        if form.is_valid():
+            month = form.cleaned_data["month"]
+            try:
+                documents.add_payslip(
+                    user, month=month, uploaded=form.cleaned_data["file"], actor=request.user
+                )
+            except ValidationError as error:
+                form.add_error("file", error)
+            else:
+                name = month_name(month)
+                messages.success(request, f"Fiche de salaire ajoutée : {name}.")
+                count = documents.payslips_of(user).filter(period=month).count()
+                if count > 1:
+                    messages.warning(
+                        request,
+                        f"Il y a maintenant {count} fiches pour {name}. Si c'est une erreur, "
+                        "retirez celle de trop.",
+                    )
+                return redirect("staff:payslips", pk=user.pk)
+    else:
+        form = PayslipForm()
+    return render(
+        request,
+        "staff/employee_payslips.html",
+        {"person": user, "payslips": documents.payslips_of(user), "form": form},
+    )
+
+
+@office
+@require_GET
+def payslip_file(request, pk, document_id):
+    """Ouvre la fiche de salaire d'un employé (Bureau et Direction) ; au journal."""
+    user = _employee_user(request, pk)
+    payslip = get_object_or_404(documents.payslips_of(user), pk=document_id)
+    return documents.opened(payslip, actor=request.user)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def payslip_remove(request, pk, document_id):
+    """Retire une fiche de salaire après confirmation : la ligne et le fichier sont effacés."""
+    user = _employee_user(request, pk)
+    if request.method == "POST":
+        if documents.remove_payslip(user, document_id, actor=request.user):
+            messages.success(request, "Fiche de salaire retirée : son fichier est effacé.")
+        else:
+            messages.info(request, "Cette fiche de salaire était déjà retirée.")
+        return redirect("staff:payslips", pk=user.pk)
+    payslip = get_object_or_404(documents.payslips_of(user), pk=document_id)
+    return render(request, "staff/payslip_remove.html", {"person": user, "document": payslip})
+
+
+@connected
+@require_GET
+def my_payslips(request):
+    """« Mes fiches de salaire » (Profil) : les siennes seulement, en lecture."""
+    return render(
+        request, "staff/my_payslips.html", {"payslips": documents.payslips_of(request.user)}
+    )
+
+
+@connected
+@require_GET
+def my_payslip_file(request, document_id):
+    """Ouvre une de ses fiches de salaire ; celle d'un autre n'existe pas pour elle (404)."""
+    payslip = get_object_or_404(documents.payslips_of(request.user), pk=document_id)
+    return documents.opened(payslip, actor=request.user)
 
 
 # Congés d'un employé ---------------------------------------------------------------------------

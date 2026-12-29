@@ -374,7 +374,11 @@ EXPORT_BUTTONS = {
 LOWER_APPS = ("core", "accounts", "directory", "interventions")
 STAFF_LINKS = {
     "accounts/templates/accounts/account_detail.html": ["staff:detail"],
-    "accounts/templates/accounts/profile.html": ["staff:my_documents", "staff:my_leave"],
+    "accounts/templates/accounts/profile.html": [
+        "staff:my_documents",
+        "staff:my_leave",
+        "staff:my_payslips",
+    ],
     "accounts/views_manage.py": ["staff:list", "staff:new"],
     "core/sections.py": [
         "staff:closure_add",
@@ -386,6 +390,8 @@ STAFF_LINKS = {
         "staff:my_leave",
         "staff:my_leave_cancel",
         "staff:my_leave_new",
+        "staff:my_payslip_file",
+        "staff:my_payslips",
         "staff:retention",
     ],
     "core/templates/base.html": ["staff:list"],

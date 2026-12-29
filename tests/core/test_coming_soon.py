@@ -123,6 +123,11 @@ class _Match:
         ("staff:my_document_file", "profile"),
         ("staff:documents", "employees"),
         ("staff:document_remove", "employees"),
+        # D-864 : pareil pour les fiches de salaire.
+        ("staff:my_payslips", "profile"),
+        ("staff:my_payslip_file", "profile"),
+        ("staff:payslips", "employees"),
+        ("staff:payslip_remove", "employees"),
         ("staff:holidays", "settings"),
         ("staff:closure_add", "settings"),
         # Lot F6 (spec 015) : les heures du bureau dans « Employés », « Mes heures » dans

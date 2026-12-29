@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Mes fiches de salaire{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>
+    <h1 class="page-title i-receipt">Mes fiches de salaire</h1>
+  </div>
+  {# Fiches de la personne seule, en lecture (FR-044, D-864). #}
+  <p class="hint emp-docs-who">Vues seulement par vous, la Direction et le Bureau, qui les dépose ici.</p>
+  {% if payslips %}
+    <ul class="doc-list">
+      {% for document in payslips %}
+        {% url 'staff:my_payslip_file' document.pk as file_url %}
+        {% include "staff/_document_row.html" with url=file_url %}
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="card empty-state"><span class="row-icon i-receipt" aria-hidden="true"></span><p>Aucune fiche de salaire pour le moment&nbsp;: elles paraîtront ici, mois par mois.</p></div>
+  {% endif %}
+{% endblock %}

@@ -16,7 +16,8 @@ from django.urls import reverse
 from apps.core import search
 from apps.core.models import AuditEntry
 from apps.staff import documents
-from apps.staff.models import DOCUMENT_MAX_SIZE, DocumentKind, EmployeeDocument
+from apps.staff.forms import DocumentForm
+from apps.staff.models import DOCUMENT_MAX_SIZE, PAPER_KINDS, DocumentKind, EmployeeDocument
 from tests import factories, files
 
 pytestmark = pytest.mark.django_db
@@ -60,7 +61,7 @@ def test_an_empty_list_is_the_common_card(login_client, direction, technicien):
 # La Direction range, ouvre et retire --------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", DocumentKind.values)
+@pytest.mark.parametrize("kind", dict(PAPER_KINDS))
 def test_the_direction_adds_every_kind(login_client, direction, technicien, kind):
     client = login_client(direction)
     url = reverse("staff:documents", args=[technicien.pk])
@@ -113,13 +114,10 @@ def test_the_page_says_no_health_document_just_above_its_button(
     button = page.index("Ajouter le document</button>")
     assert sentence < button
     assert "<input" not in page[sentence:button] and "<label" not in page[sentence:button]
-    # Aucune sorte ne correspond à un document de santé.
-    assert set(DocumentKind.labels) == {
-        "Contrat",
-        "Permis",
-        "Attestation",
-        "Certificat de formation",
-    }
+    # Aucune sorte ne correspond à un document de santé ; la fiche de salaire a sa page (D-864).
+    papers = {"Contrat", "Permis", "Attestation", "Certificat de formation"}
+    assert {label for _, label in DocumentForm.base_fields["kind"].choices} == papers
+    assert set(DocumentKind.labels) == papers | {"Fiche de salaire"}
 
 
 def test_the_removal_asks_first_then_erases_the_row_and_the_file(

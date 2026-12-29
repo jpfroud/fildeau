@@ -30,6 +30,18 @@ urlpatterns = [
         views.document_remove,
         name="document_remove",
     ),
+    # Fiches de salaire (US11, D-864) : le bureau les range, la personne lit les siennes.
+    path("employes/<int:pk>/fiches-de-salaire/", views.employee_payslips, name="payslips"),
+    path(
+        "employes/<int:pk>/fiches-de-salaire/<int:document_id>/",
+        views.payslip_file,
+        name="payslip_file",
+    ),
+    path(
+        "employes/<int:pk>/fiches-de-salaire/<int:document_id>/retirer/",
+        views.payslip_remove,
+        name="payslip_remove",
+    ),
     path("employes/<int:pk>/jours-de-travail/", views.schedule, name="schedule"),
     path("conges/", views.leave_overview, name="leave"),
     path("conges/ajouter/", views.leave_new, name="leave_new"),
@@ -43,6 +55,10 @@ urlpatterns = [
     path("profil/conges/<int:leave_id>/annuler/", views.my_leave_cancel, name="my_leave_cancel"),
     path("profil/documents/", views.my_documents, name="my_documents"),
     path("profil/documents/<int:document_id>/", views.my_document_file, name="my_document_file"),
+    path("profil/fiches-de-salaire/", views.my_payslips, name="my_payslips"),
+    path(
+        "profil/fiches-de-salaire/<int:document_id>/", views.my_payslip_file, name="my_payslip_file"
+    ),
     path("reglages/jours-feries/", views.holidays_settings, name="holidays"),
     path("reglages/jours-feries/fermetures/", views.closure_add, name="closure_add"),
     path(

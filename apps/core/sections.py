@@ -167,6 +167,8 @@ EXACT = {
     # Lot L6 : « Mes documents » aussi ; ceux d'un employé restent dans « Employés » (PREFIXES).
     "staff:my_documents": "profile",
     "staff:my_document_file": "profile",
+    "staff:my_payslips": "profile",
+    "staff:my_payslip_file": "profile",
     "staff:holidays": "settings",
     "staff:closure_add": "settings",
     "staff:closure_remove": "settings",

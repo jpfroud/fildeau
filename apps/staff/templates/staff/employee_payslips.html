@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load texts %}
+{% block title %}Fiches de salaire {{ person.display_name|de }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche {{ person.display_name|de }}</span></a>
+    <h1 class="page-title i-receipt">Fiches de salaire</h1>
+    {% include "core/_head_context.html" with work=person.display_name %}
+  </div>
+  {# Fiches de salaire (US11, D-864) : la page des documents, ouverte aussi au Bureau. #}
+  <div class="emp-docs-page">
+    <section aria-labelledby="fiches-liste">
+      <h2 id="fiches-liste">Fiches déposées ({{ payslips|length }})</h2>
+      <p class="hint emp-docs-who">Vues seulement par la Direction, le Bureau et {{ person.display_name }}, dans son profil.</p>
+      {% if payslips %}
+        <ul class="doc-list">
+          {% for document in payslips %}
+            {% url 'staff:payslip_file' person.pk document.pk as file_url %}
+            {% url 'staff:payslip_remove' person.pk document.pk as remove_url %}
+            {% include "staff/_document_row.html" with url=file_url remove_url=remove_url %}
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="card empty-state"><span class="row-icon i-receipt" aria-hidden="true"></span><p>Aucune fiche de salaire pour le moment.</p></div>
+      {% endif %}
+    </section>
+    <section aria-labelledby="fiches-ajout">
+      <h2 id="fiches-ajout">Déposer une fiche de salaire</h2>
+      <form method="post" class="stack" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        {% if form.errors %}
+          <div class="errors" role="alert"><p>La fiche de salaire n'est pas enregistrée&nbsp;: corrigez les éléments signalés.</p></div>
+        {% endif %}
+        <div class="field{% if form.month.errors %} has-error{% endif %}">{{ form.month.as_field_group }}</div>
+        <div class="field{% if form.file.errors %} has-error{% endif %}">{{ form.file.as_field_group }}</div>
+        <div class="actions"><button type="submit" class="cta i-plus">Déposer la fiche</button> <a class="button secondary" href="{% url 'staff:detail' person.pk %}">Annuler</a></div>
+      </form>
+    </section>
+  </div>
+{% endblock %}

@@ -20,6 +20,9 @@ Application `staff` (`app_name = "staff"`), incluse dans `config/urls.py` avant 
 | GET, POST | `/employes/<pk>/documents/` | `staff:documents` | direction | documents de l'employé ; POST : ajoute un document (lot L6, FR-027) |
 | GET | `/employes/<pk>/documents/<id>/` | `staff:document_file` | direction + objet | ouvre le fichier, au journal ; document d'un autre employé : 404 |
 | GET, POST | `/employes/<pk>/documents/<id>/retirer/` | `staff:document_remove` | direction + objet | confirmation, puis retrait |
+| GET, POST | `/employes/<pk>/fiches-de-salaire/` | `staff:payslips` | office | fiches de salaire par mois ; POST : en dépose une (FR-043, D-864) |
+| GET | `/employes/<pk>/fiches-de-salaire/<id>/` | `staff:payslip_file` | office + objet | ouvre la fiche, au journal ; autre employé ou autre document : 404 |
+| GET, POST | `/employes/<pk>/fiches-de-salaire/<id>/retirer/` | `staff:payslip_remove` | office + objet | confirmation, puis retrait |
 | GET | `/conges/` | `staff:leave` | office | demandes à décider, congés à venir, soldes ; remplace `soon:conges` |
 | POST | `/conges/<id>/accepter/` | `staff:leave_accept` | direction | accepte ; absence au planning pour un intervenant |
 | POST | `/conges/<id>/refuser/` | `staff:leave_refuse` | direction | refuse, motif facultatif |
@@ -30,6 +33,8 @@ Application `staff` (`app_name = "staff"`), incluse dans `config/urls.py` avant 
 | POST | `/profil/conges/<id>/annuler/` | `staff:my_leave_cancel` | authenticated + objet | annule sa demande en attente ; celle d'un autre : 404 |
 | GET | `/profil/documents/` | `staff:my_documents` | authenticated | « Mes documents » : ceux de la personne, en lecture (lot L6, FR-028) |
 | GET | `/profil/documents/<id>/` | `staff:my_document_file` | authenticated + objet | ouvre son document, au journal ; celui d'un autre : 404 |
+| GET | `/profil/fiches-de-salaire/` | `staff:my_payslips` | authenticated | « Mes fiches de salaire » : les siennes, en lecture (FR-044) |
+| GET | `/profil/fiches-de-salaire/<id>/` | `staff:my_payslip_file` | authenticated + objet | ouvre la sienne, au journal ; celle d'un autre : 404 |
 | GET, POST | `/reglages/jours-feries/` | `staff:holidays` | direction | canton, jours fériés travaillés (`?annee=`), fermetures |
 | POST | `/reglages/jours-feries/fermetures/` | `staff:closure_add` | direction | ajoute une fermeture |
 | POST | `/reglages/jours-feries/fermetures/<id>/retirer/` | `staff:closure_remove` | direction | retire une fermeture |

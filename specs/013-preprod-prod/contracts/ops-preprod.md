@@ -17,7 +17,7 @@ fildeau [--preprod] <commande> [options]
 
 | Commande | Production | Préproduction | Ligne de réussite |
 |---|---|---|---|
-| `deploy sha256:<64 hex> [--maintenance]` | comme aujourd'hui | idem ; `--maintenance` à toute heure ; `fictitious_check` avant la sauvegarde (version en service) | `RESULT deploy ok <digest> backup=<snapshot> durations=…` |
+| `deploy sha256:<64 hex> [--maintenance]` | comme aujourd'hui | idem ; `--maintenance` à toute heure | `RESULT deploy ok <digest> backup=<snapshot> durations=…` |
 | `rollback` | comme aujourd'hui | idem | `RESULT rollback ok <digest> backup=<snapshot> durations=…` |
 | `backup [--tag]` | comme aujourd'hui | sauvegarde locale seulement (aucune copie hors du serveur) | `RESULT backup ok <snapshot> offsite=none` |
 | `check` | refusé (code 2) | parcours essentiels (version en service) | `RESULT check ok steps=<n> durations=check=<s>` |
@@ -32,8 +32,7 @@ La restauration depuis la copie hors du serveur n'est pas une commande de `filde
 
 **Échecs** :
 
-- `RESULT check failed step=<rôle>:<étape> status=<code> durations=…` ;
-- `RESULT check failed step=comptes durations=…` : un compte n'est pas fictif, code 2.
+- `RESULT check failed step=<rôle>:<étape> status=<code> durations=…`.
 
 Seule la commande `fildeau` écrit ces lignes `RESULT`. Elle lit la dernière ligne des parcours (`failed <rôle>:<étape> status=<code>`) avec un motif strict sur la ligne entière (`failed [a-z]+:[a-z]+ status=([0-9]{3}|[a-z]+)`) ; toute autre sortie donne `step=inconnue`.
 
@@ -45,9 +44,9 @@ Seule la commande `fildeau` écrit ces lignes `RESULT`. Elle lit la dernière li
 
 ### `deploy` en préproduction : ordre
 
-Les étapes sont `pull`, `services`, `fictitious`, `backup`, `rehearsal`, `migrate`, `roles`, `switch` :
+Les étapes sont `pull`, `services`, `backup`, `rehearsal`, `migrate`, `roles`, `switch` :
 
-- `fictitious` est sautée au premier déploiement, car aucune version n'est en service ;
+- aucun contrôle des comptes : les testeurs en ajoutent (D-869) ;
 - `roles` n'a lieu qu'en mode `runtime` ou `protected` ; en échec, code 7 (`RESULT deploy failed step=roles`), la version en service reste (T011, proposé (agent), à valider au premier usage) ;
 - les empreintes de la vraie base (sauvegarde, et après `migrate` en maintenance) se connectent en propriétaire des tables en `runtime` et `protected`, identifiants passés par leur nom : un premier déploiement sur une base neuve n'attend pas le rôle d'exécution, que l'étape `roles` crée (D-320).
 
@@ -135,7 +134,6 @@ python manage.py essential_journeys --base-url <url> [--host <hôte>]
 - **Environnement** : `FILDEAU_DEMO_PASSWORD`, `FILDEAU_DEMO_TOTP_DIRECTION` et `FILDEAU_DEMO_TOTP_BUREAU`.
 - **Refus** (code 2, sans requête HTTP) :
   - `FILDEAU_DATA_PROTECTED` vaut 1 ;
-  - un compte ne se termine pas par `.demo` ;
   - une variable manque.
 - **Sortie standard** : une ligne par étape réussie, au format `ok <rôle>:<étape>` ; au premier échec, une dernière ligne `failed <rôle>:<étape> status=<code>`, le code de la réponse HTTP ou un motif court : `refuse` (formulaire réaffiché : mot de passe, code ou demande refusés), `absent` (page, formulaire, jeton, lien ou demande attendus absents, aucun code demandé compris), `injoignable` (aucune réponse), `redirections` (trop de redirections, ou hors du site) (T021, proposé (agent), à valider au premier usage). Jamais de ligne `RESULT` : `fildeau` l'écrit (revue, R6).
 - **Connexion** : un seul envoi par mot de passe et par code ; le premier code est saisi au début d'une nouvelle période de 30 s ; arrêt au premier refus, jamais de nouvel essai (revue, R8).
@@ -145,6 +143,8 @@ python manage.py essential_journeys --base-url <url> [--host <hôte>]
 Rien d'autre n'est imprimé : ni contenu de page, ni identifiant, ni adresse, ni chemin ; seulement le rôle, l'étape et le code.
 
 ## Commande `manage.py fictitious_check`
+
+Appelée par `reset` seulement, après les données fictives (D-869).
 
 - Refus si `FILDEAU_DATA_PROTECTED` vaut 1 (code 2).
 - Sinon, compte les comptes dont le nom ne se termine pas par `.demo`. Code 0 s'il n'y en a aucun ; code 2 sinon, avec seulement leur nombre.

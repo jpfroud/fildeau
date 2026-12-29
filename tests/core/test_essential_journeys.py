@@ -260,11 +260,12 @@ def test_real_data_environment_is_refused_without_any_request(seeded, sent, monk
     assert message.startswith("Refusé")
 
 
-def test_non_fictitious_account_is_refused_without_any_request(seeded, sent, make_user):
+def test_an_account_added_by_a_tester_changes_nothing(live_server, seeded, clock, make_user):
+    """D-869 : un testeur ajoute qui il veut ; les parcours gardent leurs comptes."""
     make_user("jean")
-    lines, code, message = essential_journeys(NOWHERE)
-    assert (lines, code, sent) == ([], 2, [])
-    assert "jean" not in message
+    lines, code, message = essential_journeys(live_server.url)
+    assert (code, message) == (0, "")
+    assert all(line.startswith("ok ") for line in lines)
 
 
 def test_base_url_must_be_a_web_address(demo_env, sent):

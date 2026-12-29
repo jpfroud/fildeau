@@ -60,7 +60,7 @@ La préproduction a sa base, ses fichiers, ses sauvegardes, ses secrets et son r
 
 1. **Given** la préproduction installée, **When** on compare ses chemins, sa base, ses secrets, son dépôt de sauvegarde et son réseau à ceux de la production, **Then** aucun n'est partagé.
 2. **Given** la préproduction, **When** quelqu'un y lance la relève des bons, la copie hors du serveur ou la restauration depuis la copie hors du serveur, **Then** la commande est refusée (code 2) sans rien changer.
-3. **Given** une base de préproduction qui contient un compte qui n'est pas fictif (par exemple, une copie de la production restaurée par erreur), **When** un déploiement ou les parcours essentiels y partent, **Then** ils sont refusés (code 2) et le résumé dit pourquoi, sans aucune donnée.
+3. **Given** une base de préproduction où un testeur a ajouté des comptes, **When** un déploiement ou les parcours essentiels y partent, **Then** ils passent et tout ce que le testeur a saisi reste (D-869, qui remplace le refus d'avant).
 4. **Given** les dossiers des deux instances, **When** une commande vise l'une d'elles, **Then** elle refuse d'agir si la marque du dossier ne correspond pas : la production exige la marque des données réelles et refuse celle des données fictives ; la préproduction, l'inverse.
 5. **Given** Internet, **When** on interroge les ports publics du serveur, **Then** la préproduction ne répond sur aucun ; **Given** un tunnel SSH ouvert par JP, **When** il ouvre l'adresse locale indiquée dans le runbook, **Then** il voit la préproduction et peut s'y connecter avec un compte fictif.
 
@@ -138,7 +138,7 @@ La section « Effacement de la nuit » du runbook dit aussi ce que la purge effa
 - **FR-002**: La préproduction DOIT n'écouter que sur l'interface locale du serveur ; elle DOIT être joignable par un tunnel SSH et par aucun port public ; elle n'a ni domaine ni certificat public.
 - **FR-003**: La préproduction DOIT être déployée par la même commande et la même procédure que la production (sauvegarde vérifiée, répétition, migration, remplacement progressif, retour arrière), à partir de la même image désignée par son digest.
 - **FR-004**: En préproduction, la relève de la boîte des bons, la copie hors du serveur, la restauration depuis la copie hors du serveur et la surveillance externe DOIVENT être refusées ou absentes (code 2 pour une commande refusée), sans rien changer.
-- **FR-005**: Le dossier de chaque instance DOIT porter une marque qui dit ce qu'elle contient (données réelles ou fictives) ; toute commande DOIT refuser d'agir sur une instance dont la marque ne correspond pas. En préproduction, un déploiement et les parcours DOIVENT être refusés si la base contient un compte qui n'est pas fictif ; ce contrôle se fait par comptage, sans rien afficher ni écrire dans la base de la production.
+- **FR-005**: Le dossier de chaque instance DOIT porter une marque qui dit ce qu'elle contient (données réelles ou fictives) ; toute commande DOIT refuser d'agir sur une instance dont la marque ne correspond pas. En préproduction, les comptes ajoutés par les testeurs NE DOIVENT bloquer ni un déploiement ni les parcours (D-869) ; seule la remise à neuf vérifie que ses comptes sont tous fictifs ; ce contrôle se fait par comptage, sans rien afficher ni écrire dans la base de la production.
 - **FR-006**: La préproduction DOIT être remplie uniquement par les commandes de données fictives du dépôt ; ses comptes fictifs (tous reconnaissables à leur nom) ont des mots de passe et des seconds facteurs tirés au hasard sur le serveur, jamais écrits dans le dépôt ni dans un journal public. Ces données restent d'une version à l'autre et chaque déploiement les migre, comme en production ; seule une commande lancée à la main remet la préproduction à neuf.
 - **FR-007**: La somme des limites de mémoire de ce qui peut tourner en même temps (production en plein remplacement, préproduction au repos) DOIT laisser au moins 1 Go au système du serveur ; un remplacement en préproduction et un remplacement en production ne DOIVENT jamais tourner en même temps.
 
@@ -177,7 +177,7 @@ La section « Effacement de la nuit » du runbook dit aussi ce que la purge effa
 ### Key Entities
 
 - **Instance** : production (le dev partagé, données réelles) ou préproduction (données fictives) ; chacune a ses dossiers, sa base, ses secrets, son dépôt de sauvegarde, son aiguillage, son réseau et sa marque.
-- **Marque de l'instance** : ce que l'instance contient (données réelles ou fictives), posée dans son dossier sur le serveur ; vérifiée par chaque commande. En préproduction, s'y ajoute le comptage des comptes qui ne sont pas fictifs (zéro attendu).
+- **Marque de l'instance** : ce que l'instance contient (données réelles ou fictives), posée dans son dossier sur le serveur ; vérifiée par chaque commande. En préproduction, s'y ajoute, après une remise à neuf seulement, le comptage des comptes qui ne sont pas fictifs (zéro attendu).
 - **Version** : une image de la CI, désignée par son digest et rattachée à un commit de `main` ; la même passe en préproduction puis en production.
 - **Run de mise en ligne** : un déploiement par le bouton ou automatique, avec son résumé (préproduction, parcours, production).
 - **Parcours essentiel** : une suite d'étapes par rôle (connexion, pages, écriture, refus, déconnexion), avec son résultat par étape.

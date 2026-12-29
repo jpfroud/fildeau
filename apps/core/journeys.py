@@ -1,4 +1,4 @@
-"""Préproduction (spec 013) : règle des comptes fictifs, puis parcours essentiels (T021).
+"""Préproduction (spec 013) : comptage des comptes fictifs, puis parcours essentiels (T021).
 
 core n'importe aucune autre application (tests/test_boundaries.py) : les comptes sont lus par
 get_user_model(), les pages par HTTP réel, les adresses par le nom de leurs routes.
@@ -31,8 +31,9 @@ from django.urls import reverse
 
 from apps.core.guards import PROTECTED_ENV, data_protected
 
-# R8, FR-016 : un compte est fictif si son nom se termine par .demo, comme ceux des commandes
-# seed_demo* ; toute autre fin (majuscules comprises) compte comme un compte réel.
+# R8, D-869 : contrôle d'une remise à neuf seulement. Un compte est fictif si son nom se termine
+# par .demo, comme ceux des commandes seed_demo* ; toute autre fin (majuscules
+# comprises) compte comme un compte réel.
 FICTITIOUS_SUFFIX = ".demo"
 
 
@@ -132,7 +133,8 @@ def base32_ok(value: str) -> bool:
 
 def prepare() -> dict[str, str]:
     """Variables des parcours, après les refus (R8, FR-016) : environnement aux données
-    réelles, variable absente ou inutilisable, compte non fictif. Aucune requête avant."""
+    réelles, variable absente ou inutilisable. Aucune requête avant. Un compte ajouté par un
+    testeur n'empêche rien (D-869)."""
     if data_protected():
         raise Refused(f"environnement aux données réelles ({PROTECTED_ENV}=1)")
     values = {name: os.environ.get(name, "") for name in VARIABLES}
@@ -142,12 +144,6 @@ def prepare() -> dict[str, str]:
     unusable = [name for name in VARIABLES[1:] if not base32_ok(values[name])]
     if unusable:
         raise Refused(f"secret en base 32 attendu : {', '.join(unusable)}")
-    total, others = account_counts()
-    if others:
-        raise Refused(
-            f"{others} compte(s) non fictif(s) sur {total} : la préproduction ne contient que "
-            "des comptes en .demo"
-        )
     return values
 
 

@@ -2751,10 +2751,11 @@ class Ops:
         )  # fmt: skip
 
     def check_fictitious(self, digest: str) -> int:
-        """Préproduction (R8, FR-016) : manage.py fictitious_check dans un conteneur éphémère
-        de la version en service, avant toute sauvegarde. Compte non fictif, sortie inattendue
-        ou contrôle impossible : refus (code 2), rien n'est changé. Seuls des nombres sont
-        journalisés, jamais un nom ni la sortie brute."""
+        """Remise à neuf de la préproduction (R8) : manage.py fictitious_check après les données
+        fictives, dans un conteneur éphémère ; la base neuve n'a que leurs comptes. Autre compte,
+        sortie inattendue ou contrôle impossible : refus (code 2). Seuls des nombres sont
+        journalisés, jamais un nom ni la sortie brute. Un déploiement et les parcours acceptent
+        tous les comptes : les testeurs en ajoutent (D-869)."""
         result = self.compose(
             "run", "--rm", "--no-deps", "-T", "app",
             "python", "manage.py", "fictitious_check",
@@ -2771,7 +2772,7 @@ class Ops:
             raise OpsError(
                 REFUSED,
                 f"{others} compte(s) non fictif(s) sur {total} : la préproduction n'accepte que "
-                "des comptes en .demo (runbook, « Remettre la préproduction à neuf »)",
+                "des comptes en .demo juste après sa remise à neuf (runbook)",
             )
         self.log(f"comptes fictifs seulement ({total})")
         return int(total)
@@ -2794,17 +2795,13 @@ class Ops:
     def check(self) -> int:
         """Parcours essentiels de chaque rôle (D-244, revue R6), version en service inchangée.
 
-        Comptes fictifs vérifiés d'abord (refus : step=comptes, code 2), puis manage.py
-        essential_journeys dans un conteneur jetable de la version en service, sur le réseau
-        de la préproduction, par HTTP réel à travers son Caddy. Renvoie le nombre d'étapes.
+        manage.py essential_journeys dans un conteneur jetable de la version en service, sur le
+        réseau de la préproduction, par HTTP réel à travers son Caddy. Renvoie le nombre d'étapes.
         """
         secrets = self.demo_secrets()
         self.check_environment()
         with self.locked():
             digest = self.require_current()
-            self.log("étape : comptes")
-            self.step_name = "comptes"  # non chronométrée : durations=check=<s> (data-model)
-            self.check_fictitious(digest)
             with self.step("check"):
                 result = self.compose(
                     "run", "--rm", "--no-deps", "-T",
@@ -3135,9 +3132,6 @@ class Ops:
                 version = self.pull(digest)
             with self.step("services"):
                 in_maintenance = self.prepare_services(current, running, maintenance=maintenance)
-            if self.preprod and current is not None:
-                with self.step("fictitious"):
-                    self.check_fictitious(current)
             with self.workspace("deploiement") as work, contextlib.ExitStack() as stack:
                 with self.step("backup"):
                     snapshot, _, database = self.backup(

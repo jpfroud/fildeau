@@ -7,7 +7,8 @@ from apps.core.journeys import account_counts
 class Command(BaseCommand):
     help = (
         "Préproduction (spec 013) : compte les comptes non fictifs (nom sans .demo), sans en "
-        "nommer aucun. Code 2 s'il y en a, ou sur un environnement aux données réelles."
+        "nommer aucun, juste après sa remise à neuf (D-869). Code 2 s'il y en a, ou sur un "
+        "environnement aux données réelles."
     )
 
     def handle(self, *args, **options):

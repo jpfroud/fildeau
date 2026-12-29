@@ -56,7 +56,7 @@ def test_check_runs_the_journeys_in_the_running_version(preprod_in_service, caps
     assert preprod_run("check", server=preprod_in_service) == 0
     assert result_line(capsys) == "RESULT check ok steps=3 durations=check=1"
     ops = preprod_in_service.ops
-    assert ops.index("fictitious") < ops.index("journeys")
+    assert "fictitious" not in ops and "journeys" in ops
     call = preprod_in_service.call_for("journeys")
     assert call[:4] == ["docker", "compose", "--project-name", "fildeau-preprod"]
     assert call[8:] == [
@@ -114,11 +114,10 @@ def test_unexpected_output_is_unknown_and_never_echoed(preprod_in_service, answe
     assert leaked(preprod_in_service, capsys, PAGE, "Unknown", "Refusé") == []
 
 
-def test_check_first_counts_the_fictitious_accounts(preprod_in_service, capsys):
+def test_check_accepts_the_accounts_added_by_testers(preprod_in_service, capsys):
     preprod_in_service.fictitious_answer = (2, "comptes=12 non_fictifs=1\n")
-    assert preprod_run("check", server=preprod_in_service) == fildeau.REFUSED
-    assert result_line(capsys) == "RESULT check failed step=comptes durations=-"
-    assert "journeys" not in preprod_in_service.ops
+    assert preprod_run("check", server=preprod_in_service) == 0
+    assert result_line(capsys) == "RESULT check ok steps=3 durations=check=1"
 
 
 def test_check_needs_a_running_version(preprod, capsys):
@@ -238,10 +237,25 @@ def test_failed_reset_leaves_the_preprod_stopped_and_starts_over(
     assert ops.index("stop-both") < ops.index("recreate-db") < ops.index("up-app")
 
 
-def test_reset_refuses_non_fictitious_accounts_after_seeding(preprod_in_service, capsys):
-    preprod_in_service.fictitious_answer = (2, "comptes=13 non_fictifs=1\n")
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        ((2, "comptes=13 non_fictifs=1\n"), "1 compte(s) non fictif(s) sur 13"),
+        ((1, ""), "contrôle impossible (code 1)"),
+        ((0, "bureau.demo jean\n"), "contrôle impossible (code 0)"),
+        ((2, "comptes=12 non_fictifs=0\n"), "contrôle impossible (code 2)"),
+        ((0, "comptes=12 non_fictifs=3\n"), "contrôle impossible (code 0)"),
+    ],
+)
+def test_reset_refuses_non_fictitious_accounts_after_seeding(
+    preprod_in_service, answer, message, capsys
+):
+    preprod_in_service.fictitious_answer = answer
     assert preprod_run("reset", server=preprod_in_service) == fildeau.REFUSED
-    assert result_line(capsys).startswith("RESULT reset failed step=seed")
+    out = capsys.readouterr().out
+    assert "RESULT reset failed step=seed" in out
+    assert any(message in log for log in preprod_in_service.logs)
+    assert not any("jean" in text for text in [out, *preprod_in_service.logs])
     assert "up-app" not in preprod_in_service.ops
 
 

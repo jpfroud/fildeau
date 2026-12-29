@@ -391,7 +391,6 @@ def test_preprod_deploy_follows_its_steps(preprod_in_service, preprod_root, caps
     assert steps_of(line) == [
         "pull",
         "services",
-        "fictitious",
         "backup",
         "rehearsal",
         "migrate",
@@ -501,58 +500,20 @@ def test_preprod_rollback_without_previous_version_is_refused(preprod_in_service
     assert state(preprod_root, "current") == DIGEST_A
 
 
-# --- Comptes fictifs avant la sauvegarde (T029, R8, FR-016) ---------------------------------
+# --- Comptes ajoutés par les testeurs (D-869) ------------------------------------------------
 
 
-def test_preprod_deploy_checks_accounts_in_the_running_version(preprod_in_service):
-    assert preprod_run("deploy", DIGEST_B, server=preprod_in_service) == 0
-    ops = preprod_in_service.ops
-    assert ops.index("fictitious") < ops.index("dump")
-    call = preprod_in_service.call_for("fictitious")
-    assert call[8:] == [
-        "run", "--rm", "--no-deps", "-T", "app", "python", "manage.py", "fictitious_check",
-    ]  # fmt: skip
-    index = ops.index("fictitious")
-    assert preprod_in_service.images[index] == fildeau.image_ref(DIGEST_A)
-    assert any("comptes fictifs seulement (12)" in log for log in preprod_in_service.logs)
-
-
-@pytest.mark.parametrize(
-    ("answer", "message"),
-    [
-        ((2, "comptes=12 non_fictifs=1\n"), "1 compte(s) non fictif(s) sur 12"),
-        ((1, ""), "contrôle impossible (code 1)"),
-        ((0, "bureau.demo jean\n"), "contrôle impossible (code 0)"),
-        ((2, "comptes=12 non_fictifs=0\n"), "contrôle impossible (code 2)"),
-        ((0, "comptes=12 non_fictifs=3\n"), "contrôle impossible (code 0)"),
-    ],
-)
-def test_non_fictitious_account_stops_the_preprod_deploy(
-    preprod_in_service, preprod_root, answer, message, capsys
+def test_preprod_deploy_accepts_the_accounts_added_by_testers(
+    preprod_in_service, preprod_root, capsys
 ):
-    preprod_in_service.fictitious_answer = answer
-    assert preprod_run("deploy", DIGEST_B, server=preprod_in_service) == fildeau.REFUSED
-    out = capsys.readouterr().out
-    assert "RESULT deploy failed step=fictitious durations=" in out
-    assert any(message in log for log in preprod_in_service.logs)
-    assert not any("jean" in text for text in [out, *preprod_in_service.logs])
+    """Un compte sans « .demo » n'arrête plus une mise en ligne, et la base est gardée."""
+    preprod_in_service.fictitious_answer = (2, "comptes=17 non_fictifs=4\n")
+    assert preprod_run("deploy", DIGEST_B, server=preprod_in_service) == 0
+    assert result_line(capsys).startswith(f"RESULT deploy ok {DIGEST_B}")
+    assert state(preprod_root, "current") == DIGEST_B
     ops = preprod_in_service.ops
-    assert ops[-1] == "fictitious"
-    assert not {"dump", "restic-backup", "migrate", "up-next"} & set(ops)
-    assert state(preprod_root, "current") == DIGEST_A
-    assert preprod_in_service.running["app"] == fildeau.image_ref(DIGEST_A)
-
-
-def test_first_preprod_deploy_has_no_running_version_to_check(preprod):
-    assert preprod_run("deploy", DIGEST_B, server=preprod) == 0
-    assert "fictitious" not in preprod.ops
-
-
-def test_preprod_rollback_does_not_check_accounts(preprod_in_service, preprod_root):
-    (preprod_root / "state" / "previous").write_text(DIGEST_C + "\n", encoding="utf-8")
-    preprod_in_service.local_images.add(DIGEST_C)
-    assert preprod_run("rollback", server=preprod_in_service) == 0
-    assert "fictitious" not in preprod_in_service.ops
+    assert ops.index("dump") < ops.index("migrate")
+    assert not {"fictitious", "recreate-db"} & set(ops)
 
 
 # --- Revue de sécurité du lot T4 : montages, ports, verrou de l'hôte --------------------------

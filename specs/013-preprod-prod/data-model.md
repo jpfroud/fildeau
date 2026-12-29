@@ -101,6 +101,5 @@ La production exige `passed=true` et le même digest dès que la route passe par
 
 - `RESULT check ok steps=<n> durations=check=<s>`
 - `RESULT check failed step=<rôle>:<étape> status=<code HTTP ou motif court> durations=…`
-- `RESULT check failed step=comptes durations=…` : un compte n'est pas fictif.
 
 Ces lignes sont écrites par `fildeau` seulement, d'après la dernière ligne de `essential_journeys` (`ok <rôle>:<étape>` ou `failed <rôle>:<étape> status=<code>`), lue avec des motifs stricts sur la ligne entière (`ok [a-z]+:[a-z]+`, `failed [a-z]+:[a-z]+ status=([0-9]{3}|[a-z]+)`). Les noms d'étapes (`comptes`, `connexion`, `code`, `accueil`, `menu`, `ressources`, `ecriture`, `relecture`, `refus`, `deconnexion`) appartiennent à la commande des parcours : `fildeau` n'en tient aucune liste, et une sortie inattendue donne `step=inconnue`. Jamais de contenu de page.

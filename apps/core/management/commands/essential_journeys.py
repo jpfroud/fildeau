@@ -12,8 +12,8 @@ class Command(BaseCommand):
         "Préproduction (spec 013) : parcours essentiels de chaque rôle par HTTP réel, avec les "
         "comptes fictifs. Une ligne « ok <rôle>:<étape> » par étape réussie, puis « failed "
         "<rôle>:<étape> status=<code> » au premier échec (code 14). Refusé (code 2), sans "
-        "aucune requête, sur un environnement aux données réelles, avec un compte non fictif ou "
-        "sans les variables FILDEAU_DEMO_*."
+        "aucune requête, sur un environnement aux données réelles ou sans les variables "
+        "FILDEAU_DEMO_*."
     )
     requires_system_checks = []
 

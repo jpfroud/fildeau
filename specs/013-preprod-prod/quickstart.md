@@ -20,7 +20,7 @@ Commandes et résultats attendus. Les commandes exactes du serveur sont dans le 
    - code de l'application lancé sous le rôle d'exécution dans chaque mode (écritures des `seed_demo*`, lecture), migrations encore admises au propriétaire en `protected`, application qui marche encore après le retour à `single`.
 3. Parcours : `uv run pytest tests/core/test_essential_journeys.py` (`live_server`, base de test).
    - Attendu : des lignes `ok <rôle>:<étape>` et le code 0 (la ligne `RESULT check` est écrite par `fildeau`, testée dans `tests/ops`).
-   - Refus attendus : `FILDEAU_DATA_PROTECTED=1`, compte non fictif, menu qui renvoie une erreur, code refusé (arrêt sans nouvel essai), mauvais mot de passe (un seul envoi).
+   - Refus attendus : `FILDEAU_DATA_PROTECTED=1`, menu qui renvoie une erreur, code refusé (arrêt sans nouvel essai), mauvais mot de passe (un seul envoi).
 4. Empreintes Compose : `docker compose config --hash '*'`, avec un `config/.env` fictif de la production, sur le fichier de `main` puis sur celui de la branche. On doit obtenir les mêmes empreintes pour `app`, `caddy` et `db`.
 5. Contrôles habituels : `ruff check`, `ruff format --check`, `bandit` (commande du job `security`), `shellcheck deploy/server/*.sh`, Gitleaks sur un clone nu, et l'ensemble des tests (`pytest -m "not e2e"`).
 
@@ -58,7 +58,7 @@ Chaque étape s'arrête au premier écart.
    - le même digest pour la production ;
    - une sonde sans erreur (SC-001, SC-003) ;
    - une préproduction qui ajoute moins de 5 minutes (SC-004).
-9. **Échec provoqué (SC-002, US2.3)** :
+9. **Échec provoqué (SC-002)**, fait le 23.12.2026 ; ne se refait plus ainsi depuis D-869 :
    1. Créer un compte non fictif en préproduction (`fildeau --preprod compose run --rm app python manage.py create_account …`, nom sans `.demo`).
    2. Lancer le bouton `deploy` (`target=production`). Attendu : la préproduction refuse à l'étape `fictitious` (code 2), le run échoue, et la production n'est pas touchée (version et heures de démarrage inchangées).
    3. Puis `fildeau --preprod reset` et `check` : `ok`.

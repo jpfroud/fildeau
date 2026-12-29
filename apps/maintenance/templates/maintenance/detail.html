@@ -56,7 +56,7 @@
     <dt>Fin</dt>
     <dd>{{ rule.ends_on|date:"d.m.Y"|default:"Aucune" }}</dd>
     <dt>Intervenants habituels</dt>
-    <dd>{% for worker in workers %}{{ worker.display_name }}{% if not worker.is_active %} <span class="hint">(désactivé)</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
+    <dd>{% for worker in workers %}{{ worker.display_name }}{% if not worker.still_here %} <span class="hint">(désactivé)</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
     <dt>Description</dt>
     <dd>{{ rule.description|linebreaksbr }}</dd>
   </dl>

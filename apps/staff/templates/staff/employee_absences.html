@@ -10,7 +10,7 @@
   </div>
   {% if person.is_field_worker or absences %}
     {# E-G7 (D-429) : l'absence s'ajoute et se retire d'ici ; après, on revient sur cette page. #}
-    {% if person.is_active and person.is_field_worker %}<div class="list-bar"><a class="button i-plus" href="{% url 'planning:absences' %}?intervenant={{ person.pk }}">Ajouter une absence</a></div>{% endif %}
+    {% if person.still_here and person.is_field_worker %}<div class="list-bar"><a class="button i-plus" href="{% url 'planning:absences' %}?intervenant={{ person.pk }}">Ajouter une absence</a></div>{% endif %}
     <section aria-labelledby="absences">
       <h2 id="absences" class="ts-card-title i-aid">Absences au planning</h2>
       {% if absences %}

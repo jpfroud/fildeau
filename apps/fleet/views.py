@@ -152,7 +152,7 @@ class VehicleRow:
         driver = self.vehicle.driver
         if driver is None:
             return ""
-        if driver.is_active:
+        if driver.still_here():
             return driver.display_name
         return f"{driver.display_name} (compte désactivé)"
 

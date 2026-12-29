@@ -81,7 +81,7 @@ class NextDueForm(forms.Form):
 class DriverField(forms.ModelChoiceField):
     def label_from_instance(self, user):
         name = user.display_name
-        return name if user.is_active else f"{name} ({INACTIVE})"
+        return name if user.still_here() else f"{name} ({INACTIVE})"
 
 
 class VehicleForm(SeenMixin, forms.Form):

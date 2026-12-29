@@ -21,6 +21,7 @@ from apps.accounts.models import LAST_DIRECTION, User
 from apps.chat import services as chat
 from apps.chat.forms import active_accounts
 from apps.core.models import AuditEntry
+from apps.fleet.models import Vehicle
 from apps.interventions.forms_planning import field_workers
 from apps.interventions.meetings import proposed_people
 from apps.notifications import urgent
@@ -335,6 +336,35 @@ def test_after_midnight_nobody_offers_or_alerts_that_person(
     assert not any(offered().values()), offered()
     assert other not in direction_accounts()
     assert technicien_b in field_workers()
+
+
+def test_after_midnight_the_screens_say_that_person_is_gone(
+    geneva, direction, technicien, login_client
+):
+    """Constat de la revue : avant la purge aussi, aucun écran ne montre un compte ordinaire."""
+    vehicle = Vehicle.objects.create(name="Fourgon", plate="GE 1", driver=technicien)
+    pages = {
+        reverse("fleet:vehicles"): "(compte désactivé)",
+        reverse("fleet:vehicle", args=[vehicle.pk]): "(compte désactivé)",
+        reverse("fleet:vehicle_edit", args=[vehicle.pk]): "(compte désactivé)",
+        _url(technicien, "edit"): "Inactif",
+    }
+    _archive(technicien, actor=direction)
+
+    def marked(client) -> dict[str, bool]:
+        return {url: mark in _page(client.get(url)) for url, mark in pages.items()}
+
+    def can_add(client) -> bool:
+        return "Ajouter une absence" in _page(client.get(_url(technicien, "employee_absences")))
+
+    client = login_client(direction)
+    assert not any(marked(client).values()), marked(client)
+    assert can_add(client)
+    geneva.set(*MIDNIGHT)
+    assert User.objects.get(pk=technicien.pk).is_active
+    client = login_client(direction)
+    assert all(marked(client).values()), marked(client)
+    assert not can_add(client)
 
 
 def test_the_night_closes_the_account_and_writes_it_down(geneva, direction, technicien):

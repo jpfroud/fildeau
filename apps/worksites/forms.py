@@ -192,7 +192,8 @@ INACTIVE = "compte désactivé"
 
 def person_name(user) -> str:
     """« Lou Lavabo », ou « Lou Lavabo (compte désactivé) »."""
-    return user.display_name if user.is_active else f"{user.display_name} ({INACTIVE})"
+    here = user.is_active and not user.has_left
+    return user.display_name if here else f"{user.display_name} ({INACTIVE})"
 
 
 class PeopleField(forms.ModelMultipleChoiceField):

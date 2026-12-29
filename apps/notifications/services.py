@@ -74,11 +74,11 @@ LOCK_STOCK = 0x53544F43
 
 def office_accounts():
     """Comptes actifs du bureau (Direction et Bureau) : alertes des urgences (FR-021)."""
-    return get_user_model().objects.filter(is_active=True, role__in=(Role.DIRECTION, Role.BUREAU))
+    return get_user_model().objects.reachable().filter(role__in=(Role.DIRECTION, Role.BUREAU))
 
 
 def direction_accounts():
-    return get_user_model().objects.filter(is_active=True, role=Role.DIRECTION)
+    return get_user_model().objects.reachable().filter(role=Role.DIRECTION)
 
 
 def with_devices(people) -> set[int]:
@@ -277,7 +277,7 @@ def notify_chat_message(message, recipients, actor) -> list[Notification]:
     se croisent pas (``_regroup``). Jamais pour un sous-traitant dont l'accès a pris fin (lot
     F11, R10)."""
     today = timezone.localdate()
-    ids = {person.pk for person in recipients if person.is_active and person.access_open(today)}
+    ids = {person.pk for person in recipients if person.still_here(today)}
     ids.discard(getattr(actor, "pk", None))
     if not ids:
         return []

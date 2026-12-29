@@ -2,8 +2,8 @@
 « Employés » et pour son groupe de la recherche globale, avec les mêmes droits.
 
 Chaque mot tapé est un morceau du prénom, du nom ou de la fonction, et de l'identifiant pour la
-Direction, accents et majuscules ignorés. Le Bureau ne voit que les comptes actifs (revue R2 du
-lot F4) ; la Direction voit tout le monde.
+Direction, accents et majuscules ignorés. Le Bureau voit les comptes actifs (revue R2 du lot F4)
+et les employés archivés (D-868), jamais un compte seulement désactivé ; la Direction, tous.
 """
 
 from urllib.parse import urlencode
@@ -27,7 +27,7 @@ def employees_for(user):
         .order_by("-is_active", "last_name", "first_name", "username")
     )
     if not user.allows("direction"):
-        users = users.filter(is_active=True)
+        users = users.shown_to_office()
     return users
 
 
@@ -57,7 +57,9 @@ class EmployeeSearch:
         for person in rows:
             employee = getattr(person, "employee", None)
             detail = (employee.job_title if employee else "") or person.get_role_display()
-            if not person.is_active:
+            if person.is_archived:
+                detail += f" · inactif, {person.departure}"
+            elif not person.is_active:
                 detail += " · compte désactivé"
             url = reverse("staff:detail", args=[person.pk])
             hits.append(Hit(person.display_name, detail, url, "i-user"))

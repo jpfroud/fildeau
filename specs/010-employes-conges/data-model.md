@@ -15,7 +15,7 @@ Complément du lot L6 (22.12.2026) : `staff/0003`, additive elle aussi (deux col
 | `activity_rate` | entier, 100 par défaut | contrainte : de 5 à 100 et multiple de 5 |
 | `photo` | texte 200, vide par défaut | nom du fichier enregistré (`staff-photos/…`), jamais une adresse |
 | `work_email` | adresse e-mail (254), vide par défaut, aussi dans la base | e-mail professionnel (FR-025) ; montré au bureau seulement ; jamais au journal |
-| `inactive_since` | date, facultative | premier passage de la purge qui a vu le compte désactivé ; vidée quand il est actif de nouveau (FR-032) |
+| `inactive_since` | date, facultative | premier jour hors de l'entreprise : le lendemain de la date de sortie (`User.last_day`, D-868), sinon le premier passage de la purge qui a vu le compte désactivé ; vidée quand il est actif de nouveau (FR-032) |
 
 Lecture tolérante : `employee_of(user)` rend la fiche, ou une fiche vide non enregistrée si elle manque (compte créé par l'ancienne version pendant un déploiement).
 
@@ -114,3 +114,9 @@ Journal (`employee_document.add`, `.open`, `.remove`) : objet `employee_document
 Avec une durée de N ans : limite = aujourd'hui moins N ans ; effacés chaque nuit : demandes dont le dernier jour est avant la limite, absences du planning dont le dernier jour est avant la limite (retirées ou non), droits annuels des années terminées avant la limite. Les photos des comptes désactivés sont effacées chaque nuit, quelle que soit la durée.
 
 Documents d'un employé (D-423) : effacés, ligne et fichier, quand le compte est désactivé depuis avant la limite (`inactive_since`) et que le document a été ajouté avant elle. Sans durée choisie, ou compte actif : jamais.
+
+## Date de sortie (D-868)
+
+`accounts.User.last_day` : date facultative, dernier jour compris (migration `accounts/0005_last_day`, d'ajout). Contrainte `accounts_user_last_day_staff` : jamais pour un sous-traitant, qui a `access_ends_on`. Elle est sur le compte, où l'accès se contrôle à chaque requête ; `accounts` ne dépend pas de `staff`. « Entre encore » s'écrit une seule fois : `User.still_here`, et `here_q` en base.
+
+Journal (`object_type` = `account`) : `employee.archive`, `employee.departure` (date changée), `employee.reinstate`, avec les dates ; `account.deactivate` et `account.reactivate` quand l'accès change, sans auteur la nuit.

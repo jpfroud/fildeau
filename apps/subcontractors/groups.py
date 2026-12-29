@@ -89,7 +89,7 @@ def wanted_subcontractors(worksite: Worksite) -> list:
 
 def _employees(worksite: Worksite) -> list:
     """Responsable, équipe par défaut et équipes des étapes : comptes actifs du personnel."""
-    users = get_user_model().objects.staff().filter(is_active=True)
+    users = get_user_model().objects.staff().reachable()
     chosen = users.filter(pk__in=_in_steps(worksite)) | users.filter(pk__in=worksite.team.all())
     if worksite.manager_id:
         chosen = chosen | users.filter(pk=worksite.manager_id)
@@ -209,7 +209,8 @@ def _office() -> list:
     employés s'y gèrent ensuite à la main (FR-032)."""
     return list(
         get_user_model()
-        .objects.filter(is_active=True, role__in=[Role.DIRECTION, Role.BUREAU])
+        .objects.reachable()
+        .filter(role__in=[Role.DIRECTION, Role.BUREAU])
         .order_by("last_name", "first_name", "pk")
     )
 

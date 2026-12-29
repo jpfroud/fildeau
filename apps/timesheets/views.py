@@ -205,7 +205,7 @@ def person(request, pk):
             "tracked": days.tracked(person),
             "closed_until": (
                 days.employment(person).last
-                if not person.is_active and person.is_field_worker
+                if not person.still_here() and person.is_field_worker
                 else None
             ),
             # B-G10 (D-394) : « Avant l'entrée » sans date d'entrée se lit avec cet avis.

@@ -53,7 +53,7 @@ def counts(user, employed: Employment, day: date) -> bool:
     """Ses journées comptent ce jour-là : une personne suivie ; un compte fermé qui intervenait sur
     le terrain, jusqu'à son dernier jour, à l'écran, au mois, à l'export et dans « Tableaux »
     (recette R48-1, D-647)."""
-    if user.is_active:
+    if employed.last is None and user.still_here():
         return tracked(user)
     return (
         user.is_field_worker
@@ -66,7 +66,7 @@ def counts(user, employed: Employment, day: date) -> bool:
 def may_validate(user, monday: date, employed: Employment | None = None) -> bool:
     """Ses heures de cette semaine se valident ou se rouvrent : une personne suivie, ou un compte
     fermé qui intervenait et qui était encore là cette semaine, sans le rouvrir (D-647)."""
-    if user.is_active:
+    if user.still_here():
         return tracked(user)
     return counts(user, employed or employment(user), monday)
 
@@ -79,7 +79,8 @@ def start_missing(user) -> bool:
 @dataclass(frozen=True)
 class Employment:
     """Le temps d'une personne dans l'entreprise : du premier jour compté (``first``) au dernier
-    d'un compte désactivé (``last``, vide sinon). ``dated`` : sa date d'entrée est notée ; sinon
+    d'un compte désactivé ou d'une personne dont la date de sortie est notée (``last``, vide
+    sinon). ``dated`` : sa date d'entrée est notée ; sinon
     ``first`` est le jour de la création du compte."""
 
     first: date
@@ -87,6 +88,8 @@ class Employment:
     dated: bool = field(default=True, compare=False)
     # Recette P50-1 (D-788) : « Heures suivies depuis le » de « Horaires », vide sinon.
     since: date | None = field(default=None, compare=False)
+    # Sa sortie est notée, mais la personne entre encore : sa dernière semaine attend (D-868).
+    still_here: bool = field(default=False, compare=False)
 
     def outside(self, monday: date) -> str:
         """« Avant l'entrée », « Avant le suivi des heures » ou « Après le départ » : la semaine
@@ -105,7 +108,7 @@ class Employment:
         compte fermé (recette R48-6 : la dernière se valide dès le départ, D-647)."""
         if monday + timedelta(days=6) < today:
             return True
-        return self.last is not None and monday <= self.last <= today
+        return self.last is not None and monday <= self.last <= today and not self.still_here
 
 
 def _employment(
@@ -117,15 +120,22 @@ def _employment(
 ) -> Employment:
     """Premier jour compté : l'entrée en fonction, sinon la création du compte. ``inactive_since``
     est posé par la purge de la nuit qui suit la désactivation (D-423) : le dernier jour est la
-    veille ; pas encore posé, le compte vient d'être désactivé."""
-    last = None
-    if not user.is_active:
+    veille ; pas encore posé, le compte vient d'être désactivé. La date de sortie d'un employé
+    archivé passe avant (D-868)."""
+    last = user.last_day
+    if last is None and not user.is_active:
         # Purge de la nuit pas encore passée : le compte a été fermé aujourd'hui (recette R48-6).
         last = (
             inactive_since - timedelta(days=1) if inactive_since else today or timezone.localdate()
         )
     first = start_date or timezone.localdate(user.date_joined)
-    return Employment(first, last, dated=start_date is not None, since=since)
+    return Employment(
+        first,
+        last,
+        dated=start_date is not None,
+        since=since,
+        still_here=user.still_here(today),
+    )
 
 
 def employment(user) -> Employment:

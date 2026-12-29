@@ -164,7 +164,7 @@ class RuleForm(DirectoryChoices, forms.Form):
         super().__init__(*args, **kwargs)
         # Adresse saisie : demandée par la page (``?nouvelle=1``), puis envoyée avec le formulaire.
         self.new_place = bool(self.data.get(NEW_PLACE)) if self.is_bound else new_place
-        workers = get_user_model().objects.filter(is_active=True, is_field_worker=True)
+        workers = get_user_model().objects.reachable().filter(is_field_worker=True)
         # Le même ordre que la page « Employés » (R45-7, D-824).
         self.fields["usual_workers"].queryset = workers.order_by(
             "last_name", "first_name", "username"
@@ -185,7 +185,7 @@ class RuleForm(DirectoryChoices, forms.Form):
             "ends_on": rule.ends_on,
             "lead_days": rule.lead_days,
             "usual_workers": sorted(
-                (worker.pk for worker in rule.usual_workers.all() if worker.is_active),
+                (worker.pk for worker in rule.usual_workers.all() if worker.still_here()),
             ),
             "version": rule.version,
         }

@@ -15,6 +15,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.accounts.models import here_q
 from apps.core.audit import record
 from apps.interventions import absences, meetings
 from apps.interventions import services as planning
@@ -107,7 +108,8 @@ def available_workers(now: datetime, *, exclude=None) -> list:
     away = away_now(now) | meetings.busy_at(local.date(), minute)
     people = (
         get_user_model()
-        .objects.filter(is_active=True, is_field_worker=True)
+        .objects.reachable(local.date())
+        .filter(is_field_worker=True)
         .exclude(pk__in=away)
         .order_by("last_name", "first_name", "pk")
     )
@@ -511,9 +513,12 @@ def close_finished() -> int:
 
 def fire_due_alerts(now: datetime | None = None) -> int:
     """Envois en attente, sans alerte, arrivés à échéance ou dont l'intervenant désigné est
-    désactivé : une alerte à chaque compte actif du bureau, une seule fois (FR-021, FR-022)."""
+    désactivé ou parti (D-868) : une alerte à chaque compte actif du bureau, une seule fois
+    (FR-021, FR-022)."""
     now = now or timezone.now()
-    due = Q(alert_due_at__lte=now) | Q(mode=Mode.DESIGNATED, worker__is_active=False)
+    due = Q(alert_due_at__lte=now) | (
+        Q(mode=Mode.DESIGNATED) & ~here_q("worker__", timezone.localdate(now))
+    )
     candidates = UrgentDispatch.objects.filter(
         due,
         state__in=WAITING_STATES,
@@ -539,7 +544,9 @@ def fire_alerts(dispatch_ids, now: datetime | None = None) -> int:
             if dispatch is None:
                 continue
             intervention = Intervention.objects.get(pk=dispatch.intervention_id)
-            inactive = dispatch.mode == Mode.DESIGNATED and not dispatch.worker.is_active
+            inactive = dispatch.mode == Mode.DESIGNATED and not dispatch.worker.still_here(
+                timezone.localdate(now)
+            )
             if intervention.status not in ALERT_STATUSES:
                 continue
             if not (dispatch.alert_due_at <= now or inactive):

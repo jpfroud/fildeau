@@ -21,7 +21,7 @@ def notes(people) -> dict[int, str]:
     alerted = devices.with_alerts(people) if people else set()
     found = {}
     for person in people:
-        if not (person.is_active and person.is_field_worker):
+        if not (person.still_here() and person.is_field_worker):
             continue
         if person.last_login is None:
             found[person.pk] = NEVER_LOGGED_IN
@@ -33,7 +33,7 @@ def notes(people) -> dict[int, str]:
 def not_ready() -> int:
     """Personnes actives du terrain (sans les sous-traitants) qui ne se sont jamais connectées
     ou chez qui rien ne sonne."""
-    people = get_user_model().objects.staff().filter(is_active=True, is_field_worker=True)
+    people = get_user_model().objects.staff().reachable().filter(is_field_worker=True)
     return len(notes(people))
 
 

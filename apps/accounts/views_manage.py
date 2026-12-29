@@ -16,7 +16,14 @@ from apps.core.seen import locked
 
 from . import lockout, open_work, roles, two_factor
 from .forms import AccountUpdateForm, ProvisionalPasswordForm
-from .models import OFFICE_ROLES, User, provisional_change
+from .models import (
+    LAST_DIRECTION,
+    OFFICE_ROLES,
+    User,
+    is_last_direction,
+    lock_departures,
+    provisional_change,
+)
 
 direction_only = access_policy("direction")
 SAVED = "Compte enregistré."
@@ -57,6 +64,8 @@ def account_create(request):
 @require_http_methods(["GET", "POST"])
 def account_detail(request, pk):
     # Verrouillé pour un envoi : un second envoi attend le premier, puis s'y compare (R48-7).
+    if request.method == "POST":
+        lock_departures(pk)
     account = locked(request, User.objects.staff(), pk=pk)
     before = {name: getattr(account, name) for name in AccountUpdateForm.Meta.fields}
     form = AccountUpdateForm(request.POST or None, instance=account, editor=request.user)
@@ -98,7 +107,7 @@ def account_detail(request, pk):
             "two_factor_state": two_factor.state(account),
             "two_factor_reset": two_factor.last_reset(account),
             # Trop de mots de passe faux (D-713) ; un compte désactivé n'entre pas, bloqué ou non.
-            "blocked_until": lockout.of_account(account.username) if account.is_active else None,
+            "blocked_until": lockout.of_account(account.username) if account.still_here() else None,
             # Départ (D-540) : ce qui est encore à son nom, dans la confirmation, puis sur la page
             # d'un compte désactivé ; ses groupes de discussion, à côté de ses autres accès (D-549).
             # Son propre compte ne se désactive pas : rien à lire.
@@ -114,7 +123,7 @@ def account_open_work(request, pk):
     qu'un compte actif lit encore passe d'abord (D-549)."""
     account = _account(pk)
     groups = sorted(
-        open_work.of(account), key=lambda group: not (account.is_active and group.reads)
+        open_work.of(account), key=lambda group: not (account.still_here() and group.reads)
     )
     open_work.remember(request, account if groups else None)
     return render(
@@ -152,9 +161,12 @@ def account_two_factor_reset(request, pk):
 @direction_only
 @require_POST
 def account_deactivate(request, pk):
+    lock_departures(pk)
     account = _account(pk)
     if account.pk == request.user.pk:
         messages.error(request, "Vous ne pouvez pas désactiver votre propre compte.")
+    elif is_last_direction(account):
+        messages.error(request, LAST_DIRECTION)
     elif account.is_active:
         account.is_active = False
         account.close_sessions("is_active")
@@ -171,14 +183,28 @@ def account_deactivate(request, pk):
 @direction_only
 @require_POST
 def account_reactivate(request, pk):
-    account = _account(pk)
-    if not account.is_active:
+    """Rouvre un compte. Un dernier jour déjà passé est retiré avec (D-868) : il le refermerait
+    aussitôt ; une date à venir reste."""
+    account = locked(request, User.objects.staff(), pk=pk)
+    if not account.still_here():
+        left = account.last_day if account.has_left else None
+        if left:
+            account.last_day = None
         account.is_active = True
-        account.save(update_fields=["is_active"])
+        account.close_sessions("is_active", "last_day")
         record(
-            "account.reactivate", actor=request.user, object_type="account", object_id=account.pk
+            "account.reactivate",
+            actor=request.user,
+            object_type="account",
+            object_id=account.pk,
+            field="last_day" if left else "",
+            old_value=left.isoformat() if left else "",
         )
-        messages.success(request, "Compte réactivé.")
+        if account.last_day:
+            until = f"{account.last_day:%d.%m.%Y}"
+            messages.success(request, f"Compte réactivé, jusqu'au {until} compris.")
+        else:
+            messages.success(request, "Compte réactivé.")
     return redirect("accounts:detail", pk=account.pk)
 
 

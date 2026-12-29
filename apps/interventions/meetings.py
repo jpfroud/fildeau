@@ -25,6 +25,7 @@ from django.db import transaction
 from django.db.models import Case, IntegerField, Prefetch, Q, Value, When
 from django.utils import timezone
 
+from apps.accounts.models import here_q
 from apps.core.audit import record
 from apps.core.seen import reopen
 from apps.core.templatetags.texts import de
@@ -72,7 +73,7 @@ def proposed_people(kept=()):
     personnes déjà sur le rendez-vous, gardées même désactivées (R3)."""
     return (
         get_user_model()
-        .objects.filter(Q(is_active=True) | Q(pk__in=list(kept)))
+        .objects.filter(here_q() | Q(pk__in=list(kept)))
         .staff()
         .annotate(
             field_first=Case(

@@ -13,10 +13,12 @@ from apps.core.seen import SeenMixin
 
 from . import limits, two_factor, waiting
 from .models import (
+    LAST_DIRECTION,
     REFUSED_CODE,
     STAFF_ROLES,
     Role,
     User,
+    is_last_direction,
     normalize_username,
     provisional_change,
 )
@@ -334,6 +336,12 @@ class AccountUpdateForm(SeenMixin, forms.ModelForm):
             # La Direction ne peut pas retirer son propre rôle.
             self.fields["role"].disabled = True
             self.fields["role"].help_text = "Vous ne pouvez pas modifier votre propre rôle."
+
+    def clean_role(self):
+        role = self.cleaned_data["role"]
+        if role != Role.DIRECTION and is_last_direction(self.instance):
+            raise forms.ValidationError(LAST_DIRECTION, code="last_direction")
+        return role
 
     def clean_last_name(self):
         # Le compte déjà mal saisi se corrige ici : son nom ne peut pas être gardé tel quel.

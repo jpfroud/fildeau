@@ -133,7 +133,7 @@ class DispatchForm(forms.Form):
             mode.choices = [(Mode.DESIGNATED, MODE_LABELS[Mode.DESIGNATED])]
             mode.error_messages["invalid_choice"] = TEAM_REFUSED
         away = away_now(now)
-        people = get_user_model().objects.filter(is_active=True, is_field_worker=True)
+        people = get_user_model().objects.reachable().filter(is_field_worker=True)
         field = self.fields["worker"]
         field.queryset = people.select_related("employee").order_by(
             "last_name", "first_name", "username"

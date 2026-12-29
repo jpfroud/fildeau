@@ -128,6 +128,9 @@ class _Match:
         ("staff:my_payslip_file", "profile"),
         ("staff:payslips", "employees"),
         ("staff:payslip_remove", "employees"),
+        # D-868 : le départ d'un employé.
+        ("staff:departure", "employees"),
+        ("staff:reinstate", "employees"),
         ("staff:holidays", "settings"),
         ("staff:closure_add", "settings"),
         # Lot F6 (spec 015) : les heures du bureau dans « Employés », « Mes heures » dans

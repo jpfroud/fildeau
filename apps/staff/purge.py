@@ -24,7 +24,7 @@ from apps.core.audit import record
 from apps.core.models import AuditEntry
 from apps.interventions import absences
 
-from . import documents, holidays, photos
+from . import departures, documents, holidays, photos
 from .employees import check_direction
 from .models import RETENTION_YEARS, LeaveEntitlement, LeaveRequest, StaffSettings
 
@@ -135,7 +135,7 @@ def _rights_before(limit: date):
 
 def coming(years: int | None) -> Erased:
     """Ce que la prochaine nuit effacera avec cette durée : les lectures de ``purge``, comptées."""
-    removed_photos = photos.of_inactive().count()
+    removed_photos = photos.of_inactive(next_night()).count()
     if not years:
         return Erased(photos=removed_photos)
     limit = limit_for(next_night(), years)
@@ -166,6 +166,9 @@ def last_erasure() -> tuple[date, Erased] | None:
 def purge(today: date | None = None) -> str:
     """Efface ce qui a dépassé la durée de conservation ; rend la ligne du compte rendu."""
     today = today or timezone.localdate()
+    # Employés dont le dernier jour est passé : leur accès est fermé depuis 0 h, leur compte l'est
+    # maintenant (D-868).
+    departures.close_ended(today)
     # Date de départ de chaque compte, tenue même sans durée choisie : le jour où la Direction
     # en choisit une, elle se compte depuis le vrai départ (D-423).
     documents.mark_departures(today)

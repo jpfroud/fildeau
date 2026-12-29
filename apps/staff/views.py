@@ -1,7 +1,8 @@
 """Écrans des employés, des congés et des jours fériés (lot F4, contracts/routes.md).
 
 Bureau (Direction et Bureau) : liste, fiches, congés et absences, en lecture pour le Bureau,
-qui ne voit que les employés actifs (404 sur la page d'un compte désactivé, revue R10).
+qui voit les employés actifs (404 sur la page d'un compte désactivé, revue R10) et, depuis D-868,
+les employés archivés, dont il range encore la dernière fiche de salaire.
 Direction : modifications, photo, décisions, réglages, documents d'un employé (lot L6 : elle
 seule et la personne les voient). Fiches de salaire (D-864) : le bureau les range. Chaque
 employé : « Mes congés », « Mes documents » et « Mes fiches de salaire ».
@@ -10,7 +11,7 @@ message sous son champ.
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -25,7 +26,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from apps.accounts.models import provisional_change
+from apps.accounts import open_work
+from apps.accounts.models import lock_departures, provisional_change
 from apps.core.audit import record
 from apps.core.policies import access_policy
 from apps.core.seen import locked, locked_row
@@ -37,6 +39,7 @@ from apps.interventions.models import Absence, AppointmentSlot, PlanningColor, W
 
 from . import (
     balance,
+    departures,
     documents,
     getting_started,
     holidays,
@@ -52,6 +55,7 @@ from .employees import FIELDS, employee_of, save_employee
 from .forms import (
     PART_TIME_RIGHT,
     ClosureForm,
+    DepartureForm,
     DocumentForm,
     EmployeeForm,
     EntitlementForm,
@@ -99,6 +103,11 @@ class Row:
     note: str = ""
 
     @property
+    def leaving(self) -> str:
+        """« départ le 31.12.2026 », tant que la personne est là."""
+        return "" if self.user.is_archived else self.user.departure
+
+    @property
     def photo_url(self) -> str:
         return photos.url(self.employee)
 
@@ -119,11 +128,17 @@ def _staff_user(pk, *, employee=True):
 
 
 def _employee_user(request, pk):
-    """Compte d'une fiche ; le Bureau reçoit 404 pour un compte désactivé (revue R10)."""
+    """Compte d'une fiche ; le Bureau reçoit 404 pour un compte désactivé (revue R10), sauf celui
+    d'un employé archivé, avec sa date de sortie (D-868)."""
     user = _staff_user(pk)
-    if not user.is_active and not _is_direction(request):
+    if not _shown_to(request.user, user):
         raise Http404
     return user
+
+
+def _shown_to(viewer, user) -> bool:
+    """La règle de ``shown_to_office``, pour un compte déjà lu."""
+    return user.is_active or user.last_day is not None or viewer.allows("direction")
 
 
 def _today() -> date:
@@ -132,7 +147,7 @@ def _today() -> date:
 
 def _active_staff():
     """Le personnel actif, dans l'ordre des noms (jamais un sous-traitant)."""
-    people = User.objects.staff().filter(is_active=True).select_related("employee")
+    people = User.objects.staff().reachable().select_related("employee")
     return people.order_by("last_name", "first_name", "username")
 
 
@@ -144,7 +159,8 @@ def _active_staff():
 def employee_list(request):
     """« Employés » (maquette s1-16) : recherche, ajout, une ligne par employé, tuiles."""
     direction = _is_direction(request)
-    # Le Bureau ne voit que les employés actifs (revue R2) ; la Direction voit tout le monde.
+    # Le Bureau voit les employés actifs (revue R2) et les anciens employés (D-868) ; la Direction
+    # voit aussi les comptes seulement désactivés.
     # Même règle que le groupe « Employés » de la recherche globale (lot F8, R5).
     search = (request.GET.get("q") or "").strip()[:100]
     users = list(searched(employees_for(request.user), search, direction=direction))
@@ -157,7 +173,12 @@ def employee_list(request):
     return render(
         request,
         "staff/employee_list.html",
-        {"rows": rows, "search": search, "direction": direction},
+        {
+            "rows": [row for row in rows if not row.user.is_archived],
+            "former": [row for row in rows if row.user.is_archived],
+            "search": search,
+            "direction": direction,
+        },
     )
 
 
@@ -182,6 +203,11 @@ def employee_detail(request, pk):
             "state": presence.presence(user, today, at=timezone.localtime()),
             "note": readiness.notes([user]).get(user.pk, ""),
             "direction": _is_direction(request),
+            # Départ (D-868) : jamais le sien.
+            "can_archive": _is_direction(request) and user.pk != request.user.pk,
+            "leaves_open_work": (
+                _is_direction(request) and user.last_day is not None and bool(open_work.of(user))
+            ),
             "balance": right,
             "to_complete": _to_complete(user, employee, right) if _is_direction(request) else [],
             "pending_rows": _rows(
@@ -198,7 +224,7 @@ def employee_detail(request, pk):
 def _to_complete(user, employee, right: balance.Balance) -> list[tuple[str, str]]:
     """Ce qui manque à la fiche d'un employé (constat R45-2, D-843) : ses jours de travail à temps
     partiel, son droit aux vacances, sa photo ; chaque ligne part une fois faite."""
-    if not user.is_active:
+    if not user.still_here():
         return []
     found = []
     part_time = employee.activity_rate < 100
@@ -294,6 +320,84 @@ def employee_edit(request, pk):
     return redirect("staff:detail", pk=user.pk)
 
 
+# Départ (D-868) --------------------------------------------------------------------------------
+
+
+def _proposed_day(person) -> date:
+    """La date notée ; sinon le dernier jour d'un compte déjà désactivé, ou aujourd'hui."""
+    if person.last_day is not None:
+        return person.last_day
+    since = employee_of(person).inactive_since if not person.is_active else None
+    return since - timedelta(days=1) if since else _today()
+
+
+@direction_only
+@require_http_methods(["GET", "POST"])
+def departure(request, pk):
+    """« Archiver l'employé », puis « Modifier la date » : la date de sortie, ce qui est encore à
+    son nom et ce qui se passe ; rien ne change sans l'envoi de cette page."""
+    if request.method == "POST":
+        lock_departures(pk)
+    person = _staff_user(pk)
+    if person.pk == request.user.pk:
+        messages.error(request, departures.OWN_ACCOUNT)
+        return redirect("staff:detail", pk=pk)
+    form = DepartureForm(
+        request.POST if request.method == "POST" else None,
+        initial={"last_day": _proposed_day(person), "cut_now": not person.still_here()},
+        person=person,
+    )
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            changed = departures.archive(
+                person, data["last_day"], cut_now=data["cut_now"], actor=request.user
+            )
+        except ValidationError as error:
+            form.add_error("last_day", error)
+        else:
+            if changed:
+                messages.success(request, departures.told(_staff_user(pk)))
+            else:
+                messages.info(request, "Aucune modification.")
+            return redirect("staff:detail", pk=pk)
+    years = holidays.current_settings().retention_years
+    return render(
+        request,
+        "staff/employee_departure.html",
+        {
+            "person": person,
+            "form": form,
+            "open_work": open_work.of(person),
+            "has_photo": bool(employee_of(person).photo),
+            "retention_years": years,
+        },
+    )
+
+
+@direction_only
+@require_http_methods(["GET", "POST"])
+def reinstate(request, pk):
+    """« Réintégrer », ou « Annuler le départ » avant la date : après confirmation."""
+    person = _staff_user(pk)
+    if person.last_day is None:
+        messages.info(request, "Cet employé n'est pas archivé.")
+        return redirect("staff:detail", pk=pk)
+    if request.method == "POST":
+        try:
+            departures.reinstate(person, seen=request.POST.get("last_day", ""), actor=request.user)
+        except ValidationError as error:
+            messages.error(request, " ".join(error.messages))
+        else:
+            messages.success(
+                request,
+                f"Départ annulé : {person.display_name} est de nouveau dans l'équipe, et son "
+                "compte est ouvert.",
+            )
+        return redirect("staff:detail", pk=pk)
+    return render(request, "staff/employee_reinstate.html", {"person": person})
+
+
 @direction_only
 @require_POST
 def photo_moved(request, pk):
@@ -316,7 +420,7 @@ def photo(request, pk):
     if viewer.pk != pk and not viewer.allows("office"):
         raise Http404
     user = _staff_user(pk)
-    if not user.is_active and not viewer.allows("direction"):
+    if viewer.pk != user.pk and not _shown_to(viewer, user):
         raise Http404
     employee = employee_of(user)
     if not employee.photo:
@@ -881,8 +985,8 @@ def leave_overview(request):
     pending = leave.pending()
     upcoming = leave.of_year(year) if whole_year else leave.upcoming(today)
     if not direction:
-        pending = pending.filter(employee__is_active=True)
-        upcoming = upcoming.filter(employee__is_active=True)
+        pending = pending.filter(employee__in=User.objects.shown_to_office())
+        upcoming = upcoming.filter(employee__in=User.objects.shown_to_office())
     people = list(_active_staff())
     closed = balance.year_closed_days(year)
     balances = balance.balances([person.pk for person in people], year, closed=closed)

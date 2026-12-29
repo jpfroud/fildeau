@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load texts %}
+{% block title %}{% if person.last_day %}Modifier la date de sortie{% else %}Archiver l'employé{% endif %}{% dot %}{{ person.display_name }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche {{ person.display_name|de }}</span></a>
+    <h1 class="page-title i-users">{% if person.last_day %}Modifier la date de sortie{% else %}Archiver l'employé{% endif %}</h1>
+    {% include "core/_head_context.html" with work=person.display_name street=person.get_role_display %}
+  </div>
+  {# Départ d'un employé (D-868) : rien ne change sans l'envoi de cette page. #}
+  <form method="post" class="stack card" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <h2 class="card-title i-list">Ce qui se passe</h2>
+    <ul class="emp-departure-facts">
+      <li>Après ce jour, {{ person.display_name }} ne peut plus se connecter et ne reçoit plus de notification. Si la date est déjà passée, l'accès se ferme tout de suite.</li>
+      <li>Tout son historique est gardé&nbsp;: interventions, heures, congés, documents et fiches de salaire.</li>
+      <li>{% if retention_years %}La durée de conservation ne change pas&nbsp;: {{ retention_years }} ans, comptés depuis son départ pour ses documents.{% else %}Aucune durée de conservation n'est choisie&nbsp;: rien ne sera effacé.{% endif %}</li>
+      {% if has_photo %}<li>Sa photo est effacée la nuit qui suit la fermeture de son accès.</li>{% endif %}
+      <li>Le bureau voit encore sa fiche et peut y ajouter sa dernière fiche de salaire.</li>
+    </ul>
+    <div class="actions">
+      <button type="submit" class="{% if person.last_day %}cta i-check{% else %}danger{% endif %}">{% if person.last_day %}Enregistrer{% else %}Archiver l'employé{% endif %}</button>
+      <a class="button secondary" href="{% url 'staff:detail' person.pk %}">Annuler</a>
+    </div>
+  </form>
+  {% if open_work %}
+    <section class="card emp-open-card" aria-labelledby="a-son-nom">
+      <h2 id="a-son-nom" class="card-title i-list">Encore à son nom</h2>
+      <p>À reprendre avant ou après son départ&nbsp;: rien n'est donné à quelqu'un d'autre tout seul.</p>
+      {% include "accounts/_open_work.html" with account=person %}
+    </section>
+  {% endif %}
+{% endblock %}

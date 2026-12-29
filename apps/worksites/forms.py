@@ -96,7 +96,7 @@ def _people(queryset, keep=()):
 
 def field_workers(keep=()):
     """Intervenants actifs du terrain (équipes), plus les membres déjà choisis."""
-    active = get_user_model().objects.filter(is_active=True, is_field_worker=True)
+    active = get_user_model().objects.reachable().filter(is_field_worker=True)
     return _people(active, keep)
 
 
@@ -104,9 +104,7 @@ def step_people(keep=()):
     """Équipe d'une étape (lot F11, FR-026) : les techniciens actifs, puis les sous-traitants
     dont l'accès court ; un membre déjà choisi reste proposé, même après la fin de son accès."""
     users = get_user_model().objects
-    offered = users.filter(is_active=True, is_field_worker=True) | users.filter(
-        is_active=True, role=Role.SOUS_TRAITANT
-    ).with_open_access(timezone.localdate())
+    offered = users.reachable().filter(Q(is_field_worker=True) | Q(role=Role.SOUS_TRAITANT))
     keep_ids = [person.pk for person in keep if person is not None]
     found = (offered | users.filter(pk__in=keep_ids)).distinct()
     subcontractor_last = Case(When(role=Role.SOUS_TRAITANT, then=1), default=0)
@@ -328,7 +326,7 @@ class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
         current_team = list(worksite.team.all()) if worksite else []
         manager = worksite.manager if worksite else None
         # Responsable : un compte du personnel, jamais un sous-traitant (FR-026).
-        active = get_user_model().objects.staff().filter(is_active=True)
+        active = get_user_model().objects.staff().reachable()
         self.fields["manager"].queryset = _people(active, [manager])
         self.fields["team"].queryset = field_workers(current_team)
         if worksite is not None:

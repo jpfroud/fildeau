@@ -13,6 +13,9 @@ urlpatterns = [
     path("employes/nouveau/", views.employee_new, name="new"),
     path("employes/<int:pk>/", views.employee_detail, name="detail"),
     path("employes/<int:pk>/modifier/", views.employee_edit, name="edit"),
+    # Départ d'un employé (D-868) : l'archiver ou changer sa date, puis le réintégrer.
+    path("employes/<int:pk>/depart/", views.departure, name="departure"),
+    path("employes/<int:pk>/reintegrer/", views.reinstate, name="reinstate"),
     # Anciens envois de la photo, à part de la fiche (avant D-427) : à retirer au lot suivant.
     path("employes/<int:pk>/photo/ajouter/", views.photo_moved, name="photo_set"),
     path("employes/<int:pk>/photo/retirer/", views.photo_moved, name="photo_remove"),

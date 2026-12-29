@@ -203,6 +203,23 @@ Demande du client du 29.12.2026 : la secrétaire (Bureau) dépose le PDF de chaq
 
 ---
 
+### User Story 12 - Archiver un employé qui part (Priority: P1)
+
+Demande du client du 29.12.2026 : « Dans la fiche d'un employé, ajouter une action d'archivage lorsqu'il quitte l'entreprise, avec sa date de sortie. L'employé doit apparaître comme inactif, tout en conservant son historique et sans conserver son accès à l'application après son départ. »
+
+**Independent Test**: la Direction note un départ au lendemain ; la personne travaille jusqu'à la fin de ce jour, puis sa session et sa connexion sont refusées dès 0 h, sans tâche de nuit ; sa fiche est sous « Anciens employés », ses interventions et ses heures gardent son nom, et le Bureau y ajoute sa dernière fiche de salaire.
+
+**Acceptance Scenarios**:
+
+1. **Given** la fiche d'un employé, **When** la Direction ouvre « Archiver l'employé », **Then** elle lit ce qui est encore à son nom et ce qui se passe ; rien ne change avant l'envoi de la page.
+2. **Given** une date passée, **When** elle l'envoie, **Then** le compte est fermé tout de suite, ses sessions et ses appareils avec.
+3. **Given** aujourd'hui ou une date à venir, **When** elle l'envoie, **Then** l'accès reste jusqu'à la fin de ce jour, heure suisse, puis se ferme à la requête suivante ; « Couper l'accès tout de suite » le ferme aussitôt.
+4. **Given** un employé parti, **When** le Bureau ouvre « Employés », **Then** il le trouve sous « Anciens employés », « Inactif, parti le … », lit sa fiche et y range une fiche de salaire ; « Documents » lui répond toujours 403.
+5. **Given** un employé archivé, **When** la Direction change la date ou le réintègre, **Then** l'accès, les heures et la conservation suivent, et le journal le note.
+6. **Given** la dernière personne de la Direction sans départ noté, ou son propre compte, **When** on veut l'archiver, **Then** c'est refusé avec la raison.
+
+---
+
 ### User Story 9 - Travailler d'une page, sans rien perdre (Priority: P2)
 
 La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un congé, note une absence et règle Paramètres sans chercher où agir, sans refaire deux fois le même choix et sans perdre ce qu'elle a écrit.
@@ -324,10 +341,18 @@ Un employé quitte l'entreprise : la Direction désactive son compte en sachant 
 
 **Fiches de salaire (US11, D-864)**
 
-- **FR-043**: Le Bureau et la Direction DOIVENT pouvoir déposer, ouvrir et retirer (après confirmation) les fiches de salaire de chaque employé : un mois (le mois en cours proposé, jamais un mois futur) et un PDF de 20 Mo au plus. Une seconde fiche du même mois DOIT être acceptée et signalée. Pour un compte désactivé, la Direction seule (404 pour le Bureau, comme le reste de sa fiche).
+- **FR-043**: Le Bureau et la Direction DOIVENT pouvoir déposer, ouvrir et retirer (après confirmation) les fiches de salaire de chaque employé : un mois (le mois en cours proposé, jamais un mois futur) et un PDF de 20 Mo au plus. Une seconde fiche du même mois DOIT être acceptée et signalée. Pour un compte désactivé sans date de sortie, la Direction seule (404 pour le Bureau, comme le reste de sa fiche) ; pour un employé archivé, le Bureau aussi (FR-050).
 - **FR-044**: La personne DOIT trouver les siennes, et elles seules, dans « Profil », « Mes fiches de salaire », en lecture. Celle d'un autre par cette adresse : 404 ; un technicien ou un sous-traitant sur les pages du bureau : 403 ; un sous-traitant n'a pas la page.
 - **FR-045**: Les fiches de salaire et les autres documents d'un employé NE DOIVENT jamais s'ouvrir ni se retirer par les adresses les uns des autres. Le Bureau NE DOIT toujours rien savoir des autres (FR-028).
 - **FR-046**: FR-029 à FR-032 valent aussi pour les fiches de salaire ; le journal note en plus le mois.
+
+**Départ d'un employé (US12, D-868)**
+
+- **FR-047**: La Direction seule DOIT pouvoir noter, changer et retirer la date de sortie d'un employé, jamais la sienne ; le service DOIT contrôler lui-même le rôle. La date est le dernier jour, compris : pas avant l'entrée en fonction (sans elle, la création du compte), pas à plus de 366 jours ; « Modifier la fiche » refuse de même une entrée en fonction après elle. Il DOIT toujours rester une Direction active sans départ noté : archiver, désactiver ou changer de rôle la dernière est refusé.
+- **FR-048**: Le lendemain du dernier jour à 0 h, heure suisse, toute requête, connexion, connexion en attente de son code et notification DOIVENT être refusées, sans dépendre d'une tâche de nuit, et la personne NE DOIT plus être proposée ni alertée nulle part. La purge de la nuit désactive ensuite le compte, au journal.
+- **FR-049**: L'archivage NE DOIT rien effacer. Les heures comptent jusqu'au dernier jour compris ; la conservation (FR-032) se compte depuis le lendemain ; la photo suit la règle d'un compte désactivé (FR-006).
+- **FR-050**: Le Bureau DOIT voir les employés archivés en lecture, et pouvoir déposer, ouvrir et retirer leurs fiches de salaire (complète R10 et FR-043). Un compte désactivé sans date de sortie reste réservé à la Direction ; les autres documents restent inconnus du Bureau (FR-028).
+- **FR-051**: Une date changée par quelqu'un d'autre depuis l'ouverture de la page DOIT être signalée, sans rien enregistrer. « Réactiver le compte » DOIT retirer une date passée, qui refermerait l'accès.
 
 **Écrans du lot L6 (US9)**
 

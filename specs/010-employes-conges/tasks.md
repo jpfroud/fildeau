@@ -112,3 +112,9 @@ Les tâches ci-dessus restent ; la revue y ajoute ces exigences (origine : plan.
 - [x] T058 [US10] Groupes de discussion dans la liste « Encore à son nom » et dans « Compte et accès » (012, FR-031) ; le motif d'un refus se lit comme la remarque (FR-009) ; tests écrits d'abord, droits de chaque rôle compris (D-549, FR-040)
 - [x] T059 Petits défauts du vrai Safari d'iPhone (D-548) : mot de passe, double authentification, logo, droit annuel, jours de travail, jours fériés, coût horaire, horaires de l'entreprise, profil ; tests écrits d'abord, écarts mesurés dans `tests/e2e/test_phone_forms.py`
 - [x] T060 [US10] « Encore à son nom » : aussi les véhicules du parc (`apps/fleet/open_work.py`) et les chantiers ouverts dont la personne est responsable ou dans l'équipe par défaut ; tests écrits d'abord, dont chaque état d'un chantier et le nombre fixe de lectures ; le fourgon se dessine aussi hors de la « Géolocalisation », donc dans la recherche (D-540, FR-040)
+
+## Départ d'un employé (US12, D-868)
+
+- [x] T061 [US12] `User.last_day`, accès fermé à chaque requête, `here_q` partout où une personne est proposée ou prévenue ; tests de minuit
+- [x] T062 [US12] Service `staff/departures.py`, pages « Archiver l'employé » et « Réintégrer », « Anciens employés », fermeture par la purge ; `tests/staff/test_departures.py`
+- [x] T063 [US12] Bureau : employés archivés en lecture et dernière fiche de salaire ; parcours E2E téléphone et bureau

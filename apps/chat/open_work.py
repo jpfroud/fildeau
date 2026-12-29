@@ -45,7 +45,7 @@ def _row(account, membership) -> tuple[tuple, Item]:
     others = [
         other.user
         for other in group.memberships.all()
-        if other.user_id != account.pk and other.user.is_active
+        if other.user_id != account.pk and other.user.still_here()
     ]
     right = _right_of_the_others(account, others)
     detail = _members(others, right)
@@ -79,7 +79,7 @@ def discussion_groups(account) -> Group:
         "groupes de discussion",
         items,
         f"Tant que ce compte est actif, il lit tous {their} messages."
-        if account.is_active
+        if account.still_here()
         else f"Réactivé, ce compte lirait de nouveau {their} messages.",
         reads=True,
     )

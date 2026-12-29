@@ -93,7 +93,8 @@ def _canton(facts: Facts) -> str:
 def _employee(facts: Facts) -> str:
     field = (
         get_user_model()
-        .objects.filter(is_active=True, is_field_worker=True)
+        .objects.reachable()
+        .filter(is_field_worker=True)
         .exclude(role=Role.SOUS_TRAITANT)
     )
     return "" if field.exists() else "Ajouter le premier employé de terrain"

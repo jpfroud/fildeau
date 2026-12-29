@@ -9,6 +9,8 @@ Application `staff` (`app_name = "staff"`), incluse dans `config/urls.py` avant 
 | GET, POST | `/employes/nouveau/` | `staff:new` | direction | « Ajouter un employé » : la personne, ce que la Direction sait de sa fiche, et sa connexion (D-427) |
 | GET | `/employes/<pk>/` | `staff:detail` | office | fiche : en-tête et tuiles |
 | GET, POST | `/employes/<pk>/modifier/` | `staff:edit` | direction | fiche, couleur de planning et photo, en un seul enregistrement (D-427) |
+| GET, POST | `/employes/<pk>/depart/` | `staff:departure` | direction | « Archiver l'employé », puis « Modifier la date de sortie » ; GET ne change rien (FR-047, D-868) |
+| GET, POST | `/employes/<pk>/reintegrer/` | `staff:reinstate` | direction | « Réintégrer », ou « Annuler le départ » avant la date : confirmation, puis date retirée et compte rouvert (D-868) |
 | POST | `/employes/<pk>/photo/ajouter/`, `/employes/<pk>/photo/retirer/` | `staff:photo_set`, `staff:photo_remove` | direction | anciens envois de la photo, d'une page ouverte avant D-427 : rien ne change, un message renvoie à « Modifier la fiche » ; à retirer au lot suivant |
 | GET | `/employes/<pk>/photo/` | `staff:photo` | authenticated + objet | bureau, ou la personne elle-même ; sinon 404 |
 | GET | `/employes/<pk>/conges/` | `staff:employee_leave` | office | solde, demandes et congés d'un employé |
@@ -49,7 +51,7 @@ Adresses existantes modifiées :
 | `/comptes/<pk>/a-son-nom/` | `accounts:open_work` | nouvelle (lot L6) ; GET, direction : la liste de ce qui est encore au nom de la personne, une carte par sorte, chaque ligne mène où la régler ; ses groupes de discussion s'y retirent un par un (`chat:take_out`) et passent d'abord pour un compte actif ; sous-traitant : 404 |
 | `/employes/`, `/conges/` | `soon:employes`, `soon:conges` | retirées des pages « Bientôt » (la rubrique garde son adresse, D-144) |
 
-Employé désactivé : le Bureau reçoit 404 sur `staff:detail`, `staff:employee_leave`, `staff:employee_absences` et `staff:photo` (R10) ; la Direction y accède. Absence du planning liée à un congé accepté : `planning:absence_remove` la refuse avec un message vers « Congés / Vacances » (R9).
+Employé archivé, avec une date de sortie (D-868) : le Bureau lit ces pages et range ses fiches de salaire. Employé désactivé sans date de sortie : le Bureau reçoit 404 sur `staff:detail`, `staff:employee_leave`, `staff:employee_absences` et `staff:photo` (R10) ; la Direction y accède. Absence du planning liée à un congé accepté : `planning:absence_remove` la refuse avec un message vers « Congés / Vacances » (R9).
 
 Documents d'un employé : pour un sous-traitant, chaque adresse répond 403 (liste fermée de spec 018) ; pour le Bureau et un technicien, celles de la Direction répondent 403, avant toute lecture. Une ouverture (GET) écrit une ligne au journal : aucune autre donnée ne change.
 

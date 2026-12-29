@@ -33,7 +33,7 @@ def active_accounts(*, other_than=()):
     return (
         get_user_model()
         .objects.staff()
-        .filter(is_active=True)
+        .reachable()
         .exclude(pk__in=list(other_than))
         .order_by(rank, "last_name", "first_name", "username")
     )

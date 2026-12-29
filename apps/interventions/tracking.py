@@ -30,6 +30,7 @@ from django.db.models.functions import Coalesce, Greatest, TruncDate
 from django.utils import timezone
 from django.utils.choices import flatten_choices
 
+from apps.accounts.models import here_q
 from apps.core import search
 from apps.directory import normalize
 from apps.directory.models import Building, Location, Occupancy, Person, Requester
@@ -109,11 +110,11 @@ def workers() -> list:
     planned = Assignment.objects.filter(worker=OuterRef("pk"))
     timed = TimeEntry.objects.filter(worker=OuterRef("pk"), removed_at__isnull=True)
     people = get_user_model().objects.filter(
-        Q(is_active=True, is_field_worker=True) | Exists(planned) | Exists(timed)
+        (here_q() & Q(is_field_worker=True)) | Exists(planned) | Exists(timed)
     )
     here, left = [], []
     for worker in people.order_by("last_name", "first_name", "username"):
-        still_here = worker.is_active and worker.access_open()
+        still_here = worker.still_here()
         (here if still_here else left).append((worker.pk, worker.display_name))
     return [("", "Tous"), *here, *([("Partis", left)] if left else [])]
 

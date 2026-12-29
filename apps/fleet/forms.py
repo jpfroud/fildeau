@@ -21,6 +21,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.accounts.models import here_q
 from apps.core.seen import SeenMixin
 from apps.interventions.text import squeeze
 
@@ -134,7 +135,7 @@ class VehicleForm(SeenMixin, forms.Form):
     def __init__(self, *args, vehicle: Vehicle | None = None, direction: bool = False, **kw):
         self.vehicle = vehicle
         super().__init__(*args, **kw)
-        accounts = Q(is_active=True)
+        accounts = here_q()
         if vehicle is not None and vehicle.driver_id is not None:
             accounts |= Q(pk=vehicle.driver_id)
         self.fields["driver"].queryset = (

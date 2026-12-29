@@ -144,6 +144,7 @@ class EmployeeForm(SeenMixin, CardFields):
 
     def __init__(self, *args, person, color: str = "", has_photo: bool = False, **kwargs):
         super().__init__(*args, **kwargs)
+        self.last_day = person.last_day
         if has_photo:
             self.fields["photo"].label = "Nouvelle photo"
             self.fields["remove_photo"] = forms.BooleanField(
@@ -160,6 +161,16 @@ class EmployeeForm(SeenMixin, CardFields):
                 widget=forms.RadioSelect(attrs={"class": "choice-row emp-colors"}),
                 help_text="Une couleur déjà prise reste possible : la page vous le signale.",
             )
+
+    def clean_start_date(self):
+        """Jamais après la date de sortie (D-868) : l'une des deux serait fausse."""
+        start = self.cleaned_data["start_date"]
+        if start and self.last_day and start > self.last_day:
+            raise ValidationError(
+                f"Sa date de sortie est le {self.last_day:%d.%m.%Y} : l'entrée en fonction est "
+                "avant."
+            )
+        return start
 
     def clean_photo(self):
         uploaded = self.cleaned_data["photo"]
@@ -589,8 +600,35 @@ def year_from(value, *, today: date | None = None) -> int:
 
 NO_HALF_DAY = (
     "Cochez au moins une demi-journée : sans jour de travail, aucune heure ni aucune vacance ne se "
-    "compterait. Pour un départ, désactivez le compte."
+    "compterait. Pour un départ, archivez l'employé depuis sa fiche."
 )
+
+
+class DepartureForm(SeenMixin, forms.Form):
+    """« Archiver l'employé » et « Modifier la date » (D-868) : le dernier jour, et l'accès coupé
+    avant lui si la Direction le veut. Les bornes sont dans le service (``departures``)."""
+
+    last_day = forms.DateField(
+        label="Date de sortie",
+        widget=_date_input(),
+        help_text="Son dernier jour dans l'entreprise, compris.",
+    )
+    cut_now = forms.BooleanField(label="Couper l'accès tout de suite", required=False)
+
+    def __init__(self, *args, person, **kwargs):
+        super().__init__(*args, **kwargs)
+        cut = self.fields["cut_now"]
+        if person.still_here():
+            cut.help_text = (
+                "Sans cette case, l'accès reste ouvert jusqu'à la fin de ce jour, puis se ferme "
+                "tout seul."
+            )
+        else:
+            cut.label = "Garder l'accès fermé"
+            cut.help_text = (
+                "Sans cette case, et avec une date à venir, l'accès se rouvre jusqu'à la fin de ce "
+                "jour."
+            )
 
 
 class WorkScheduleForm(SeenMixin, forms.Form):

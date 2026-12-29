@@ -434,7 +434,9 @@ def test_field_week_shows_his_steps_as_green_cards(field, site, bureau, technici
     step = make.step(site, bureau, label="Colonnes", start=day, team=[technicien])
     page = field.get(reverse("field:week"), {"semaine": day.isoformat()}).content.decode()
     assert 'class="job ws-job"' in page
-    assert "Étape 1 sur 1" in page and re.search(r"ws-segment--(current|todo)", page)
+    # Un samedi ou un dimanche, l'étape commence le lundi : son segment est encore en contour.
+    segment = "current" if day == make.today() else "next"
+    assert "Étape 1 sur 1" in page and f"ws-segment--{segment}" in page
     assert f"{site.name} – {step.label}" in page
 
 

@@ -272,6 +272,69 @@ def test_a_bon_for_a_new_tenant_keeps_his_name_and_the_directory_follows(page: P
     expect(before).not_to_contain_text("Occupant actuel")
 
 
+# Corbeille d'un bon (D-867) : au moins 44 px au doigt, dans la page, sans toucher la flèche ni les
+# mots de sa ligne ; les textes de la ligne gardent leur place.
+TRASH = """row => {
+  const box = (item) => item.getBoundingClientRect();
+  const trash = box(row.querySelector('.row-trash'));
+  const go = box(row.querySelector('.row-go'));
+  const cut = (a, b) =>
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const words = [...row.querySelectorAll('td')].flatMap((cell) => {
+    const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    const found = [];
+    while (walk.nextNode()) {
+      const node = walk.currentNode;
+      if (!node.data.trim() || node.parentElement.closest('.visually-hidden')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const hit = [...range.getClientRects()].some((part) => cut(part, trash));
+      if (hit) found.push(node.data.trim());
+    }
+    return found;
+  });
+  return {width: trash.width, height: trash.height, arrow: cut(trash, go), words,
+          inside: trash.right <= innerWidth && trash.left >= 0};
+}"""
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        pytest.param(
+            size,
+            id=str(size[0]),
+            marks=pytest.mark.browser_context_args(viewport={"width": size[0], "height": size[1]}),
+        )
+        for size in ((320, 700), (390, 844), (768, 1024), (1024, 768), (1280, 800))
+    ],
+)
+def test_a_bon_added_by_mistake_goes_to_the_trash(page: Page, size):
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    name = f"erreur-{token}.pdf"
+    _login(page, "bureau.demo")
+    _inbox(page)
+    _deposit(page, name, "application/pdf", samples.text_pdf(f"Dépôt par erreur {token}"))
+    _inbox(page)
+    row = page.locator("main tbody tr").filter(has_text=token)
+    trash = row.get_by_role("link", name=re.compile(rf"^Supprimer le bon .*{token}"))
+    seen = row.evaluate(TRASH)
+    assert not seen["arrow"] and not seen["words"] and seen["inside"], seen
+    touch = 44 if size[0] < 1280 else 36
+    assert seen["width"] >= touch and seen["height"] >= touch, seen
+    assert _no_horizontal_scroll(page)
+
+    trash.click()
+    expect(page.get_by_role("heading", name="Supprimer ce bon ?")).to_be_visible()
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+    page.locator("main").get_by_role("link", name="Annuler").click()
+    trash.click()
+    page.get_by_role("button", name="Supprimer définitivement").click()
+    expect(page.get_by_text("est supprimé.")).to_be_visible()
+    expect(page.locator("main tbody tr").filter(has_text=token)).to_have_count(0)
+
+
 @pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})
 def test_phone_photo_arrives_without_extraction(page: Page):
     token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))

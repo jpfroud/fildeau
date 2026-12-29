@@ -124,6 +124,13 @@ WITHOUT_FILL = """() => {
     link.hidden = false;
   });
 }"""
+# La semaine du titre le plus long, à cheval sur deux années (29.12.2026 : 746 px au lieu de 720) :
+# mesurée toute l'année, pas seulement à la fin de décembre.
+LONGEST_WEEK = """() => {
+  const title = document.querySelector('.dash-planning .week-title');
+  title.classList.add('week-title--years');
+  title.lastChild.data = '28 décembre 2026 au 3 janvier 2027';
+}"""
 MANY_ROWS = """(list) => {
   while (list.children.length < 60) list.append(list.lastElementChild.cloneNode(true));
   list.dataset.fill = '60';
@@ -178,8 +185,11 @@ LABELS = [
 ]
 BAR_SIZES = """(labels) => {
   // Une barre d'une ligne : une barre étroite écrit sur deux lignes, plus petit (D-633).
+  // Certaines semaines n'en ont pas : une autre, sans ce qui la rend étroite ou coupée.
   const bar = document.querySelector(
-    'td.lane .bar:not(.ws-bar, .bar--before, .bar--after, .bar--tight)');
+      'td.lane .bar:not(.ws-bar, .bar--before, .bar--after, .bar--tight)')
+    || document.querySelector('td.lane .bar:not(.ws-bar, .meeting-bar)');
+  bar.classList.remove('bar--before', 'bar--after', 'bar--tight');
   bar.style.gridColumn = '1 / -1';  // large : l'icône et le libellé entier se voient
   const link = bar.querySelector('a.bar-link');
   const place = bar.querySelector('.bar-place');
@@ -291,6 +301,7 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     # (D-730) : la page ne tient dans 1280 × 720 qu'avec les lettres d'un vrai écran.
     page.evaluate(REAL_LETTERS)
     page.evaluate(WITHOUT_FILL)
+    page.evaluate(LONGEST_WEEK)
     desk = page.locator(".home-desk")
     expect(desk.locator(".dash-urgent .dash-see-all")).to_be_attached()
     heading = re.compile(r"^Interventions urgentes \(\d+\)$")

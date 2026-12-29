@@ -134,6 +134,49 @@ def test_a_contract_is_filed_read_by_its_owner_and_removed(page: Page, screen: s
     logout(page)
 
 
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_the_office_deposits_a_payslip_read_by_its_owner(page: Page, screen: str):
+    """US11 (D-864) : le Bureau dépose, la personne lit, le Bureau retire."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    file_name = f"{WIDE}-{token}.pdf"
+    _login(page, "bureau.demo")
+    _employee(page)
+    _checked(page)
+    tiles = page.locator(".staff-tiles")
+    expect(tiles.get_by_role("link", name="Documents")).to_have_count(0)
+    tiles.get_by_role("link", name="Fiches de salaire").click()
+    page.get_by_label("Choisir un fichier").set_input_files(
+        {"name": file_name, "mimeType": "application/pdf", "buffer": PDF}
+    )
+    page.get_by_role("button", name="Déposer la fiche").click()
+    expect(page.get_by_text("Fiche de salaire ajoutée")).to_be_visible()
+    filed = page.locator(".emp-doc", has_text=file_name)
+    expect(filed).to_have_count(1)
+    _checked(page)
+    address = page.url
+    logout(page)
+
+    _login(page, "technicien.demo")
+    page.goto(f"{BASE_URL}/profil/")
+    _checked(page)
+    page.get_by_role("link", name="Mes fiches de salaire").click()
+    mine = page.locator(".emp-doc", has_text=file_name)
+    expect(mine).to_have_count(1)
+    expect(page.get_by_role("link", name=re.compile("^Retirer"))).to_have_count(0)
+    _checked(page)
+    assert page.request.get(address).status == 403
+    logout(page)
+
+    _login(page, "bureau.demo")
+    page.goto(address)
+    filed.get_by_role("link", name=re.compile("^Retirer")).click()
+    _checked(page)
+    page.get_by_role("button", name="Retirer la fiche").click()
+    expect(page.get_by_text("Fiche de salaire retirée : son fichier est effacé.")).to_be_visible()
+    expect(filed).to_have_count(0)
+    logout(page)
+
+
 def test_a_heavy_file_is_refused_at_once_and_a_photo_made_lighter(page: Page):
     """Constats R49-5 et R49-6 (D-845) : un PDF de plus de 20 Mo est refusé dès son choix et rien ne
     part ; une photo de 12 millions de points est allégée avant l'envoi."""

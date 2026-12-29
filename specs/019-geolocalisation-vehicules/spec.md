@@ -43,7 +43,7 @@ La Direction ou le Bureau ouvre la rubrique « Géolocalisation » : une carte m
 
 ### User Story 2 - Gérer les véhicules et leurs échéances (Priority: P1)
 
-Le bureau ouvre l'onglet « Véhicules » : la liste des véhicules de l'entreprise (nom, plaque, conducteur habituel, état de ses échéances), avec des tuiles qui comptent les véhicules et les échéances proches ou dépassées. Il ajoute un véhicule, corrige ses échéances de service et d'expertise après un passage au garage, ou le retire du parc.
+Le bureau ouvre « Véhicules » : la liste des véhicules de l'entreprise (nom, plaque, conducteur habituel, état de ses échéances), avec des tuiles qui comptent les véhicules et les échéances proches ou dépassées. Il ajoute un véhicule, corrige ses échéances de service et d'expertise après un passage au garage, ou le retire du parc.
 
 **Why this priority**: D-109 : utile sans aucun appareil ni coût ; une expertise oubliée immobilise un véhicule et coûte une amende.
 
@@ -51,7 +51,7 @@ Le bureau ouvre l'onglet « Véhicules » : la liste des véhicules de l'entrepr
 
 **Acceptance Scenarios**:
 
-1. **Given** le bureau dans l'onglet « Véhicules », **When** il ajoute un véhicule avec un nom, une plaque, un conducteur habituel et ses deux échéances, **Then** le véhicule apparaît dans la liste et le journal garde l'ajout.
+1. **Given** le bureau dans « Véhicules », **When** il ajoute un véhicule avec un nom, une plaque, un conducteur habituel et ses deux échéances, **Then** le véhicule apparaît dans la liste et le journal garde l'ajout.
 2. **Given** un véhicule dont l'expertise tombe dans 30 jours ou moins, **When** la liste s'affiche, **Then** il porte « Échéance proche » avec la date, en mots et pas seulement en couleur, et la tuile des échéances proches le compte.
 3. **Given** un véhicule dont le service est dépassé, **When** la liste s'affiche, **Then** il porte « Échéance dépassée » et la tuile des échéances dépassées le compte.
 4. **Given** un véhicule plus utilisé, **When** le bureau le retire du parc, **Then** il quitte la liste et les tuiles, reste dans le journal et ne reçoit plus d'alerte ; rien n'est effacé ; il peut être remis au parc.
@@ -103,7 +103,7 @@ Quand le client aura équipé ses véhicules de traceurs, que JP aura posé le s
 
 ### User Story 5 - Le technicien n'a pas accès à la rubrique (Priority: P1)
 
-Un technicien ne voit ni la rubrique « Géolocalisation » dans son menu, ni l'onglet « Véhicules », et chaque adresse du lot lui répond « accès refusé » (403). Aucune page de Fildeau ne demande la position du téléphone.
+Un technicien ne voit ni la rubrique « Géolocalisation » dans son menu, ni « Véhicules », et chaque adresse du lot lui répond « accès refusé » (403). Aucune page de Fildeau ne demande la position du téléphone.
 
 **Why this priority**: protection des employés (nLPD, OLT 3) et règle des droits côté serveur ; un oubli serait une surveillance non annoncée.
 
@@ -119,7 +119,7 @@ Un technicien ne voit ni la rubrique « Géolocalisation » dans son menu, ni l'
 
 ### User Story 6 - La rubrique au style des maquettes (Priority: P2)
 
-La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de repère de la maquette s1-16, et un onglet « Véhicules » ; la liste des véhicules a les lignes de la liste des employés de s1-16 ; les tuiles et la liste des lieux ont le style des tuiles et du bloc « Interventions du jour » de s1-13. Au téléphone, tout se lit sans défilement horizontal.
+La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de repère de la maquette s1-16, et « Véhicules » la sienne (D-866) ; la liste des véhicules a les lignes de la liste des employés de s1-16 ; les tuiles et la liste des lieux ont le style des tuiles et du bloc « Interventions du jour » de s1-13. Au téléphone, tout se lit sans défilement horizontal.
 
 **Why this priority**: look quasi identique aux maquettes demandé par JP ; vient après les fonctions qu'il habille.
 
@@ -181,8 +181,8 @@ La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de rep
 
 - **FR-013**: Le Bureau et la Direction DOIVENT pouvoir lister, ajouter, modifier, retirer du parc et remettre au parc les véhicules : nom, plaque, conducteur habituel (un compte actif, facultatif), prochaine échéance de service, prochaine échéance d'expertise (facultatives), identifiant du traceur (facultatif, montré et modifiable par la Direction seulement).
 - **FR-014**: Une plaque et un identifiant de traceur DOIVENT être uniques parmi les véhicules du parc (la plaque d'un véhicule retiré peut être reprise) ; la plaque suit le format suisse (code du canton, puis numéro), enregistrée en majuscules.
-- **FR-015**: Chaque véhicule DOIT porter un état d'échéances, en mots : « Échéance dépassée », « Échéance proche » (30 jours ou moins), « À jour » ou « Aucune échéance saisie » ; la liste DOIT montrer la plus proche des deux échéances et sa date.
-- **FR-016**: L'onglet « Véhicules » DOIT montrer des tuiles : nombre de véhicules du parc, échéances proches, échéances dépassées.
+- **FR-015**: Chaque véhicule DOIT porter un état d'échéances, en mots : « Échéance dépassée », « Échéance proche » (30 jours ou moins), « À jour » ou « Aucune échéance saisie » ; la liste DOIT montrer chaque échéance saisie avec sa date, la plus proche d'abord, et « Sans conducteur » quand personne n'est noté (D-866).
+- **FR-016**: La page « Véhicules » DOIT montrer des tuiles : nombre de véhicules du parc, échéances proches, échéances dépassées.
 - **FR-017**: Retirer un véhicule du parc NE DOIT RIEN effacer : il quitte la liste, les tuiles et les alertes, et reste au journal ; il peut être remis au parc. La fiche d'un véhicule retiré garde « Modifier » ; « Remettre au parc » y est un bouton ordinaire, confirmé, pas rouge ; une remise refusée parce que sa plaque (ou son traceur, pour la Direction) est reprise par un véhicule du parc porte le lien vers la case à corriger (recette R54-3, D-660).
 - **FR-018**: Chaque ajout, modification, retrait et remise au parc DOIT passer au journal, avec l'avant et l'après des champs changés.
 - **FR-019**: La recherche de l'en-tête DOIT trouver, pour le Bureau et la Direction seulement, un véhicule du parc par son nom ou sa plaque, dans un groupe « Véhicules ».
@@ -209,7 +209,7 @@ La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de rep
 
 **Look, accessibilité et téléphone**
 
-- **FR-031**: La rubrique DOIT reprendre le style des maquettes : entrée du menu et icône de s1-16, onglet « Véhicules », lignes de la liste des véhicules comme celles des employés de s1-16, tuiles et liste des lieux comme les tuiles et le bloc « Interventions du jour » de s1-13.
+- **FR-031**: La rubrique DOIT reprendre le style des maquettes : entrée du menu et icône de s1-16 ; « Véhicules » a sa propre entrée de menu, juste après, avec une camionnette, et un lien relie la carte et la liste dans les deux sens (D-866, retour du client : ce n'est plus un onglet) ; lignes de la liste des véhicules comme celles des employés de s1-16, tuiles et liste des lieux comme les tuiles et le bloc « Interventions du jour » de s1-13.
 - **FR-032**: Chaque page du lot DOIT s'utiliser au téléphone sans défilement horizontal à 320 px, avec des cibles d'au moins 44 px, et rester rapide en « 4G lente » (D-042).
 - **FR-033**: Les états DOIVENT être dits en mots, jamais par la couleur seule ; la carte DOIT avoir un équivalent textuel complet (la liste des lieux), lisible par un lecteur d'écran.
 

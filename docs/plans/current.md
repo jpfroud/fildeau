@@ -11,6 +11,18 @@
 - **Retour arrière exercé en production** (24.12.2026, 7 h 18, heure suisse, à la demande de JP : l'application n'est pas encore utilisée) : `rollback` (run 51525348655, `RESULT rollback ok`, version `sha256:1be5351c6a2d…`), puis `deploy` de la version finale (run 51526076974, `RESULT deploy ok`, `sha256:6e270ca23052…`, parcours essentiels de la préproduction réussis). « Tout est conforme » et « aucune coupure » les deux fois. Mémoire disponible pendant le retour arrière : 5908 Mo au plus bas (1 Go exigé). Le lot T4 n'a plus d'étape sur le serveur.
 - **Préproduction en ligne** (D-862, PR 88, commit de fusion `39c8b52b`, 24.12.2026) : sauvegarde vérifiée, étapes `files` et `preprod`, nom réglé sur le serveur, les deux Caddy recréés. De l'extérieur : production et préproduction en 200, bandeau orange sur la préproduction seule, `noindex` ; `fildeau-edge` ne relie que les deux Caddy.
 
+## Premiers retours du client sur la préproduction (29.12.2026)
+
+Quatre demandes du client, réunies sur la branche `retours-client-29-12` ; installées en préproduction, jamais en production sans le feu vert de JP (D-861). La question des AirTags reste en suspens.
+
+- **Fiches de salaire (D-864)** : le Bureau et la Direction déposent un PDF par mois et par employé ; chaque employé lit seulement les siennes (« Profil »). Le Bureau n'a toujours aucun accès aux autres documents (D-422). Migration `staff.0005`, d'ajout.
+- **bexio (D-865)** : « Facturer » ouvre la page « Nouvelle facture » de bexio, sans rien lui envoyer ; « Noter la facture » garde la saisie de la référence. **À confirmer par le client**, une fois connecté : que l'adresse ouvre bien cette page.
+- **Véhicules (D-866)** : entrée de menu à part de la carte ; plaque, conducteur et chaque échéance sur la rangée.
+- **Bon ajouté par erreur (D-867)** : corbeille dans « À traiter », page de confirmation, effacement définitif et inscrit au journal. Migration `intake.0006`, d'ajout.
+- **CI de nuit rouge depuis le 26.12** : la semaine à cheval sur deux années débordait sur deux écrans, corrigés ; trois tests dépendaient du jour de la semaine, corrigés.
+
+Relevé du 24.12.2026 : PR 89 (préproduction sans code) installée en préproduction, sa production attendait le feu vert de JP ; données d'essai de la production remises à zéro une seule fois, avec l'accord explicite de JP, après une sauvegarde vérifiée.
+
 ## Règle du dépôt public
 
 Aucun document métier, nom de client, donnée réelle ni détail d'infrastructure (hôte, IP) dans Git. Ils sont dans le dossier Drive privé « Fildeau — documents métier » (discovery B-01 à B-80, sources, brief complet, versions complètes du cadrage et des décisions, fiche d'exploitation du VPS, sources brutes), lisible avec le connecteur Google Drive. Copies locales dans `.local/` (ignoré).

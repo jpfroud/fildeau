@@ -89,18 +89,19 @@ Journal (`leave.request`, `leave.add`, `leave.accept`, `leave.refuse`, `leave.ca
 | Champ | Type | Règle |
 |---|---|---|
 | `employee` | → compte, `PROTECT`, sans relation inverse | la personne concernée |
-| `kind` | texte 12 | `contrat`, `permis`, `attestation`, `formation` |
+| `kind` | texte 12 | `contrat`, `permis`, `attestation`, `formation`, `salaire` (D-864) |
+| `period` | date, facultative | premier jour du mois d'une fiche de salaire ; vide pour les autres (`staff/0005`, additive) |
 | `file` | fichier (200) | `staff-documents/<année>/<aléatoire><extension>` ; jamais servi par son adresse de fichier |
 | `original_name` | texte 120 | nom d'origine assaini ; affichage et téléchargement seulement, jamais au journal |
 | `content_type` | texte 30 | type reconnu sur le contenu : PDF, JPEG, PNG, WebP |
 | `size` | entier | de 1 octet à 20 Mo |
 | `sha256` | texte 64 | empreinte |
-| `uploaded_by` | → compte, `PROTECT` | la Direction |
+| `uploaded_by` | → compte, `PROTECT` | la Direction ; le Bureau aussi pour une fiche de salaire |
 | `uploaded_at` | date et heure | |
 
-Contraintes : valeurs de `kind` et de `content_type`, bornes de `size`. Ordre : le plus récent d'abord. Pas d'état : un retrait efface la ligne (le journal garde qui, quand, de qui et quelle sorte).
+Contraintes : valeurs de `kind` et de `content_type`, bornes de `size` ; une fiche de salaire a un mois (son premier jour) et est un PDF, un autre document n'a pas de mois. Ordre : le plus récent d'abord. Pas d'état : un retrait efface la ligne (le journal garde qui, quand, de qui et quelle sorte).
 
-Journal (`employee_document.add`, `.open`, `.remove`) : objet `employee_document`, valeur `employee=<compte> kind=<sorte>`.
+Journal (`employee_document.add`, `.open`, `.remove`) : objet `employee_document`, valeur `employee=<compte> kind=<sorte>`, puis `period=<année-mois>` pour une fiche de salaire.
 
 ## Lectures d'autres applications (sans migration)
 

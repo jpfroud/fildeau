@@ -64,6 +64,15 @@ Une ligne sans fichier ne peut que être classée sans suite (ou remise à trait
 
 Mise à jour à chaque « Créer la demande » ou « Rattacher » depuis un bon reçu par e-mail, si le demandeur choisi est une régie.
 
+## DeletedEmail (`intake_deletedemail`) : e-mail dont un bon a été supprimé (D-867)
+
+| Champ | Type | Règle |
+|---|---|---|
+| `message_key` | texte 64, unique | même empreinte que `ReceivedOrder.message_key` ; ni personne, ni objet, ni texte |
+| `deleted_at` | date et heure | purge de nuit après 90 jours (la relève ne relit jamais plus de 30 jours) |
+
+Lu par la relève avant de recevoir un e-mail. Migration `0006_deleted_email`, une table de plus : la version en service l'ignore (D-071).
+
 ## MailboxState (`intake_mailboxstate`) : état de la relève
 
 Une seule ligne (`id = 1`, contrainte), écrite par la relève seulement (`intake_fetch`) ; lue par « Paramètres », « Bons régie » et par le bandeau de « Bons reçus ».
@@ -91,6 +100,7 @@ Une seule ligne (`id = 1`, contrainte), écrite par la relève seulement (`intak
 | `bon.demand` | demande créée depuis le bon | nouvelle : numéro de la demande |
 | `bon.attach` | bon rattaché | nouvelle : numéro de la demande |
 | `bon.dismiss` | classé sans suite | nouvelle : motif |
+| `bon.delete` | supprimé par le bureau (D-867) | ancienne : provenance (« E-mail » ou « Dépôt »), jamais un nom ni un texte |
 | `bon.restore` | remis à traiter | ancienne : motif |
 | `bon.purge` | purge de nuit | nouvelle : nombre effacé (objet vide) |
 

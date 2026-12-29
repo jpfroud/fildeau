@@ -618,6 +618,22 @@ class SenderMemory(models.Model):
         return self.address
 
 
+class DeletedEmail(models.Model):
+    """E-mail dont un bon a été supprimé par le bureau (D-867) : son empreinte seule, sans personne
+    ni texte. Une boîte recréée fait relire les 30 derniers jours ; sans cette trace, le bon
+    supprimé reviendrait. Effacée après 90 jours, comme les bons sans suite."""
+
+    message_key = models.CharField("clé de l'e-mail", max_length=64, unique=True)
+    deleted_at = models.DateTimeField("supprimé le", default=timezone.now)
+
+    class Meta:
+        verbose_name = "e-mail supprimé"
+        verbose_name_plural = "e-mails supprimés"
+
+    def __str__(self) -> str:
+        return f"E-mail supprimé {self.pk}"
+
+
 class MailboxProblem(models.TextChoices):
     AUTH = "auth", "Identifiant ou mot de passe refusé"
     CONNECTION = "connection", "Serveur de la boîte injoignable"

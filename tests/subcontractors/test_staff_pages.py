@@ -87,6 +87,8 @@ DIRECTION_PAGES = [
     ("staff:employee_absences", "get"),
     ("staff:documents", "get"),
     ("staff:documents", "post"),
+    ("staff:payslips", "get"),
+    ("staff:payslips", "post"),
     ("staff:schedule", "get"),
     ("staff:schedule", "post"),
     ("accounts:detail", "get"),
@@ -104,6 +106,8 @@ OFFICE_PAGES = [
     ("staff:photo", "get"),
     ("staff:employee_leave", "get"),
     ("staff:employee_absences", "get"),
+    ("staff:payslips", "get"),
+    ("staff:payslips", "post"),
 ]
 
 

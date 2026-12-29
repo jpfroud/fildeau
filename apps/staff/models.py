@@ -12,7 +12,8 @@ from django.db.models.functions import Mod
 from django.db.models.lookups import Exact
 from django.utils import timezone
 
-from apps.core.uploads import EXTENSIONS, MEGABYTE
+from apps.core.templatetags.texts import MONTHS
+from apps.core.uploads import EXTENSIONS, MEGABYTE, PDF
 from apps.interventions.models import ABSENCE_PERIODS
 
 PERIODS = [value for value, _ in ABSENCE_PERIODS]
@@ -359,21 +360,31 @@ class WorkSchedule(models.Model):
         return getattr(self, f"{name}_morning"), getattr(self, f"{name}_afternoon")
 
 
+def month_name(day) -> str:
+    """« décembre 2026 »."""
+    return f"{MONTHS[day.month - 1]} {day.year}"
+
+
 class DocumentKind(models.TextChoices):
-    """Sortes de documents d'un employé (FR-027) : aucune pour un document de santé (D-422)."""
+    """Sortes de documents d'un employé (FR-027) : aucune pour un document de santé (D-422). La
+    fiche de salaire a son mois, sa page et ses droits à part (US11, D-864)."""
 
     CONTRAT = "contrat", "Contrat"
     PERMIS = "permis", "Permis"
     ATTESTATION = "attestation", "Attestation"
     FORMATION = "formation", "Certificat de formation"
+    SALAIRE = "salaire", "Fiche de salaire"
 
 
+# Les sortes de la page « Documents » (Direction et personne seulement, D-422).
+PAPER_KINDS = [choice for choice in DocumentKind.choices if choice[0] != DocumentKind.SALAIRE]
 DOCUMENT_MAX_SIZE = 20 * MEGABYTE
 
 
 class EmployeeDocument(models.Model):
     """Document d'un employé (lot L6, spec 010, US8, D-422), vu par la Direction et par la
-    personne seulement : jamais dans la rubrique « Documents » ni dans la recherche.
+    personne seulement : jamais dans la rubrique « Documents » ni dans la recherche. Une fiche de
+    salaire (US11, D-864) est aussi vue et rangée par le Bureau ; elle seule a un mois.
 
     Un retrait efface la ligne et le fichier ; le journal garde qui, quand, de qui et quelle
     sorte, jamais le nom du fichier (``documents``). Sans relation inverse : ces documents ne se
@@ -386,6 +397,8 @@ class EmployeeDocument(models.Model):
         related_name="+",
     )
     kind = models.CharField("sorte", max_length=12, choices=DocumentKind.choices)
+    # Premier jour du mois d'une fiche de salaire ; vide pour tout autre document.
+    period = models.DateField("mois", null=True, blank=True)
     file = models.FileField("fichier", max_length=200)
     original_name = models.CharField("nom d'origine", max_length=120)
     content_type = models.CharField("type", max_length=30)
@@ -414,7 +427,22 @@ class EmployeeDocument(models.Model):
                 condition=Q(size__gt=0, size__lte=DOCUMENT_MAX_SIZE),
                 name="staff_document_size_valid",
             ),
+            models.CheckConstraint(
+                condition=Q(
+                    kind=DocumentKind.SALAIRE,
+                    period__isnull=False,
+                    period__day=1,
+                    content_type=PDF,
+                )
+                | (~Q(kind=DocumentKind.SALAIRE) & Q(period__isnull=True)),
+                name="staff_document_payslip_valid",
+            ),
         ]
 
     def __str__(self) -> str:
         return f"document {self.pk}"
+
+    @property
+    def title(self) -> str:
+        """« Décembre 2026 » pour une fiche de salaire, sinon la sorte."""
+        return month_name(self.period).capitalize() if self.period else self.get_kind_display()

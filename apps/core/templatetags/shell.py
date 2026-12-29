@@ -13,6 +13,7 @@ from django.utils.html import format_html, format_html_join
 
 from apps.core import follow_up
 from apps.core.back import back_to
+from apps.core.bexio_page import NEW_INVOICE_URL
 from apps.core.messages_place import insert_after_head
 from apps.core.sections import (
     COUNTED_AS,
@@ -30,6 +31,12 @@ register = template.Library()
 
 # Onglets d'une rubrique qui se lisent tous à la fois au téléphone, deux rangées au plus (D-406).
 MAX_TABS_IN_VIEW = 5
+
+
+@register.simple_tag
+def new_invoice_url() -> str:
+    """Page « Nouvelle facture » de bexio (D-865)."""
+    return NEW_INVOICE_URL
 
 
 @register.simple_tag

@@ -11,6 +11,7 @@ Toutes les pages sont rendues par le serveur (formulaires sans script obligatoir
 | GET, POST | `/bons/<id>/creer-la-demande/` | `intake:create_request` | office | formulaire de la V1 prérempli ; `POST` crée la demande, joint le bon, redirige vers la demande |
 | GET, POST | `/bons/<id>/rattacher/` | `intake:attach` | office | recherche `?q=` et choix d'une demande, référence ; `POST` joint le bon |
 | GET, POST | `/bons/<id>/classer/` | `intake:dismiss` | office | motif obligatoire (200 caractères) |
+| GET, POST | `/bons/<id>/supprimer/` | `intake:delete` | office | confirmation, puis effacement définitif d'un bon à traiter (D-867) ; `?q=` et `?page=` ramènent à la même liste ; bon traité ou absent : message, retour à la liste, rien ne change |
 | POST | `/bons/<id>/remettre/` | `intake:restore` | office | remet à traiter un bon sans suite |
 | GET | `/reglages/bons/` | `intake:mailbox` | direction | état de la relève et marche à suivre |
 

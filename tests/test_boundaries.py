@@ -374,7 +374,11 @@ EXPORT_BUTTONS = {
 LOWER_APPS = ("core", "accounts", "directory", "interventions")
 STAFF_LINKS = {
     "accounts/templates/accounts/account_detail.html": ["staff:detail"],
-    "accounts/templates/accounts/profile.html": ["staff:my_documents", "staff:my_leave"],
+    "accounts/templates/accounts/profile.html": [
+        "staff:my_documents",
+        "staff:my_leave",
+        "staff:my_payslips",
+    ],
     "accounts/views_manage.py": ["staff:list", "staff:new"],
     "core/sections.py": [
         "staff:closure_add",
@@ -386,6 +390,8 @@ STAFF_LINKS = {
         "staff:my_leave",
         "staff:my_leave_cancel",
         "staff:my_leave_new",
+        "staff:my_payslip_file",
+        "staff:my_payslips",
         "staff:retention",
     ],
     "core/templates/base.html": ["staff:list"],
@@ -499,11 +505,11 @@ STOCK_LINKS = {
 }
 
 # Liens des autres apps vers la géolocalisation (lot F12, D-319) : le menu, la rubrique ouverte,
-# ses deux onglets et la tuile de l'« Accès rapide ». La cloche nomme la fiche d'un véhicule
+# et les deux tuiles de l'« Accès rapide ». La cloche nomme la fiche d'un véhicule
 # depuis les notifications, dernière couche (test ci-dessous).
 FLEET_LINKS = {
     "core/sections.py": ["fleet:map", "fleet:vehicles"],
-    "core/templates/base.html": ["fleet:map"],
+    "core/templates/base.html": ["fleet:map", "fleet:vehicles"],
 }
 
 # Liens des autres apps vers les tableaux (lot F15, D-345) : le menu, la rubrique ouverte, ses

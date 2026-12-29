@@ -10,7 +10,7 @@ le nom et la rue du chantier (D-625). Données fictives, jours cherchés dès le
 import re
 import secrets
 import string
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -149,10 +149,24 @@ def _free_afternoon(page: Page, first, number: str) -> None:
     pytest.fail("Aucun jour de l'étape du matin ne laisse le technicien « Disponible ».")
 
 
+def _free_week(page: Page) -> date:
+    """Le premier lundi à venir dont une journée de la semaine est libre pour le technicien : dès
+    le jeudi, un rendez-vous de dix jours d'un autre parcours lui prend toute la semaine
+    suivante."""
+    for week in range(WEEKS_SEARCHED):
+        monday = _next_monday() + timedelta(weeks=week)
+        for offset in range(5):
+            day = monday + timedelta(days=offset)
+            page.goto(f"{BASE_URL}/planning/jour/?jour={day.isoformat()}")
+            items = _technician_row(page).locator("ul > li")
+            if items.count() == 1 and items.first.inner_text().startswith("Disponible"):
+                return monday
+    pytest.fail("Aucune semaine à venir ne laisse une journée libre au technicien.")
+
+
 def test_a_morning_step_from_the_office_to_the_technician(page: Page, new_context):
     token = "".join(secrets.choice(string.ascii_uppercase) for _ in range(6))
     name = f"Villa Matinale {token}"
-    first = _next_monday()
     # « Disponible » demande les horaires de l'entreprise, les absences tenues et les jours fériés
     # connus (FR-011) : la Direction assure les horaires et un canton, comme le parcours des heures.
     # Un canton choisi ne s'efface plus (I-11, D-428) : ses jours fériés, tous décochés, restent des
@@ -161,6 +175,7 @@ def test_a_morning_step_from_the_office_to_the_technician(page: Page, new_contex
     _login(boss, "direction.demo")
     _ensure_company_hours(boss)
     _ensure_canton(boss)
+    first = _free_week(boss)
     _office_then_technician(page, token, name, first)
     # Au doigt, sur un grand écran tactile : des barres à la taille du doigt (R24-11, D-635).
     touch = new_context(viewport=DESKTOP, has_touch=True).new_page()

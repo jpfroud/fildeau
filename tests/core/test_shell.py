@@ -42,6 +42,7 @@ OFFICE_MENU = (
     ("documents:list", "Documents"),  # lot F8 (FR-001) : icône dossier, après « Employés »
     ("stock:index", "Dépôt"),  # lot F9 (spec 017) : après « Documents »
     ("fleet:map", "Géolocalisation"),  # lot F12 (spec 019) : à l'adresse de la page « bientôt »
+    ("fleet:vehicles", "Véhicules"),  # retour du client (D-866)
     ("chat:groups", "Groupes de discussion"),
     ("tables:index", "Tableaux"),  # lot F15 (spec 021) : à l'adresse de la page « bientôt »
 )
@@ -67,6 +68,7 @@ MENU_BY_ROLE = {
         ("i-folder", "/documents/"),
         ("i-box", "/depot/"),
         ("i-pin", "/geolocalisation/"),
+        ("i-van", "/geolocalisation/vehicules/"),
         ("i-chat", "/discussions/"),
         ("i-chart", "/tableaux/"),
     ],
@@ -126,6 +128,7 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
         "staff:leave",
         "accounts:list",
         "fleet:map",
+        "fleet:vehicles",
         "tables:index",
         "timesheets:week",
     )
@@ -144,6 +147,7 @@ def test_menu_of_each_role_is_unchanged(role, request, login_client):
     links = re.findall(r'<a class="nav-link (?:nav-link--two )?(i-[\w-]+)" href="([^"]+)"', nav)
     assert links == MENU_BY_ROLE[role]
     assert ("Géolocalisation" in nav) is (role != "technicien")
+    assert ("Véhicules" in nav) is (role != "technicien")
 
 
 @pytest.mark.django_db
@@ -277,19 +281,27 @@ def test_section_tabs_show_their_counts(login_client, bureau):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("current", ["fleet:map", "fleet:vehicles"])
-def test_geolocation_tabs_lead_to_the_map_and_the_vehicles(login_client, bureau, current):
-    """Lot F12 (spec 019, s1-16) : la rubrique ouverte et ses deux onglets, l'ouvert marqué."""
+@pytest.mark.parametrize(
+    ("current", "title", "icon", "other"),
+    [
+        ("fleet:map", "Géolocalisation", "i-pin", "fleet:vehicles"),
+        ("fleet:vehicles", "Véhicules", "i-van", "fleet:map"),
+        ("fleet:vehicle_add", "Véhicules", "i-van", None),
+    ],
+)
+def test_the_map_and_the_vehicles_have_their_own_entry(
+    login_client, bureau, current, title, icon, other
+):
+    """D-866 : une rubrique chacune, sans onglet ; un lien de l'une à l'autre."""
     page = login_client(bureau).get(reverse(current)).content.decode()
-    tabs = _block(page, '<nav class="tabs section-tabs" aria-label="Géolocalisation"', "</nav>")
-    found = re.findall(r'<a href="([^"]+)"( aria-current="page")?>([^<]+)</a>', tabs)
-    assert [(href, text) for href, _, text in found] == [
-        (reverse("fleet:map"), "Carte du jour"),
-        (reverse("fleet:vehicles"), "Véhicules"),
-    ]
-    assert [href for href, mark, _ in found if mark] == [reverse(current)]
+    assert "section-tabs" not in page
     nav = _nav(page)
-    assert f'href="{reverse("fleet:map")}" aria-current="page"' in nav
+    opened = re.findall(r'<a class="nav-link (i-[\w-]+)"[^>]* aria-current="page">([^<]+)</a>', nav)
+    assert opened == [(icon, title)]
+    if other:
+        assert f'<h1 class="page-title {icon}">{title}</h1>' in page
+        body = page[page.index('<main id="contenu"') :]
+        assert f'href="{reverse(other)}"' in body
 
 
 @pytest.mark.django_db

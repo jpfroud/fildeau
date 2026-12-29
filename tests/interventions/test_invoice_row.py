@@ -1,5 +1,6 @@
 """« À facturer » (décision 27 du plan commun ; G9 et G17 de la relecture du bureau ; D-443) :
-« Facturer » sur chaque ligne, qui mène à la référence de la facture ; colonnes « Numéro »,
+« Facturer » sur chaque ligne, qui ouvre bexio, et « Noter la facture », qui mène à sa référence
+(D-865) ; colonnes « Numéro »,
 « Date », « Travail et lieu », « Facturer à » (le demandeur dessous seulement s'il est
 différent), « Durée à facturer » ; le nombre sur l'onglet. Données fictives.
 """
@@ -10,6 +11,7 @@ from datetime import date
 import pytest
 from django.urls import reverse
 
+from apps.core.bexio_page import NEW_INVOICE_URL
 from apps.interventions.models import Status
 from tests import factories
 
@@ -43,16 +45,42 @@ def _row(page: str, intervention) -> str:
     return row[: row.index("</tr>")]
 
 
-def test_each_row_has_invoice(office, bureau, technicien):
+def _links(html: str) -> list[tuple[str, str]]:
+    """Chaque lien : ses attributs et son texte lu."""
+    found = re.findall(r"<a ([^>]*)>(.*?)</a>", html, re.S)
+    return [(attributes, re.sub(r"<[^>]+>", "", text).strip()) for attributes, text in found]
+
+
+def test_each_row_opens_bexio_and_keeps_the_way_to_the_reference(office, bureau, technicien):
+    """D-865 : « Facturer » ouvre « Nouvelle facture » de bexio, dans un nouvel onglet et sans rien
+    de l'intervention ; « Noter la facture » mène à la référence, qui la sort de la liste."""
     first = _completed(bureau, technicien)
     second = _completed(bureau, technicien)
     page = _page(office)
     for intervention in (first, second):
+        links = _links(_row(page, intervention))
+        [(invoice, said)] = [link for link in links if link[1].startswith("Facturer")]
+        assert said == (f"Facturer l'intervention {intervention.number} dans bexio (nouvel onglet)")
+        assert f'href="{NEW_INVOICE_URL}"' in invoice
+        assert 'target="_blank" rel="noopener"' in invoice
+        [(note, said)] = [link for link in links if link[1].startswith("Noter la facture")]
+        assert said == f"Noter la facture de l'intervention {intervention.number}"
         target = f"{reverse('interventions:status', args=[intervention.number])}#action-invoice"
-        assert f'href="{target}"' in page
-        assert f'Facturer<span class="visually-hidden"> l\'intervention {intervention.number}' in (
-            page
-        )
+        assert f'href="{target}"' in note
+
+
+def test_the_bexio_page_has_no_data_of_ours():
+    assert NEW_INVOICE_URL.startswith("https://office.bexio.com/")
+    assert "?" not in NEW_INVOICE_URL and "#" not in NEW_INVOICE_URL
+
+
+def test_only_the_office_reads_the_bexio_link(client, office, bureau, technicien):
+    intervention = _completed(bureau, technicien)
+    status = reverse("interventions:status", args=[intervention.number])
+    assert NEW_INVOICE_URL in office.get(status).content.decode()
+    client.force_login(technicien)
+    for url in (URL, status, reverse("interventions:detail", args=[intervention.number])):
+        assert "office.bexio.com" not in client.get(url).content.decode()
 
 
 def test_the_button_lands_on_the_invoice_form(office, bureau, technicien):

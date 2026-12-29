@@ -181,7 +181,7 @@ bexio peut être en panne, lent, en maintenance, refuser l'accès (jeton expiré
 
 **Activation et connexion**
 
-- **FR-001**: Tant que les secrets d'activation ne sont pas posés sur le serveur, le système DOIT se comporter exactement comme aujourd'hui : aucun élément bexio dans les pages, aucune adresse bexio active (réponse « introuvable »), aucune requête vers bexio, saisie à la main de la référence de facture.
+- **FR-001**: Tant que les secrets d'activation ne sont pas posés sur le serveur, le système DOIT se comporter exactement comme aujourd'hui : aucun élément de la liaison bexio dans les pages (seul le lien « Facturer » vers la page « Nouvelle facture » de bexio, qui n'envoie rien, y est toujours : FR-009a), aucune adresse bexio active (réponse « introuvable »), aucune requête vers bexio, saisie à la main de la référence de facture.
 - **FR-002**: Le système DOIT permettre à la Direction seule de relier un compte bexio, une seule entreprise à la fois, par l'autorisation donnée dans bexio, avec une protection contre les retours qui ne correspondent pas à une demande en cours.
 - **FR-003**: Le système DOIT demander à bexio uniquement les droits nécessaires aux fonctions du lot (lire et créer des contacts, créer et lire des factures, lire les devis, lire les articles, rester relié hors session), et les montrer en français à la Direction avant la connexion.
 - **FR-004**: Le système DOIT garder l'accès à bexio chiffré au repos, avec le même mécanisme et la même rotation de clé que la double authentification, et ne jamais l'écrire dans un journal, une page, un message d'erreur, un export ou une sauvegarde en clair.
@@ -189,6 +189,7 @@ bexio peut être en panne, lent, en maintenance, refuser l'accès (jeton expiré
 - **FR-006**: L'onglet « bexio » DOIT montrer : relié ou non, nom du compte bexio, qui l'a relié et quand, dernière relecture réussie, dernier problème (date et explication en français), article de main-d'œuvre choisi.
 - **FR-007**: Les adresses de bexio (autorisation, jeton, API) DOIVENT être fixées dans le code ; aucune adresse de bexio ne vient d'une saisie, d'une réponse ou d'un réglage.
 - **FR-008**: La Direction DOIT pouvoir choisir l'article de main-d'œuvre parmi les articles de bexio, cherchés comme un contact (FR-010) ; sans article choisi, préparer un brouillon qui a des heures DOIT être refusé avec un message qui dit quoi faire.
+- **FR-009a** (D-865, retour du client) : « Facturer », sur « À facturer » (interventions et chantiers terminés), DOIT ouvrir la page « Nouvelle facture » de bexio dans un nouvel onglet, liaison activée ou non, sans aucune donnée dans l'adresse ; « Noter la facture », à côté, DOIT mener à la saisie de la référence. Bureau et Direction seulement. L'adresse exacte, une fois connecté, est à confirmer par le client.
 
 **Contacts**
 
@@ -261,7 +262,7 @@ bexio peut être en panne, lent, en maintenance, refuser l'accès (jeton expiré
 - **SC-004**: bexio injoignable : toutes les autres pages de Fildeau s'affichent comme d'habitude, et chaque action bexio répond en 15 secondes au plus avec un message clair.
 - **SC-005**: Après « Déconnecter », plus aucun accès n'est gardé et plus aucune requête ne part vers bexio (essais).
 - **SC-006**: Un technicien et un sous-traitant ne peuvent ouvrir aucune adresse bexio ni voir aucun élément bexio (essais négatifs sur toutes les adresses du lot).
-- **SC-007**: Sans activation, les pages de Fildeau sont identiques à celles d'aujourd'hui et aucune requête ne part vers bexio (essais).
+- **SC-007**: Sans activation, les pages de Fildeau ne montrent rien de la liaison (hors le lien de FR-009a) et aucune requête ne part vers bexio (essais).
 - **SC-008**: Après une réponse « trop de requêtes », aucune requête ne part vers bexio avant le délai indiqué (essais).
 - **SC-009**: En suivant la page d'activation du runbook, JP active bexio sans lire le code, et chaque étape dit comment vérifier qu'elle a réussi.
 

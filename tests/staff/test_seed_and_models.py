@@ -57,6 +57,7 @@ def test_seed_completes_the_demo_cards_once(monkeypatch):
     assert sorted(EmployeeDocument.objects.values_list("employee__username", "kind")) == [
         ("technicien.demo", "contrat"),
         ("technicien.demo", "formation"),
+        ("technicien.demo", "salaire"),
     ]
     assert LeaveEntitlement.objects.filter(year=timezone.localdate().year).count() == 4
     assert sorted(LeaveRequest.objects.values_list("status", flat=True)) == [

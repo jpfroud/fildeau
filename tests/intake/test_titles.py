@@ -2,6 +2,7 @@
 gros, il dit le travail ; jamais la régie, une personne, une adresse ni un prix. Noms inventés.
 """
 
+import re
 import time
 
 import pytest
@@ -160,6 +161,8 @@ def test_the_list_says_the_problem_who_and_the_reference_once(login_client, bure
     )
     page = login_client(bureau).get(reverse("intake:inbox")).content.decode()
     row = page[page.index("<tbody>") : page.index("</tbody>")]
+    # Le nom lu de la corbeille (D-867) redit le bon : il n'est pas écrit sur la ligne.
+    row = re.sub(r'<a class="row-trash .*?</a>', "", row, flags=re.S)
     assert row.count("Rue des Essais 4") == 1
     assert escape("Fuite sous l'évier") in row and "Mme Lou Fictif" in row and samples.REGIE in row
     assert "réf. BT-2026-04711-EXEMPLE-LONG</span>" in row

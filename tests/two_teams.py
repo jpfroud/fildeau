@@ -190,6 +190,9 @@ def _own_file(team, chief) -> None:
     corrections.create(worker, day=today, message=text)
     photos.set_photo(worker, photos.reduce(_image("portrait")), actor=chief)
     staff_documents.add(worker, kind="contrat", uploaded=_pdf(text), actor=chief)
+    staff_documents.add_payslip(
+        worker, month=timezone.localdate(), uploaded=_pdf(text), actor=chief
+    )
     Device.objects.create(
         user=worker,
         endpoint=f"https://push.example.test/{team.letter}",

@@ -49,7 +49,7 @@ from axe_playwright_python.sync_playwright import Axe
 from PIL import Image
 from playwright.sync_api import Page, Playwright, Route, expect
 
-from tests.e2e.shell import section_tab
+from tests.e2e.shell import menu
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
@@ -263,9 +263,15 @@ def _serve_tiles(page: Page, *, broken: bool = False) -> list[str | None]:
     return referrers
 
 
+def _open_section(page: Page, section: str) -> None:
+    """La rubrique du menu et sa page, du même nom."""
+    menu(page).get_by_role("link", name=section, exact=True).click()
+    expect(page.get_by_role("heading", name=section, exact=True)).to_be_visible()
+
+
 def _open_map(page: Page) -> None:
     """Rubrique « Géolocalisation » du menu, onglet « Carte du jour »."""
-    section_tab(page, "Géolocalisation", "Carte du jour")
+    _open_section(page, "Géolocalisation")
 
 
 def _marker(page: Page, address: str):
@@ -432,8 +438,8 @@ def test_without_script_the_list_is_complete(page: Page):
 
 
 def _open_vehicles(page: Page) -> None:
-    """Rubrique « Géolocalisation » du menu, onglet « Véhicules »."""
-    section_tab(page, "Géolocalisation", "Véhicules")
+    """Rubrique « Véhicules » du menu (D-866)."""
+    _open_section(page, "Véhicules")
 
 
 def _in_days(days: int) -> date:
@@ -456,7 +462,7 @@ def test_a_vehicle_is_added_postponed_retired_and_restored(page: Page, screen: s
     soon, later = _in_days(10), _in_days(400)
     _login(page, "bureau.demo")
     _open_vehicles(page)
-    expect(page.locator("nav.section-tabs a[aria-current='page']")).to_have_text("Véhicules")
+    expect(page.locator("#site-nav a[aria-current='page']")).to_have_text("Véhicules")
     _accessible(page)
 
     started = time.monotonic()

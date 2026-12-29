@@ -20,7 +20,7 @@ SITE_CSS = Path(settings.BASE_DIR) / "apps" / "core" / "static" / "core" / "site
 
 def test_the_short_period_of_a_step():
     assert states.step_span(date(2026, 11, 16), date(2026, 11, 24)) == f"16.11{DASH}24.11.2026"
-    assert states.step_span(date(2026, 12, 28), date(2027, 1, 8)) == f"28.12.2026{DASH}08.01.2027"
+    assert states.step_span(date(2026, 12, 28), date(2027, 1, 8)) == f"28.12.26{DASH}08.01.27"
     assert states.step_span(date(2026, 12, 14), date(2026, 12, 14)) == "14.12.2026"
 
 

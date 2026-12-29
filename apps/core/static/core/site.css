@@ -1050,10 +1050,20 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
     .nav-link--two { --nav-h: 2.6875rem; --nav-pad: 0rem; }
     .nav-link.i-chat { --nav-out: 0.125rem; }
     /* Lot F9 : avec « Dépôt », le menu de la Direction a douze rubriques, deux de plus que la
-       maquette ; elles se serrent de 3 px (pas de 35 px) pour que la traînée tienne encore en
+       maquette ; elles se serrent de 4 px (pas de 34 px) pour que la traînée tienne encore en
        entier sous « Paramètres » (D-209, tests/e2e/test_shell_overlaps.py). */
-    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link { --nav-h: 2.125rem; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link { --nav-h: 2.0625rem; }
     .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two { --nav-h: 2.5rem; }
+  }
+  /* Avec « Véhicules » (D-866), le menu de la Direction a treize rubriques : elles se serrent encore,
+     pour la même raison, à la hauteur des deux maquettes. */
+  @media (max-height: 48rem) {
+    .site-nav:has(> a.nav-link:nth-of-type(13)) .nav-link { --nav-h: 2.1875rem; }
+    .site-nav:has(> a.nav-link:nth-of-type(13)) .nav-link--two { --nav-h: 2.5625rem; }
+  }
+  @media (max-height: 44rem) {
+    .site-nav:has(> a.nav-link:nth-of-type(13)) .nav-link { --nav-h: 1.875rem; }
+    .site-nav:has(> a.nav-link:nth-of-type(13)) .nav-link--two { --nav-h: 2.375rem; }
   }
 
   .signed-in .main-col { position: relative; min-height: 100vh; isolation: isolate; }
@@ -2826,10 +2836,13 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
 /* Tableau de bord : la même phrase, en petit sous le nom de qui n'est pas là aujourd'hui ; la marge
    droite de la case lui revient, sinon sa date passait seule à la ligne. */
 .worker-away { display: block; margin: 0.15rem -0.3rem 0 0; color: var(--amber-text); font-size: 0.75rem; font-weight: 600; line-height: 1.25; white-space: normal; }
-/* Cinquième tuile de la fiche, « Documents » (Direction, D-422) : une ligne de cinq ; au téléphone,
-   sous les quatre autres, sur toute la largeur. */
+/* Cinquième tuile de la fiche, « Fiches de salaire » (D-864) : une ligne de cinq ; au téléphone,
+   sous les quatre autres, sur toute la largeur. Six avec « Documents » (Direction, D-422) : une
+   ligne de six, deux lignes de trois sur une tablette, trois de deux au téléphone. */
 .staff-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .staff-tiles:has(> :nth-child(5)) > .staff-tile { justify-content: flex-start; }
+.staff-tiles:has(> :nth-child(6)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 63.99rem) { .staff-tiles:has(> :nth-child(6)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 48rem) {
   .staff-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .staff-tiles > :nth-child(5):last-child { grid-column: 1 / -1; }
@@ -4268,6 +4281,12 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 @container dash-planning (max-width: 45rem) {
   .week-title-lead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .dash-planning .week-head .week-nav { gap: 0.5rem; margin-left: 0; }
+}
+/* Semaine à cheval sur deux années (« 28 décembre 2026 au 3 janvier 2027 ») : même règle jusqu'à la
+   carte de 1280 px, où les vues passaient sur une deuxième ligne et la page dépassait l'écran. */
+@container dash-planning (max-width: 52rem) {
+  .week-title--years .week-title-lead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dash-planning .week-head .week-nav:has(.week-title--years) { gap: 0.5rem; margin-left: 0; }
 }
 /* R-37 (relecture sur iPhone) : au téléphone, « Semaine du » s'efface aussi (les lecteurs d'écran
    le lisent) : « 14 au 20 décembre 2026 » tient sur une ligne ; un titre qui passe à la ligne
@@ -5755,6 +5774,22 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
 table.intake-table td.number { min-width: 14rem; white-space: normal; }
 table.intake-table .row-name a { overflow-wrap: anywhere; }
 table.intake-table td.row-end .hint { margin-top: 0.3rem; }
+/* Corbeille d'un bon à traiter (D-867), à gauche de la flèche, jamais dessous. Sur une carte, elle est
+   au bout de la ligne de l'état, sans prendre de place au texte des lignes du dessus. */
+.row-trash { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; color: var(--muted); border-radius: 8px; }
+.row-trash::before { width: 1.25rem; height: 1.25rem; margin: 0; background-color: currentColor; }
+.row-trash:focus-visible { color: var(--danger-text); }
+@media (hover: hover) { .row-trash:hover { color: var(--danger-text); background: rgba(255, 90, 100, 0.12); } }
+@media (max-width: 79.99rem), (pointer: coarse) { .row-trash { width: var(--touch); height: var(--touch); } }
+@media (min-width: 64rem) {
+  table.intake-table td.row-end--trash { padding-right: 6.1rem; }
+  .row-trash { position: absolute; top: 50%; right: 3.1rem; transform: translateY(-50%); }
+}
+@media (max-width: 63.99rem) {
+  table.intake-table td.row-end--trash { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; }
+  .row-end--trash > .hint { margin-top: 0; }
+  .row-end--trash > .row-trash { margin-left: auto; }
+}
 /* « Urgent » respire entre l'adresse et « Reçu le ». */
 table.intake-table .row-name .badge.urgent { margin-block: 0.2rem 0.35rem; }
 .intake-title { overflow-wrap: anywhere; }
@@ -8613,7 +8648,8 @@ html:has(> .viewer) { background: #000000; }
    rangée de moins par intervention (R21-8) ; la flèche reste au milieu des lignes du dessus. */
 @media (min-width: 48rem) and (max-width: 63.99rem) {
   :is(.invoice-table, .reschedule-table) .iv-extra { align-items: center; min-height: var(--touch); padding-right: 7.5rem; }
-  .invoice-table tbody:has(td.row-action .bx-link) .iv-extra { padding-right: 17rem; }
+  .invoice-table .iv-extra { padding-right: 15.5rem; }
+  .invoice-table tbody:has(td.row-action .bx-link) .iv-extra { padding-right: 25rem; }
   :is(.invoice-table, .reschedule-table) .iv-extra::before { margin-top: 0; }
   :is(.invoice-table, .reschedule-table) .iv-card a.row-go { top: calc((100% - var(--touch)) / 2); }
   table.row-table:is(.invoice-table, .reschedule-table) td.row-action { margin-top: calc(-1 * var(--touch) - 0.35rem); }
@@ -11230,6 +11266,13 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
    ligne visible sous l'en-tête. */
 .bx-note { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: center; font-size: 0.875rem; overflow-wrap: anywhere; min-width: 0; }
 .bx-note[id], .invoice-table tbody[id] { scroll-margin-top: 10rem; }
+/* « Facturer » (bexio) et « Noter la facture » (D-865) : l'un sous l'autre dans le tableau, côte à
+   côte dans une carte. */
+.invoice-links { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; }
+.invoice-note { display: inline-flex; align-items: center; min-height: max(24px, 1.5rem); font-size: 0.875rem; white-space: nowrap; }
+.fin-line > .invoice-links { flex-direction: row; align-items: center; gap: 0.4rem 0.9rem; margin-left: auto; }
+@media (max-width: 79.99rem), (pointer: coarse) { .invoice-note, .fin-line .invoice-links > .button { min-height: 44px; } }
+@media (max-width: 63.99rem) { .invoice-links { flex-direction: row-reverse; align-items: center; gap: 0.9rem; } }
 /* « Préparer dans bexio » à côté de « Facturer », sur une ligne (R21-7). */
 .invoice-table td.row-action:has(.bx-link) { white-space: nowrap; }
 .invoice-table td.row-action .bx-link { margin-right: 0.9rem; font-size: 0.875rem; }

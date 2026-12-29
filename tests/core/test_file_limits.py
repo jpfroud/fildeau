@@ -12,7 +12,7 @@ from apps.core.uploads import MEGABYTE
 from apps.intake.forms import UploadForm
 from apps.interventions.forms import AttachmentForm
 from apps.interventions.forms_field import PhotoForm
-from apps.staff.forms import DocumentForm, EmployeeForm
+from apps.staff.forms import DocumentForm, EmployeeForm, PayslipForm
 from apps.tables.views_import import ImportForm
 from apps.worksites.forms import DocumentAddForm, TeamDocumentForm, WorksiteForm
 
@@ -26,6 +26,7 @@ FIELDS = [
     (PhotoForm, "gallery", 20),
     (EmployeeForm, "photo", 20),
     (DocumentForm, "file", 20),
+    (PayslipForm, "file", 20),
     (ImportForm, "fichier", 5),
     (WorksiteForm, "cover_upload", 20),
     (DocumentAddForm, "uploads", 20),

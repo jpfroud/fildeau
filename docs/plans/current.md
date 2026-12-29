@@ -19,6 +19,7 @@ Quatre demandes du client, réunies sur la branche `retours-client-29-12` ; inst
 - **bexio (D-865)** : « Facturer » ouvre la page « Nouvelle facture » de bexio, sans rien lui envoyer ; « Noter la facture » garde la saisie de la référence. **À confirmer par le client**, une fois connecté : que l'adresse ouvre bien cette page.
 - **Véhicules (D-866)** : entrée de menu à part de la carte ; plaque, conducteur et chaque échéance sur la rangée.
 - **Bon ajouté par erreur (D-867)** : corbeille dans « À traiter », page de confirmation, effacement définitif et inscrit au journal. Migration `intake.0006`, d'ajout.
+- **Archiver un employé (D-868)**, cinquième demande, branche `depart-employe`, après la PR 92 (commit de fusion `11edb6eb`) : date de sortie sur la fiche, accès fermé à 0 h après le dernier jour, « Anciens employés », historique gardé, « Réintégrer ». Le Bureau voit les employés archivés et dépose leur dernière fiche de salaire. Migration `accounts.0005`, d'ajout. Après un retour arrière, la version d'avant ignore la date : un départ à venir se ferme alors à la main (TM-161).
 - **CI de nuit rouge depuis le 26.12** : la semaine à cheval sur deux années débordait sur deux écrans, corrigés ; trois tests dépendaient du jour de la semaine, corrigés.
 
 Relevé du 24.12.2026 : PR 89 (préproduction sans code) installée en préproduction, sa production attendait le feu vert de JP ; données d'essai de la production remises à zéro une seule fois, avec l'accord explicite de JP, après une sauvegarde vérifiée.

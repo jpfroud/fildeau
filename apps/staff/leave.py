@@ -199,7 +199,7 @@ def _add_absence(leave: LeaveRequest, *, actor) -> list[str]:
     refuse (chevauchement) ou si le compte est désactivé."""
     if not is_field(leave.employee):
         return []
-    if not leave.employee.is_active:
+    if not leave.employee.still_here():
         raise ValidationError(INACTIVE)
     added = absences.add_absence(
         worker=leave.employee,

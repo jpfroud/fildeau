@@ -27,7 +27,7 @@ WEEK = timedelta(days=7)
 
 def _advice(account, mondays, employment: days.Employment, today: date) -> str:
     verb = "Elle se valide" if len(mondays) == 1 else "Elles se valident"
-    if not account.is_active:
+    if not account.still_here():
         return (
             f"{verb} sans rouvrir le compte : ses journées de base comptent jusqu'à son dernier "
             f"jour, le {employment.last:%d.%m.%Y}."

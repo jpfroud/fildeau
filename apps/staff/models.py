@@ -40,7 +40,9 @@ class Employee(models.Model):
     activity_rate = models.PositiveSmallIntegerField("taux d'activité (%)", default=100)
     # Nom du fichier enregistré (staff-photos/…), jamais une adresse ; vide : initiales.
     photo = models.CharField("photo", max_length=200, blank=True, default="")
-    # Premier passage de la purge qui a vu le compte désactivé ; vide quand il est actif. La
+    # Premier jour hors de l'entreprise, vide quand le compte est actif : le lendemain de la date de
+    # sortie (``User.last_day``, D-868), sinon le premier passage de la purge après la
+    # désactivation. La
     # conservation des documents se compte depuis cette date (FR-032, D-423).
     inactive_since = models.DateField("désactivé depuis", null=True, blank=True)
 

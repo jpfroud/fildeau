@@ -15,6 +15,7 @@ from django.db.models import Case, Count, F, IntegerField, Q, Value, When
 from django.db.models.functions import ExtractHour, ExtractMinute
 from django.utils import timezone
 
+from apps.accounts.models import here_q
 from apps.core.search import fold
 from apps.core.working_hours import company_hours
 
@@ -1215,7 +1216,7 @@ def office_week(
     assignments = list(_week_assignments(monday))
     workers = {
         worker.pk: worker
-        for worker in get_user_model().objects.filter(is_active=True, is_field_worker=True)
+        for worker in get_user_model().objects.reachable().filter(is_field_worker=True)
     }
     # La personne dont on regarde le planning a sa ligne, le bureau compris (R29-4, D-832).
     workers |= {person.pk: person for person in extra if person.pk not in workers}
@@ -1968,7 +1969,7 @@ def _shown_workers(monday: date) -> set[int]:
     """Intervenants qui ont une ligne dans la semaine du bureau : les actifs du terrain, plus
     ceux encore affectés cette semaine (``office_week``), en une lecture."""
     assigned = _week_assignments(monday).values("worker_id")
-    shown = Q(is_active=True, is_field_worker=True) | Q(pk__in=assigned)
+    shown = (here_q() & Q(is_field_worker=True)) | Q(pk__in=assigned)
     return set(get_user_model().objects.filter(shown).values_list("pk", flat=True))
 
 

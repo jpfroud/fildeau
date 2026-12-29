@@ -15,6 +15,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.models import here_q
 from apps.core.search import fold
 from apps.interventions.planning import monday_of
 from apps.timesheets import days, rules
@@ -80,7 +81,8 @@ def people(first: date, last: date) -> list:
     """Personnes suivies, et celles qui ont des heures saisies ce mois-là."""
     entered = Q(time_entries__day__range=(first, last), time_entries__removed_at__isnull=True)
     noted = Q(overtime_entries__day__range=(first, last), overtime_entries__removed_at__isnull=True)
-    tracked = Q(is_active=True, is_field_worker=True)
+    # Un employé archivé compte jusqu'à son dernier jour, même sans heure saisie (D-868).
+    tracked = Q(is_field_worker=True) & (here_q() | Q(last_day__gte=first))
     users = get_user_model().objects.filter(tracked | entered | noted)
     return list(users.distinct())
 

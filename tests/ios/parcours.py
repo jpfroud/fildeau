@@ -77,6 +77,7 @@ SCENES = {
         ("staff:leave", ("haut", "bas")),
         ("staff:leave_add", ("date", "liste", "erreurs")),
         ("staff:documents", ("haut", "erreurs")),
+        ("staff:departure", ("date", "erreurs")),
         ("timesheets:requests", ("haut",)),
         ("timesheets:overtime_add", ("date", "heure", "erreurs")),
         ("site_settings", ("clavier", "erreurs")),

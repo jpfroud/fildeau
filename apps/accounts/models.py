@@ -36,6 +36,11 @@ SUBCONTRACTOR_POLICIES = frozenset({"authenticated", "subcontractor", "worksite"
 # session fermée. Fin d'accès (D-303, FR-011) ou mot de passe provisoire pas changé à temps (D-556).
 REFUSED_CODE = "refused"
 ACCESS_ENDED = "Votre accès a pris fin le {}. Demandez au bureau de le prolonger."
+# Employé parti (D-868) : dit à partir du lendemain de son dernier jour.
+LAST_DAY_PASSED = (
+    "Votre dernier jour était le {}\u00a0: votre accès est fermé. Demandez à la Direction si "
+    "besoin."
+)
 ACCOUNT_CLOSED = "Ce compte est désactivé\u00a0: demandez {}."
 # Au journal, « Mettre fin à l'accès » : fermé tout de suite, la veille devient son dernier jour.
 END_ACCESS = "subcontractor.end_access"
@@ -76,6 +81,19 @@ def access_end_days(people) -> dict[int, date]:
     return {pk: after[pk] if (pk, after[pk]) in closed else ends[pk] for pk in ends}
 
 
+def here_q(prefix: str = "", today: date | None = None) -> Q:
+    """Comptes qui entrent encore ce jour-là, en base (``User.still_here``) : actifs, sans fin
+    d'accès passée (D-303) ni dernier jour passé (D-868). ``prefix`` : « user__ » depuis une autre
+    table. À lire partout où une personne est proposée ou prévenue : entre 0 h et la purge de la
+    nuit, un employé parti a encore ``is_active``."""
+    today = today or timezone.localdate()
+    found = Q(**{f"{prefix}is_active": True})
+    for name in ("access_ends_on", "last_day"):
+        field = f"{prefix}{name}"
+        found &= Q(**{f"{field}__isnull": True}) | Q(**{f"{field}__gte": today})
+    return found
+
+
 class FildeauUserQuerySet(models.QuerySet):
     def staff(self):
         """Comptes du personnel : tous sauf les sous-traitants (« Employés », « Congés »,
@@ -83,13 +101,23 @@ class FildeauUserQuerySet(models.QuerySet):
         return self.exclude(role=Role.SOUS_TRAITANT)
 
     def with_open_access(self, today: date):
-        """Sans les sous-traitants dont l'accès a pris fin (les autres comptes n'ont pas de
-        fin d'accès : contrainte ``accounts_user_subcontractor_fields``)."""
-        return self.filter(Q(access_ends_on__isnull=True) | Q(access_ends_on__gte=today))
+        """Sans les sous-traitants dont l'accès a pris fin, ni les employés dont le dernier jour
+        est passé (D-868)."""
+        return self.filter(
+            Q(access_ends_on__isnull=True) | Q(access_ends_on__gte=today),
+            Q(last_day__isnull=True) | Q(last_day__gte=today),
+        )
 
-    def reachable(self, today: date):
-        """Comptes qui peuvent recevoir une notification : actifs, accès en cours (R10)."""
-        return self.filter(is_active=True).with_open_access(today)
+    def reachable(self, today: date | None = None):
+        """Comptes qui entrent encore, donc à prévenir ou à proposer : actifs, accès en cours
+        (R10)."""
+        return self.filter(here_q(today=today))
+
+    def shown_to_office(self):
+        """Employés que le Bureau voit (R10, complétée par D-868) : les comptes actifs et les
+        employés archivés, qui ont une date de sortie ; un compte seulement désactivé reste à la
+        Direction."""
+        return self.filter(Q(is_active=True) | Q(last_day__isnull=False))
 
 
 class FildeauUserManager(UserManager.from_queryset(FildeauUserQuerySet)):
@@ -150,6 +178,14 @@ class User(AbstractUser):
         help_text="Dernier jour d'accès, inclus (jour de Genève).",
     )
     phone = models.CharField("téléphone", max_length=30, blank=True, default="", db_default="")
+    # Départ d'un employé (D-868) ; jamais pour un sous-traitant, qui a ``access_ends_on``
+    # (contrainte ``accounts_user_last_day_staff``).
+    last_day = models.DateField(
+        "dernier jour dans l'entreprise",
+        null=True,
+        blank=True,
+        help_text="Dernier jour d'accès, inclus (jour de Genève).",
+    )
 
     objects = FildeauUserManager()
 
@@ -184,6 +220,10 @@ class User(AbstractUser):
                 ),
                 name="accounts_user_subcontractor_fields",
             ),
+            models.CheckConstraint(
+                condition=Q(last_day__isnull=True) | ~Q(role="sous_traitant"),
+                name="accounts_user_last_day_staff",
+            ),
         ]
 
     def save(self, *args, **kwargs):
@@ -195,12 +235,34 @@ class User(AbstractUser):
         return self.role == Role.SOUS_TRAITANT
 
     def access_open(self, today: date | None = None) -> bool:
-        """Vrai pour un employé ; pour un sous-traitant, jusqu'à sa fin d'accès incluse, au
-        jour de Genève (D-303) : le lendemain à 0 h, tout lui est fermé."""
-        if not self.is_subcontractor:
-            return True
+        """Pour un sous-traitant, jusqu'à sa fin d'accès incluse, au jour de Genève (D-303) : le
+        lendemain à 0 h, tout lui est fermé. Pour un employé, pareil avec son dernier jour, s'il
+        en a un (D-868)."""
         today = today or timezone.localdate()
+        if not self.is_subcontractor:
+            return self.last_day is None or today <= self.last_day
         return self.access_ends_on is not None and today <= self.access_ends_on
+
+    def still_here(self, today: date | None = None) -> bool:
+        """Compte actif dont l'accès court : la règle de ``here_q``, pour un compte déjà lu."""
+        return self.is_active and self.access_open(today)
+
+    @property
+    def has_left(self) -> bool:
+        """Employé dont le dernier jour est passé, la purge de la nuit faite ou non (D-868)."""
+        return self.last_day is not None and timezone.localdate() > self.last_day
+
+    @property
+    def is_archived(self) -> bool:
+        """Employé avec une date de sortie, qui n'entre plus : « Anciens employés » (D-868)."""
+        return self.last_day is not None and not self.still_here()
+
+    @property
+    def departure(self) -> str:
+        """« parti le 31.12.2026 », ou « départ le 31.12.2026 » avant ; vide sans date."""
+        if self.last_day is None:
+            return ""
+        return f"{'parti' if self.has_left else 'départ'} le {self.last_day:%d.%m.%Y}"
 
     def access_ended_message(self) -> str:
         """« Votre accès a pris fin le 31.12.2026. Demandez au bureau de le prolonger. »"""
@@ -228,6 +290,8 @@ class User(AbstractUser):
     def refusal(self) -> str:
         """Pourquoi ce compte n'entre plus, même avec le bon mot de passe ; vide s'il entre. Dit
         après un mot de passe juste seulement, ou à la personne dont la session se ferme."""
+        if self.has_left:
+            return LAST_DAY_PASSED.format(self.last_day.strftime("%d.%m.%Y"))
         if not self.is_active:
             return self.closed_message()
         if not self.access_open():
@@ -236,10 +300,10 @@ class User(AbstractUser):
 
     def allows(self, policy: str) -> bool:
         """Politique d'accès d'une vue (apps.core.policies), vérifiée côté serveur."""
-        if not self.is_active:
+        if not self.still_here():
             return False
         if self.is_subcontractor:
-            return self.access_open() and policy in SUBCONTRACTOR_POLICIES
+            return policy in SUBCONTRACTOR_POLICIES
         if policy == "authenticated":
             return True
         if policy == "direction":
@@ -292,6 +356,28 @@ class User(AbstractUser):
     @property
     def display_name(self) -> str:
         return self.get_full_name() or self.username
+
+
+# Il reste toujours une personne de la Direction (D-868) : sans elle, plus personne ne gère les
+# comptes. Une personne dont le départ est déjà noté ne compte pas.
+LAST_DIRECTION = (
+    "Personne d'autre de la Direction ne resterait dans l'entreprise : donnez d'abord ce rôle à "
+    "quelqu'un d'autre."
+)
+
+
+def lock_departures(pk: int) -> None:
+    """Verrouille ce compte et ceux de la Direction, toujours dans le même ordre : deux personnes
+    de la Direction qui s'archivent l'une l'autre au même instant passent l'une après l'autre. À
+    appeler dans une transaction, avant de lire le compte."""
+    accounts = User.objects.select_for_update(of=("self",), no_key=True).order_by("pk")
+    list(accounts.filter(Q(pk=pk) | Q(role=Role.DIRECTION)).values_list("pk", flat=True))
+
+
+def is_last_direction(account) -> bool:
+    """Seul compte actif de la Direction sans date de sortie."""
+    staying = User.objects.filter(role=Role.DIRECTION, is_active=True, last_day__isnull=True)
+    return staying.filter(pk=account.pk).exists() and not staying.exclude(pk=account.pk).exists()
 
 
 class CompanyManager(models.Manager):

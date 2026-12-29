@@ -129,7 +129,11 @@ def _members_page(request, group, membership, *, status=200, **forms):
     # fin d'accès d'un sous-traitant, pour le bureau seul (les autres la verraient sans raison).
     office = request.user.is_office
     for item in memberships:
-        item.ended = display.access_ended(item.user) if office else not item.user.is_active
+        item.ended = (
+            display.access_ended(item.user)
+            if office
+            else (not item.user.is_active or item.user.has_left)
+        )
     context = {
         "group": group,
         "membership": membership,

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load texts %}
+{% block title %}{% if person.is_archived %}Réintégrer{% else %}Annuler le départ{% endif %}{% dot %}{{ person.display_name }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche {{ person.display_name|de }}</span></a>
+    <h1 class="page-title i-users">{% if person.is_archived %}Réintégrer cet employé ?{% else %}Annuler ce départ ?{% endif %}</h1>
+    {% include "core/_head_context.html" with work=person.display_name street=person.departure|capfirst %}
+  </div>
+  <form method="post" class="stack card">
+    {% csrf_token %}
+    <input type="hidden" name="last_day" value="{{ person.last_day|date:'Y-m-d' }}">
+    {% if person.is_archived %}
+      <p>La date de sortie est retirée et le compte est rouvert&nbsp;: {{ person.display_name }} se connecte de nouveau avec son mot de passe et revient dans les listes de l'équipe.</p>
+    {% else %}
+      <p>La date de sortie est retirée&nbsp;: {{ person.display_name }} garde son accès sans limite.</p>
+    {% endif %}
+    <div class="actions">
+      <button type="submit" class="cta i-check">{% if person.is_archived %}Réintégrer{% else %}Annuler le départ{% endif %}</button>
+      <a class="button secondary" href="{% url 'staff:detail' person.pk %}">Retour à la fiche</a>
+    </div>
+  </form>
+{% endblock %}

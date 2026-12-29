@@ -24,6 +24,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.models import here_q
 from apps.core.audit import record
 from apps.core.templatetags.texts import de
 from apps.interventions import fieldwork
@@ -74,13 +75,14 @@ def finished(monday: date, today: date) -> bool:
 
 def tracked_people():
     """Personnes suivies de la semaine de tous : comptes actifs qui interviennent."""
-    people = get_user_model().objects.filter(is_active=True, is_field_worker=True)
+    people = get_user_model().objects.reachable().filter(is_field_worker=True)
     return sorted(people, key=name_order)
 
 
 def _departed():
-    """Comptes fermés qui intervenaient : leurs semaines jusqu'au départ se valident encore."""
-    people = get_user_model().objects.filter(is_active=False, is_field_worker=True)
+    """Comptes fermés et employés partis qui intervenaient : leurs semaines jusqu'au départ se
+    valident encore."""
+    people = get_user_model().objects.filter(~here_q(), is_field_worker=True)
     return [person for person in people if not person.is_subcontractor]
 
 

@@ -2729,6 +2729,8 @@ table.planning th[scope="row"] .hint,
 }
 .emp-facts > div { padding: 0.6rem 1rem; text-align: center; }
 .emp-facts > div + div { border-left: 1px solid var(--edge); }
+/* Date de sortie (D-868) : sous les deux autres, sur toute la largeur. */
+.emp-facts > .emp-facts-wide { grid-column: 1 / -1; border-top: 1px solid var(--edge); border-left: 0; }
 .emp-facts dt { color: #d4e0e9; font-size: 0.875rem; }
 .emp-facts dd { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0; font-size: 1.1rem; font-weight: 700; }
 /* Au bureau, les cadres posés dans une carte (la fiche, le solde, les congés, les absences, les
@@ -2749,6 +2751,9 @@ table.planning th[scope="row"] .hint,
   .emp-panels > .emp-side { grid-column: 2; grid-row: 1 / span 2; }
   .emp-panels > :nth-child(3) { grid-column: 1; grid-row: 2; }
 }
+/* « Anciens employés » (D-868) : à part, sous la liste de l'équipe. */
+.content .staff-former { margin-top: 1.25rem; }
+.emp-departure-facts { display: grid; gap: 0.4rem; margin: 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
 .emp-photo-preview { display: block; width: 8rem; height: 8rem; object-fit: cover; border: 1px solid var(--edge); border-radius: 12px; }
 /* Solde (s1-14, carte « Congés / Vacances ») : trois cases, « Pris » en vert, « Restant » en cyan. */
 .emp-balance {

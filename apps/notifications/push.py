@@ -33,6 +33,8 @@ from django.db import connections
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.models import here_q
+
 from . import webpush
 from .models import GROUPED, KINDS, Device, Kind, Notification, kind_info
 
@@ -265,16 +267,16 @@ def deliver(notification_ids) -> Report:
         return Report()
     notes = [
         note
-        for note in Notification.objects.filter(
-            pk__in=ids, recipient__is_active=True
-        ).select_related("intervention", "worksite")
+        for note in Notification.objects.filter(here_q("recipient__"), pk__in=ids).select_related(
+            "intervention", "worksite"
+        )
         # Type écrit par une version suivante, lu après un retour arrière : rien vers les
         # appareils (D-270).
         if note.kind in KINDS
     ]
     devices: dict[int, list[Device]] = {}
     users = {note.recipient_id for note in notes}
-    for device in Device.objects.filter(user_id__in=users, user__is_active=True):
+    for device in Device.objects.filter(here_q("user__"), user_id__in=users):
         devices.setdefault(device.user_id, []).append(device)
     jobs = [
         (device, payload_for(note), kind_info(note.kind).urgent)
@@ -287,7 +289,7 @@ def deliver(notification_ids) -> Report:
 def deliver_test(device_id: int) -> Report:
     """Notification d'essai vers un appareil (activation, bouton « Essayer ») : hors cloche."""
     found = keys()
-    device = Device.objects.filter(pk=device_id, user__is_active=True).first()
+    device = Device.objects.filter(here_q("user__"), pk=device_id).first()
     if found is None or device is None:
         return Report()
     body = _payload(TEST_TEXT, reverse("notifications:devices"), "fildeau-essai")

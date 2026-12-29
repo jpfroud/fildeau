@@ -39,7 +39,7 @@ WAIT = (
 def people() -> dict[str, set[int]]:
     """Comptes actifs par nom comparé sans majuscules ni accents."""
     found = defaultdict(set)
-    accounts = get_user_model().objects.filter(is_active=True)
+    accounts = get_user_model().objects.reachable()
     for pk, first, last, username in accounts.values_list(
         "pk", "first_name", "last_name", "username"
     ):

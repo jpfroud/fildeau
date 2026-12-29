@@ -190,7 +190,9 @@ def presences(users, day: date, *, at: datetime | None = None) -> dict[int, Pres
     worked = schedules.half_days(ids, day, day)
     found = {}
     for user in users:
-        if not user.is_active:
+        if user.is_archived:
+            found[user.pk] = Presence("Inactif", "off", user.departure)
+        elif not user.is_active:
             found[user.pk] = OFF
         elif on_leave := _until("En congé", leaves[user.pk], day):
             found[user.pk] = on_leave

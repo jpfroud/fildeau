@@ -8,9 +8,11 @@ validation de la transaction ; celui d'un compte désactivé, à la purge de la 
 """
 
 import hashlib
+from datetime import date
 
 from django.core.files.storage import default_storage
 from django.db import transaction
+from django.db.models import Q
 from django.urls import reverse
 
 from apps.core.audit import record
@@ -80,9 +82,13 @@ def remove_photo(user, *, actor) -> bool:
     return True
 
 
-def of_inactive():
-    """Fiches d'un compte désactivé qui ont encore leur photo."""
-    return Employee.objects.filter(user__is_active=False).exclude(photo="")
+def of_inactive(night: date | None = None):
+    """Fiches d'un compte désactivé qui ont encore leur photo ; avec ``night``, celles aussi que
+    cette nuit-là trouvera désactivées (dernier jour passé, D-868)."""
+    closed = Q(user__is_active=False)
+    if night is not None:
+        closed |= Q(user__last_day__lt=night)
+    return Employee.objects.filter(closed).exclude(photo="")
 
 
 def purge_inactive() -> int:

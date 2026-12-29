@@ -45,7 +45,7 @@ def colors_for(workers) -> dict[int, str]:
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [LOCK_NAMESPACE, LOCK_COLORS])
         assigned = dict(WorkerColor.objects.values_list("worker_id", "color"))
-        active = set(get_user_model().objects.filter(is_active=True).values_list("pk", flat=True))
+        active = set(get_user_model().objects.reachable().values_list("pk", flat=True))
         used = Counter(color for pk, color in assigned.items() if pk in active)
         new = []
         for pk in ids:
@@ -94,7 +94,8 @@ def choose_color(worker, color: str, *, actor) -> list:
         )
     return list(
         get_user_model()
-        .objects.filter(is_active=True, is_field_worker=True, planning_color__color=color)
+        .objects.reachable()
+        .filter(is_field_worker=True, planning_color__color=color)
         .exclude(pk=worker.pk)
         .order_by("last_name", "first_name", "username")
     )

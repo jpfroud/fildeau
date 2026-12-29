@@ -651,7 +651,7 @@ def _sources(day: date, today: date, *, extra=(), leaving=None) -> _DaySources:
         spans = [span for span in spans if span.key in stranded]
     people = {
         worker.pk: worker
-        for worker in get_user_model().objects.filter(is_active=True, is_field_worker=True)
+        for worker in get_user_model().objects.reachable().filter(is_field_worker=True)
     }
     people |= extra
     for item in (*assignments, *absences):

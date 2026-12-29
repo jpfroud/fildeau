@@ -167,9 +167,8 @@ class TimeEntryForm(FieldForm, HoursForm):
         # Les intervenants affectés qui travaillent encore sur le terrain (D-036).
         field.queryset = (
             get_user_model()
-            .objects.filter(
-                assignments__intervention=intervention, is_active=True, is_field_worker=True
-            )
+            .objects.reachable()
+            .filter(assignments__intervention=intervention, is_field_worker=True)
             .order_by("last_name", "first_name", "username")
         )
         field.user = user

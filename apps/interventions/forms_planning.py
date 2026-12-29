@@ -9,6 +9,8 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
+from apps.accounts.models import here_q
+
 from . import agenda, creation, extensions, planning
 from .absences import NOT_A_WORKER
 from .access import worker_note
@@ -42,7 +44,7 @@ def field_workers(assigned=()):
     la journée de chacun (spéc. 023, D-464, revue technique R4) et la saisie d'une absence.
     """
     users = get_user_model().objects.filter(
-        Q(is_active=True, is_field_worker=True) | Q(pk__in=assigned)
+        (here_q() & Q(is_field_worker=True)) | Q(pk__in=assigned)
     )
     return users.order_by("last_name", "first_name", "username")
 
@@ -158,7 +160,7 @@ class PlanForm(AppointmentFields):
             else [
                 worker.pk
                 for worker in extensions.suggested_workers(intervention)
-                if worker.is_active and worker.is_field_worker
+                if worker.still_here() and worker.is_field_worker
             ]
         )
         # Rendez-vous d'un jour : « Dernier jour » laissé vide, pour qu'un nouveau premier jour

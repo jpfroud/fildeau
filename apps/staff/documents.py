@@ -191,7 +191,11 @@ def mark_departures(today: date) -> None:
     """Tient ``Employee.inactive_since`` à jour, chaque nuit : le lendemain de la désactivation
     notée au journal, au plus tard ce passage ; vide dès que le compte est de nouveau actif. Un
     compte fermé avant que cette date existe garde ainsi son vrai départ, et aucune heure de base
-    ne lui est comptée depuis."""
+    ne lui est comptée depuis. La date de sortie d'un employé archivé passe avant (D-868)."""
+    archived = Employee.objects.filter(user__is_active=False, user__last_day__isnull=False)
+    for pk, known, last_day in list(archived.values_list("pk", "inactive_since", "user__last_day")):
+        if known != last_day + timedelta(days=1):
+            Employee.objects.filter(pk=pk).update(inactive_since=last_day + timedelta(days=1))
     gone = Employee.objects.filter(user__is_active=False, inactive_since__isnull=True)
     for pk, user_id in list(gone.values_list("pk", "user_id")):
         last = (

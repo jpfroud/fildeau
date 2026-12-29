@@ -38,6 +38,8 @@ def worker_note(worker) -> str:
         return "compte désactivé"
     if worker.is_subcontractor:
         return worker.company.name if worker.company_id else ""
+    if worker.has_left:
+        return "compte désactivé"
     if not worker.allows("field"):
         return OFFICE_NOTES.get(worker.role, "n'intervient plus sur le terrain")
     return ""

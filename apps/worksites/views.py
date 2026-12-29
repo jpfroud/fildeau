@@ -551,7 +551,7 @@ def step_add(request, number):
     suggestions = unused_usual_steps(worksite)
     if request.method != "POST":
         # Seuls les membres encore actifs sur le terrain : l'envoi n'accepte qu'eux.
-        team = [p for p in worksite.team.all() if p.is_active and p.is_field_worker]
+        team = [p for p in worksite.team.all() if p.still_here() and p.is_field_worker]
         initial = {"team": [person.pk for person in team]}
         form = StepForm(initial=initial, suggestions=suggestions)
         return _step_page(request, form, worksite)

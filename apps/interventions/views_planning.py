@@ -262,7 +262,7 @@ def absence_list(request):
                     messages.warning(request, absences.to_move(added.absence, len(added.alerts)))
                 return _to_absences(added.absence.worker_id if worker else None, person)
     else:
-        known = person if person and person.is_field_worker and person.is_active else None
+        known = person if person and person.is_field_worker and person.still_here() else None
         initial = {"worker": worker or known}
         if request.GET.get("jour"):
             initial["start_date"] = agenda.day_from(request.GET["jour"], today=today)

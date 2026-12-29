@@ -18,6 +18,7 @@ from django.db.models import Q, Value
 from django.db.models.functions import Greatest, Lower
 from django.utils import timezone
 
+from apps.accounts.models import here_q
 from apps.core.audit import record
 
 from . import files, notify
@@ -271,7 +272,7 @@ def _add(group, user, actor, *, silent=False) -> Membership:
     """Membre ajouté (ou qui s'ajoute) : ligne d'information, lu jusqu'à elle (FR-002b).
     ``silent`` (la nuit, lot L7, D-514) : ``actor`` est la personne au nom de qui le groupe est
     tenu ; personne n'est prévenu et le journal n'a pas d'auteur."""
-    if not user.is_active:
+    if not user.is_active or user.has_left:
         raise ValidationError(NOT_ACTIVE_ACCOUNT)
     line = _event(group, actor, Event.ADDED, subject=user)
     # L'arrivée est l'heure de sa ligne : un sous-traitant voit la conversation à partir d'elle.
@@ -436,7 +437,7 @@ def linked_create(*, actor, name, members=(), on_behalf=None) -> Group:
         Membership.objects.create(group=group, user=author, last_read_id=line.id)
     _journal("chat.create", actor=actor, group=group)
     for user in {user.pk: user for user in members if user.pk != author.pk}.values():
-        if user.is_active:
+        if user.is_active and not user.has_left:
             _add(group, user, author, silent=silent)
     Membership.objects.filter(group=group, user=author).update(
         last_read_id=group.messages.order_by("-id").values_list("id", flat=True).first()
@@ -452,7 +453,7 @@ def linked_add(group, *, actor, users) -> list[Membership]:
     return [
         _add(group, user, actor)
         for user in {user.pk: user for user in users}.values()
-        if user.pk not in present and user.is_active
+        if user.pk not in present and user.is_active and not user.has_left
     ]
 
 
@@ -542,7 +543,7 @@ def _recipients(group, author) -> list:
     ni les personnes qui ont la conversation ouverte et utilisée (research.md R3)."""
     now = timezone.now()
     memberships = (
-        Membership.objects.filter(group=group, user__is_active=True, muted=False)
+        Membership.objects.filter(here_q("user__"), group=group, muted=False)
         .exclude(user=author)
         .filter(Q(present_until__isnull=True) | Q(present_until__lte=now))
         .select_related("user")

@@ -184,9 +184,10 @@ Le menu du bureau montre le nombre de bons à traiter. Les techniciens n'ont auc
 - **FR-016**: « Créer la demande » DOIT ouvrir le formulaire de la V1 prérempli (régie, immeuble ou adresse, référence) ; à l'enregistrement, la demande DOIT être créée avec le bon en pièce jointe « Bon de travail » non visible par le technicien (D-020), le bon DOIT passer à « Demande créée » et l'expéditeur DOIT être retenu pour la régie choisie, en une seule transaction.
 - **FR-017**: « Rattacher à une demande » DOIT permettre de chercher une demande (numéro, adresse, demandeur ; d'abord celles du même immeuble ou de la même régie), de la choisir et de saisir la référence du bon ; le bon DOIT devenir sa pièce jointe « Bon de travail » et passer à « Rattaché ».
 - **FR-018**: « Classer sans suite » DOIT exiger un motif ; « Remettre à traiter » DOIT ramener un bon classé sans suite dans la liste à traiter.
+- **FR-018a** (D-867, retour du client) : « Supprimer », corbeille de chaque ligne « À traiter », DOIT demander une confirmation (nom, date et provenance du bon, caractère définitif, rappel de « Classer sans suite »), puis effacer le bon, les photos reçues avec lui et leurs fichiers, et ramener à la même liste. Un bon déjà traité ou déjà supprimé NE DOIT rien changer et le dit. L'e-mail d'un bon supprimé NE DOIT PAS le ramener à une autre relève.
 - **FR-019**: Un bon NE DOIT être traité qu'une fois : chaque action DOIT vérifier, sous verrou, qu'il est encore à traiter (ou sans suite pour « Remettre à traiter »).
 - **FR-020**: Un fichier dont le contenu a déjà été reçu DOIT être signalé (« Déjà reçu le … », lien vers le premier), jamais refusé.
-- **FR-021**: Chaque action (demande créée, rattachement, classement, remise à traiter) DOIT être journalisée avec l'auteur.
+- **FR-021**: Chaque action (demande créée, rattachement, classement, remise à traiter, suppression) DOIT être journalisée avec l'auteur.
 
 **Conservation**
 

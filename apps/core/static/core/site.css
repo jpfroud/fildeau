@@ -4279,6 +4279,12 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .week-title-lead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .dash-planning .week-head .week-nav { gap: 0.5rem; margin-left: 0; }
 }
+/* Semaine à cheval sur deux années (« 28 décembre 2026 au 3 janvier 2027 ») : même règle jusqu'à la
+   carte de 1280 px, où les vues passaient sur une deuxième ligne et la page dépassait l'écran. */
+@container dash-planning (max-width: 52rem) {
+  .week-title--years .week-title-lead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dash-planning .week-head .week-nav:has(.week-title--years) { gap: 0.5rem; margin-left: 0; }
+}
 /* R-37 (relecture sur iPhone) : au téléphone, « Semaine du » s'efface aussi (les lecteurs d'écran
    le lisent) : « 14 au 20 décembre 2026 » tient sur une ligne ; un titre qui passe à la ligne
    équilibre ses lignes, jamais l'année seule. Planning, tableau de bord, heures, semaine du
@@ -4289,12 +4295,6 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 }
 .week-head .segmented { margin-left: auto; }
 /* Au bureau, commandes de la semaine à la taille de la maquette : flèches en carrés arrondis de
-/* Semaine à cheval sur deux années (« 28 décembre 2026 au 3 janvier 2027 ») : même règle jusqu'à la
-   carte de 1280 px, où les vues passaient sur une deuxième ligne et la page dépassait l'écran. */
-@container dash-planning (max-width: 52rem) {
-  .week-title--years .week-title-lead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .dash-planning .week-head .week-nav:has(.week-title--years) { gap: 0.5rem; margin-left: 0; }
-}
    24 px, « Semaine du … » en petit, vues et « Aujourd'hui » de 24 px de haut (la cible minimale
    des écrans d'ordinateur, WCAG 2.2) ; au téléphone, les cibles de 44 px restent (D-080). */
 @media (min-width: 64rem) {
@@ -5771,6 +5771,22 @@ table.month .ws-chip::before { width: 0.85em; height: 0.85em; margin-right: 0.15
 table.intake-table td.number { min-width: 14rem; white-space: normal; }
 table.intake-table .row-name a { overflow-wrap: anywhere; }
 table.intake-table td.row-end .hint { margin-top: 0.3rem; }
+/* Corbeille d'un bon à traiter (D-867), à gauche de la flèche, jamais dessous. Sur une carte, elle est
+   au bout de la ligne de l'état, sans prendre de place au texte des lignes du dessus. */
+.row-trash { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; color: var(--muted); border-radius: 8px; }
+.row-trash::before { width: 1.25rem; height: 1.25rem; margin: 0; background-color: currentColor; }
+.row-trash:focus-visible { color: var(--danger-text); }
+@media (hover: hover) { .row-trash:hover { color: var(--danger-text); background: rgba(255, 90, 100, 0.12); } }
+@media (max-width: 79.99rem), (pointer: coarse) { .row-trash { width: var(--touch); height: var(--touch); } }
+@media (min-width: 64rem) {
+  table.intake-table td.row-end--trash { padding-right: 6.1rem; }
+  .row-trash { position: absolute; top: 50%; right: 3.1rem; transform: translateY(-50%); }
+}
+@media (max-width: 63.99rem) {
+  table.intake-table td.row-end--trash { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; }
+  .row-end--trash > .hint { margin-top: 0; }
+  .row-end--trash > .row-trash { margin-left: auto; }
+}
 /* « Urgent » respire entre l'adresse et « Reçu le ». */
 table.intake-table .row-name .badge.urgent { margin-block: 0.2rem 0.35rem; }
 .intake-title { overflow-wrap: anywhere; }
@@ -11247,6 +11263,13 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
    ligne visible sous l'en-tête. */
 .bx-note { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: center; font-size: 0.875rem; overflow-wrap: anywhere; min-width: 0; }
 .bx-note[id], .invoice-table tbody[id] { scroll-margin-top: 10rem; }
+/* « Facturer » (bexio) et « Noter la facture » (D-865) : l'un sous l'autre dans le tableau, côte à
+   côte dans une carte. */
+.invoice-links { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; }
+.invoice-note { display: inline-flex; align-items: center; min-height: max(24px, 1.5rem); font-size: 0.875rem; white-space: nowrap; }
+.fin-line > .invoice-links { flex-direction: row; align-items: center; gap: 0.4rem 0.9rem; margin-left: auto; }
+@media (max-width: 79.99rem), (pointer: coarse) { .invoice-note, .fin-line .invoice-links > .button { min-height: 44px; } }
+@media (max-width: 63.99rem) { .invoice-links { flex-direction: row-reverse; align-items: center; gap: 0.9rem; } }
 /* « Préparer dans bexio » à côté de « Facturer », sur une ligne (R21-7). */
 .invoice-table td.row-action:has(.bx-link) { white-space: nowrap; }
 .invoice-table td.row-action .bx-link { margin-right: 0.9rem; font-size: 0.875rem; }
@@ -11273,13 +11296,6 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
   table.row-table tbody tr.row-below > td {
     position: relative;
     padding: 0 0.8rem 0.6rem;
-/* « Facturer » (bexio) et « Noter la facture » (D-865) : l'un sous l'autre dans le tableau, côte à
-   côte dans une carte. */
-.invoice-links { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; }
-.invoice-note { display: inline-flex; align-items: center; min-height: max(24px, 1.5rem); font-size: 0.875rem; white-space: nowrap; }
-.fin-line > .invoice-links { flex-direction: row; align-items: center; gap: 0.4rem 0.9rem; margin-left: auto; }
-@media (max-width: 79.99rem), (pointer: coarse) { .invoice-note, .fin-line .invoice-links > .button { min-height: 44px; } }
-@media (max-width: 63.99rem) { .invoice-links { flex-direction: row-reverse; align-items: center; gap: 0.9rem; } }
     background:
       linear-gradient(var(--list-low), var(--list-low)) padding-box,
       var(--list-left) 0 100% / var(--radius) 2000% no-repeat border-box,

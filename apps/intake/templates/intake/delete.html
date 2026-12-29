@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load texts %}
+{% block title %}Supprimer le bon{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{{ back }}"><span class="visually-hidden">Retour aux bons à traiter</span></a>
+    <h1 class="page-title i-trash">Supprimer ce bon ?</h1>
+  </div>
+  {# D-867 : rien ne s'efface sans cette confirmation ; « Classer sans suite » reste le geste ordinaire. #}
+  <form method="post" class="card intake-form">
+    {% csrf_token %}
+    <dl class="details">
+      <dt>Bon</dt><dd>{{ order.title }}</dd>
+      <dt>Reçu le</dt><dd>{{ order.received_at|date:"d.m.Y à H:i" }}</dd>
+      <dt>Provenance</dt><dd>{% if order.source == "email" %}E-mail{% dot %}{{ order.sender_name|default:order.sender|default:"Expéditeur inconnu" }}{% else %}Déposé à la main{% dot %}{{ order.uploaded_by.display_name }}{% endif %}</dd>
+    </dl>
+    <p><strong>C'est définitif&nbsp;:</strong> le bon, son fichier et les photos reçues avec lui sont effacés, pour tout le bureau.{% if order.created_numbers %} Les interventions déjà créées depuis cet e-mail restent.{% endif %}</p>
+    <p class="hint">Pour garder le bon 90&nbsp;jours au cas où&nbsp;: <a href="{% url 'intake:dismiss' order.pk %}">Classer sans suite</a>.</p>
+    <div class="actions">
+      <button type="submit" class="danger i-trash">Supprimer définitivement</button>
+      <a class="button secondary" href="{{ back }}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

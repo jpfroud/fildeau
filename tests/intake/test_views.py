@@ -37,7 +37,7 @@ from .conftest import upload
 pytestmark = pytest.mark.django_db
 
 ORDER_ROUTES = ("intake:detail", "intake:file", "intake:create_request", "intake:attach")
-ORDER_ROUTES += ("intake:dismiss",)
+ORDER_ROUTES += ("intake:dismiss", "intake:delete")
 
 
 @pytest.fixture

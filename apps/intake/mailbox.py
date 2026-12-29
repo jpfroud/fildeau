@@ -471,7 +471,7 @@ class Fetcher:
             return
         size, header = found
         envelope = envelope_of(header, fallback=f"{uidvalidity}:{uid}")
-        if ReceivedOrder.objects.filter(message_key=envelope.message_key).exists():
+        if services.is_known_email(envelope.message_key):
             return
         if size > MAX_MESSAGE:
             self.store(Received(problem=Problem.MESSAGE_TOO_LARGE), envelope)
@@ -543,6 +543,8 @@ class Fetcher:
         """E-mail illisible, ou troisième essai manqué : une ligne « à lire dans la boîte des
         bons » (R4, D-553)."""
         key = hashlib.sha256(f"uid:{uidvalidity}:{uid}".encode()).hexdigest()
+        if services.is_known_email(key):
+            return
         self.store(Received(problem=Problem.UNREADABLE_MESSAGE), services.Envelope(message_key=key))
 
 

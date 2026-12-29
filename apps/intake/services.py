@@ -2,8 +2,9 @@
 
 Réception : dépôt du bureau ou relève de la boîte des bons, par le même chemin (``prepare``
 puis ``store``). Traitement : créer la demande, rattacher à une demande, classer sans suite,
-remettre à traiter ; chaque action vérifie sous verrou que le bon est encore dans l'état
-attendu (FR-019). Conservation : bons classés sans suite effacés après 90 jours (D-177).
+remettre à traiter, supprimer un bon ajouté par erreur (D-867) ; chaque action vérifie sous
+verrou que le bon est encore dans l'état attendu (FR-019).
+Conservation : bons classés sans suite effacés après 90 jours (D-177).
 """
 
 import hashlib
@@ -31,7 +32,16 @@ from apps.interventions.models import (
 
 from . import notify, offered, proposals, reading, several
 from .body import clean
-from .models import DONE, FOLDER, OrderStatus, Reading, ReceivedOrder, SenderMemory, Source
+from .models import (
+    DONE,
+    FOLDER,
+    DeletedEmail,
+    OrderStatus,
+    Reading,
+    ReceivedOrder,
+    SenderMemory,
+    Source,
+)
 from .requesters import authors
 
 RETENTION = timedelta(days=90)
@@ -45,6 +55,8 @@ NO_FILE = "no_file"
 NO_FILE_MESSAGE = "Ce bon n'a pas de fichier : créez l'intervention ou classez-le sans suite."
 ONLY_DISMISS_MESSAGE = "Ce bon n'a pas de fichier : il ne peut être que classé sans suite."
 ALREADY_PROCESSED = "Ce bon a déjà été traité ({status}) : rien n'a été changé."
+GONE = "gone"
+GONE_MESSAGE = "Ce bon a été supprimé : rien n'a été changé."
 ALREADY_CREATED = "Cette demande est déjà une intervention : rien n'a été changé."
 NOT_ATTACHED = "not_attached"
 NOT_ATTACHED_MESSAGE = "Ce bon n'est plus joint à une intervention : rien n'a été changé."
@@ -376,7 +388,11 @@ def store_problem(problem: str, *, envelope: Envelope, body: str = "") -> Receiv
 def _locked(order: ReceivedOrder, *expected: str) -> ReceivedOrder:
     """Le bon sous verrou, encore dans l'état attendu ; jamais une photo qui en accompagne un
     autre : elle suit le sien (R03-2)."""
-    current = ReceivedOrder.objects.select_for_update().get(pk=order.pk, main=None)
+    current = ReceivedOrder.objects.select_for_update().filter(pk=order.pk).first()
+    if current is None:
+        raise ValidationError(GONE_MESSAGE, code=GONE)
+    if current.main_id:
+        raise ReceivedOrder.DoesNotExist
     if current.status not in expected:
         status = current.get_status_display().lower()
         raise ValidationError(ALREADY_PROCESSED.format(status=status), code=PROCESSED)
@@ -872,6 +888,36 @@ def _detach(order: ReceivedOrder, text, actor) -> ReceivedOrder:
     return order
 
 
+@transaction.atomic
+def delete(order: ReceivedOrder, *, actor) -> None:
+    """« Supprimer » un bon ajouté par erreur, encore à traiter (D-867) : sa ligne, les photos
+    reçues avec lui, puis tous leurs fichiers une fois la transaction validée. Le journal garde
+    la provenance, jamais un nom ni un texte ; l'e-mail ne le ramène pas à une autre relève."""
+    order = _locked(order, OrderStatus.A_TRAITER)
+    rows = [order, *order.companions.select_for_update().order_by("pk")]
+    files = [row.file.name for row in rows if row.file]
+    if order.message_key:
+        DeletedEmail.objects.get_or_create(message_key=order.message_key)
+    record(
+        "bon.delete",
+        actor=actor,
+        object_type=OBJECT_TYPE,
+        object_id=order.pk,
+        old_value=order.get_source_display(),
+    )
+    order.delete()
+    transaction.on_commit(lambda: [default_storage.delete(name) for name in files])
+
+
+def is_known_email(message_key: str) -> bool:
+    """E-mail déjà reçu : un de ses bons est là, ou le bureau l'a supprimé. Dans cet ordre : une
+    suppression validée entre les deux lectures est vue par la seconde."""
+    return (
+        ReceivedOrder.objects.filter(message_key=message_key).exists()
+        or DeletedEmail.objects.filter(message_key=message_key).exists()
+    )
+
+
 # Conservation ----------------------------------------------------------------------------
 
 
@@ -922,6 +968,7 @@ def purge(now: datetime | None = None) -> str:
             record("bon.purge", object_type=OBJECT_TYPE, new_value=count)
             transaction.on_commit(lambda: [default_storage.delete(name) for name in files])
         emptied = _empty_processed()
+        DeletedEmail.objects.filter(deleted_at__lt=now - RETENTION).delete()
     orphans = _orphans(now)
     for path in orphans:
         default_storage.delete(path)

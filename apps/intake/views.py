@@ -4,6 +4,7 @@ Réservés au bureau (Direction et Bureau, FR-029) ; « Paramètres », « Bons 
 Direction. Chaque action passe par ``services`` : un bon déjà traité n'est jamais changé.
 """
 
+import re
 import time
 from datetime import timedelta
 from urllib.parse import urlencode
@@ -14,6 +15,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -101,6 +103,15 @@ def _banner(now):
     return {"since": since, "advice": ADVICE.get(state.problem, STOPPED)}
 
 
+def _list_query(search: str, number) -> str:
+    """« ?q=…&page=2 » de la liste « À traiter », vide à sa première page : la suppression d'un bon
+    ramène à la même liste (D-867)."""
+    kept = {"q": search} if search else {}
+    if re.fullmatch(r"[1-9][0-9]{0,5}", str(number)) and str(number) != "1":
+        kept["page"] = number
+    return f"?{urlencode(kept)}" if kept else ""
+
+
 @office
 @require_GET
 def inbox(request):
@@ -146,6 +157,7 @@ def inbox(request):
         "filters": filters,
         "search": search,
         "query": urlencode(query),
+        "delete_query": _list_query(search, page.number),
         "banner": _banner(timezone.now()),
         # A-G22 (D-394) : la boîte des bons n'est citée que si sa relève est activée.
         "box_on": MailboxState.objects.filter(id=1, enabled=True).exists(),
@@ -243,8 +255,10 @@ def _open_order(request, pk, *, need_file: bool):
 
 
 def _processed(request, order, error: ValidationError):
-    """Bon traité entre-temps (autre personne, autre onglet) : rien n'a été changé."""
+    """Bon traité ou supprimé entre-temps (autre personne, autre onglet) : rien n'a été changé."""
     messages.info(request, error.messages[0])
+    if error.code == services.GONE:
+        return redirect("intake:inbox")
     return redirect("intake:detail", pk=order.pk)
 
 
@@ -535,6 +549,32 @@ def dismiss(request, pk):
         messages.success(request, f"« {order.title} » classé sans suite.")
         return redirect("intake:inbox")
     return render(request, "intake/dismiss.html", {"order": order, "form": form})
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def delete(request, pk):
+    """« Supprimer » un bon ajouté par erreur (D-867) : la page demande une confirmation, l'envoi
+    efface ; puis la même liste, à la même page. Un bon traité ou déjà supprimé : rien ne change."""
+    search = (request.GET.get("q") or "").strip()[:100]
+    back = reverse("intake:inbox") + _list_query(search, request.GET.get("page") or "")
+    order = _orders().filter(pk=pk).first()
+    if order is None:
+        messages.info(request, services.GONE_MESSAGE)
+        return redirect(back)
+    if not order.is_open:
+        status = order.get_status_display().lower()
+        messages.info(request, services.ALREADY_PROCESSED.format(status=status))
+        return redirect(back)
+    if request.method == "POST":
+        try:
+            services.delete(order, actor=request.user)
+        except ValidationError as error:
+            messages.info(request, error.messages[0])
+        else:
+            messages.success(request, f"« {order.title} » est supprimé.")
+        return redirect(back)
+    return render(request, "intake/delete.html", {"order": order, "back": back})
 
 
 @office

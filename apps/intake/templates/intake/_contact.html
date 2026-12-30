@@ -1,0 +1,14 @@
+{# « Contact avec le client » (D-870), au bureau seul, dans tous les états du bon. La date se montre quand sa case est cochée (site.css, sans script). #}
+<form method="post" action="{% url 'intake:contact' order.pk %}" id="contact-client" class="card intake-file bon-contact" aria-labelledby="contact-title" novalidate>
+  {% csrf_token %}{{ contact_form.seen }}
+  <h2 id="contact-title">Contact avec le client</h2>
+  {% include "core/_form_refused.html" with form=contact_form told="Rien n'est enregistré : corrigez les éléments signalés." %}
+  {% for box, day in contact_form.lines %}
+    <div class="bon-contact-line">
+      <div class="field">{{ box.as_field_group }}</div>
+      <div class="field bon-contact-day{% if day.errors %} has-error{% endif %}"><label class="visually-hidden" for="{{ day.id_for_label }}">{{ day.label }}</label>{{ day }}{{ day.errors }}</div>
+    </div>
+  {% endfor %}
+  {% include "core/_field.html" with field=contact_form.contact_note %}
+  <div class="actions"><button type="submit" class="secondary">Enregistrer<span class="visually-hidden"> le contact avec le client</span></button></div>
+</form>

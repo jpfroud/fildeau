@@ -329,6 +329,12 @@ class ReceivedOrder(models.Model):
         related_name="+",
     )
     dismiss_reason = models.CharField("motif", max_length=200, blank=True)
+    # « Contact avec le client » (D-870), saisi par le bureau, pour lui seul : la dernière date de
+    # chaque sorte, et une note libre. Gardé après le traitement (la fiche de l'intervention le
+    # montre), donc hors de PERSONAL_FIELDS ; effacé avec le bon.
+    no_answer_on = models.DateField("contact sans réponse le", null=True, blank=True)
+    message_left_on = models.DateField("message laissé le", null=True, blank=True)
+    contact_note = models.TextField("note", blank=True, default="", db_default="")
     processed_at = models.DateTimeField("traité le", null=True, blank=True)
     processed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -451,6 +457,26 @@ class ReceivedOrder(models.Model):
         if len(start) > START_CHARS:
             start = start[:START_CHARS].rsplit(" ", 1)[0]
         return start.rstrip() + " …"
+
+    @property
+    def has_contact(self) -> bool:
+        """Une date ou une note de « Contact avec le client » est saisie (D-870)."""
+        return bool(self.no_answer_on or self.message_left_on or self.contact_note)
+
+    @property
+    def contact_marks(self) -> list[str]:
+        """« Sans réponse le 29.12 », « Message laissé le 30.12 », « Note » : la mention de la liste
+        (D-870) ; l'année seulement si ce n'est pas celle en cours."""
+        year = timezone.localdate().year
+        marks = [
+            f"{said} le {day:%d.%m}" + ("" if day.year == year else f".{day:%Y}")
+            for said, day in (
+                ("Sans réponse", self.no_answer_on),
+                ("Message laissé", self.message_left_on),
+            )
+            if day
+        ]
+        return [*marks, "Note"] if self.contact_note else marks
 
     @classmethod
     def erased(cls) -> dict:

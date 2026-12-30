@@ -1,0 +1,15 @@
+{% load texts %}{# « Contact avec le client » sur la fiche du bureau (D-870) : lu sur chaque bon de l'intervention, et modifié là-bas. Jamais sur la fiche du technicien. #}
+<section class="card order-box" aria-labelledby="contact-client">
+  <div class="card-head"><h2 id="contact-client" class="card-title i-phone">Contact avec le client</h2></div>
+  {% for order in box.context.orders %}
+    <div class="order-box-row">
+      <div class="bon-contact-said">
+        {% if box.context.several %}<p class="hint">{{ order.title }}</p>{% endif %}
+        {% if order.no_answer_on %}<p>Contact sans réponse le {{ order.no_answer_on|date:"d.m.Y" }}</p>{% endif %}
+        {% if order.message_left_on %}<p>Message laissé le {{ order.message_left_on|date:"d.m.Y" }}</p>{% endif %}
+        {% if order.contact_note %}<p class="message-text">{{ order.contact_note }}</p>{% endif %}
+      </div>
+      <a class="button secondary" href="{% url 'intake:detail' order.pk %}#contact-client">Modifier<span class="visually-hidden"> le contact avec le client, bon « {{ order.title }} »</span></a>
+    </div>
+  {% endfor %}
+</section>

@@ -3,6 +3,7 @@
 « Détacher ce bon », là où une erreur de rattachement se voit. Rien pour la fiche du terrain ni
 pour qui n'est pas du bureau. Une commande arrivée par un e-mail sans pièce jointe n'a pas
 d'encadré : la fiche dit son jour, et « Sans bon reçu » ne la réclame pas (R06-7, D-778).
+« Contact avec le client » (D-870) a son encadré à part, pour les mêmes personnes.
 """
 
 from django.urls import reverse
@@ -14,25 +15,27 @@ from . import services
 from .models import OrderStatus, Problem, ReceivedOrder
 
 BOX = "intake/_box.html"
+CONTACT_BOX = "intake/_contact_box.html"
 
 
 def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]:
     if for_field or not getattr(request.user, "is_office", False):
         return []
-    orders = list(
+    rows = list(
         ReceivedOrder.objects.orders()
-        .filter(
-            intervention=intervention,
-            status__in=(OrderStatus.RATTACHE, OrderStatus.DEMANDE),
-            attachment__removed_at__isnull=True,
-        )
-        .exclude(attachment=None)
+        .filter(intervention=intervention, status__in=(OrderStatus.RATTACHE, OrderStatus.DEMANDE))
+        .select_related("attachment")
         .order_by("processed_at", "pk")
     )
+    orders = [row for row in rows if row.attachment and not row.attachment.removed_at]
     for order in orders:
         order.intervention = intervention  # déjà lue
         order.effects = services.detach_effects(order)
-    return [Box(BOX, {"orders": orders})] if orders else []
+    boxes = [Box(BOX, {"orders": orders})] if orders else []
+    # « Contact avec le client » (D-870) : lu sur le bon, même sans fichier ou fichier retiré.
+    if reached := [row for row in rows if row.has_contact]:
+        boxes.append(Box(CONTACT_BOX, {"orders": reached, "several": len(rows) > 1}))
+    return boxes
 
 
 def _email_orders():

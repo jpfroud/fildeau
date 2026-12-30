@@ -8,6 +8,7 @@ Toutes les pages sont rendues par le serveur (formulaires sans script obligatoir
 | GET, POST | `/bons/deposer/` | `intake:upload` | office | dépôt de 1 à 10 fichiers (PDF, JPEG, PNG, WebP ; 20 Mo chacun) ; redirige vers la fiche (un fichier) ou la liste |
 | GET | `/bons/<id>/` | `intake:detail` | office | fiche du bon : fichier, provenance, propositions, doublon, actions |
 | GET | `/bons/<id>/fichier/` | `intake:file` | office | fichier du bon, `inline`, type reconnu, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, nom assaini ; 404 sans fichier |
+| GET, POST | `/bons/<id>/contact/` | `intake:contact` | office | « Contact avec le client » (D-870) ; `POST` enregistre et ramène à la fiche, ou la montre avec les erreurs ; `GET` ramène à la fiche |
 | GET, POST | `/bons/<id>/creer-la-demande/` | `intake:create_request` | office | formulaire de la V1 prérempli ; `POST` crée la demande, joint le bon, redirige vers la demande |
 | GET, POST | `/bons/<id>/rattacher/` | `intake:attach` | office | recherche `?q=` et choix d'une demande, référence ; `POST` joint le bon |
 | GET, POST | `/bons/<id>/classer/` | `intake:dismiss` | office | motif obligatoire (200 caractères) |

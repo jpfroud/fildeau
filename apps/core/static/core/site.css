@@ -5819,6 +5819,18 @@ table.intake-table .row-name .badge.urgent { margin-block: 0.2rem 0.35rem; }
    ligne quand la place le permet, l'un sous l'autre sinon. */
 .order-box-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
 .order-box-row p { flex: 1 1 14rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+/* « Contact avec le client » (D-870) : la date d'une case se montre quand elle est cochée. */
+.bon-contact { margin-top: 1rem; }
+.bon-contact > h2 { margin: 0 0 0.5rem; }
+.bon-contact-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; min-height: 3.25rem; }
+.bon-contact-line > .field { flex: 0 1 14.5rem; min-width: 0; margin: 0; }
+.bon-contact-line + .field { margin-top: 0.75rem; }
+.bon-contact-line > .bon-contact-day { flex: 0 1 12rem; }
+.bon-contact-line:has(input[type="checkbox"]:not(:checked)) > .bon-contact-day { display: none; }
+.bon-contact .actions { margin-top: 1rem; }
+.bon-contact-said { display: grid; flex: 1 1 14rem; gap: 0.25rem; min-width: 0; }
+.order-box-row + .order-box-row > .bon-contact-said { margin-top: 0.75rem; }
+table.intake-table td.number .bon-contact-marks { white-space: normal; }
 .intake-pick > legend + .pick-group, .intake-pick > .errors + .pick-group { margin-top: 0.25rem; }
 /* « Rattacher à … » et la référence du bon, collés en bas de la fenêtre (N-B2) : le champ prend la
    place, le bouton reste à sa droite quand elle suffit, dessous sinon. */

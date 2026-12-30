@@ -32,6 +32,8 @@ Une ligne par fichier reçu (dépôt ou pièce jointe d'un e-mail), ou une ligne
 | `intervention` | → `interventions.Intervention`, nul, PROTECT | demande créée ou choisie |
 | `attachment` | → `interventions.Attachment`, nul, SET_NULL | pièce jointe produite (retirable depuis la demande) |
 | `dismiss_reason` | texte 200 | motif du classement sans suite |
+| `no_answer_on`, `message_left_on` | dates, nulles | « Contact avec le client » (D-870) : dernière date de chaque sorte ; case cochée = date présente ; jamais à venir |
+| `contact_note` | texte, 2 000 à la saisie | note libre du bureau (D-870) ; hors de `PERSONAL_FIELDS` : gardée après le traitement, effacée avec le bon |
 | `processed_at` | date et heure, nulle | traitement ou classement |
 | `processed_by` | → `accounts.User`, nul, PROTECT | auteur du traitement |
 
@@ -102,6 +104,7 @@ Une seule ligne (`id = 1`, contrainte), écrite par la relève seulement (`intak
 | `bon.dismiss` | classé sans suite | nouvelle : motif |
 | `bon.delete` | supprimé par le bureau (D-867) | ancienne : provenance (« E-mail » ou « Dépôt »), jamais un nom ni un texte |
 | `bon.restore` | remis à traiter | ancienne : motif |
+| `bon.contact` | « Contact avec le client » enregistré et changé (D-870) | ancienne et nouvelle : les dates ; « note changée », jamais son texte |
 | `bon.purge` | purge de nuit | nouvelle : nombre effacé (objet vide) |
 
 La demande garde son propre journal (D-051) : « Demande créée », « Pièce jointe ajoutée » (bon de travail), « Modification » de la référence. Jamais de texte lu, de corps d'e-mail ni de mot de passe au journal.

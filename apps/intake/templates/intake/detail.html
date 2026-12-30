@@ -157,5 +157,6 @@
       <dd>{{ order.dismiss_reason }}</dd>
     {% endif %}
   </dl>
+  {% include "intake/_contact.html" %}
   {% if order.has_file %}</div>{% include "intake/_document_pane.html" %}</div>{% endif %}
 {% endblock %}

@@ -384,3 +384,58 @@ def test_phone_photo_arrives_without_extraction(page: Page):
     expect(page.get_by_text(f"« photo-{token}.jpg » classé sans suite.")).to_be_visible()
     expect(page.locator("main table").get_by_text(f"photo-{token}.jpg")).to_have_count(0)
     assert _no_horizontal_scroll(page)
+
+
+WIDE = "W" + 29 * "m"
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        pytest.param(
+            size,
+            id=str(size[0]),
+            marks=pytest.mark.browser_context_args(viewport={"width": size[0], "height": size[1]}),
+        )
+        for size in ((320, 700), (440, 956), (1920, 1080))
+    ],
+)
+def test_the_contact_with_the_client_is_noted_and_followed(page: Page, size):
+    """« Contact avec le client » (D-870) : cocher propose le jour même, sans script ; la liste le
+    dit ; la fiche de l'intervention le montre et mène au bon pour le modifier."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    note = f"{WIDE} {token}"
+    _login(page, "bureau.demo")
+    _inbox(page)
+    _deposit(page, f"contact-{token}.pdf", "application/pdf", samples.text_pdf(f"Bon {token}"))
+    card = page.locator("#contact-client")
+    day = card.get_by_label("Date du contact sans réponse")
+    expect(day).to_be_hidden()
+    card.get_by_label("Contact sans réponse le", exact=True).check()
+    expect(day).to_be_visible()
+    expect(day).to_have_value(re.compile(r"^\d{4}-\d\d-\d\d$"))
+    card.get_by_label("Message laissé le", exact=True).check()
+    card.get_by_label(re.compile("^Note")).fill(note)
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+    card.get_by_role("button", name="Enregistrer").click()
+    expect(page.get_by_text("Contact avec le client enregistré.")).to_be_visible()
+    expect(day).to_be_visible()
+
+    _inbox(page)
+    row = page.locator("main tbody tr").filter(has_text=token)
+    expect(row).to_contain_text(re.compile(r"Sans réponse le\s\d\d\.\d\d"))
+    expect(row).to_contain_text(re.compile(r"Message laissé le\s\d\d\.\d\d"))
+    assert _no_horizontal_scroll(page)
+
+    row.get_by_role("link", name=re.compile(token)).first.click()
+    page.get_by_role("link", name="Rattacher à une intervention").click()
+    page.locator('input[name="demande"]').first.check()
+    page.get_by_role("button", name=re.compile("^Rattacher")).click()
+    expect(page).to_have_url(NUMBER)
+    box = page.locator("section.order-box").filter(has_text="Contact avec le client")
+    expect(box).to_contain_text(note)
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+    box.get_by_role("link", name=re.compile("^Modifier")).filter(has_text=token).click()
+    expect(page.locator("#contact-client").get_by_label(re.compile("^Note"))).to_have_value(note)

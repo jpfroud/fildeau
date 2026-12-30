@@ -2,7 +2,9 @@
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
+from apps.core.seen import SeenMixin
 from apps.core.uploads import check_file
 from apps.interventions.attachments import MAX_FILES
 from apps.interventions.forms import (
@@ -102,3 +104,71 @@ class DismissForm(forms.Form):
         help_text="Par exemple : bon en double, publicité, demande déjà saisie à la main.",
         error_messages={"required": "Indiquez le motif."},
     )
+
+
+def _contact_day(label: str) -> forms.DateField:
+    return forms.DateField(
+        label=label,
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        error_messages={"invalid": "Indiquez une date valide."},
+    )
+
+
+class ContactForm(SeenMixin, forms.Form):
+    """« Contact avec le client » (D-870) : deux cases, chacune avec sa date, et une note.
+
+    La page propose le jour même dans une date vide, cachée tant que sa case n'est pas cochée (CSS
+    seul) : cocher suffit, sans script. Décocher efface la date, quoi que la page renvoie."""
+
+    optional_fields = ("contact_note",)
+    LINES = (("no_answer", "no_answer_on"), ("message_left", "message_left_on"))
+
+    no_answer = forms.BooleanField(label="Contact sans réponse le", required=False)
+    no_answer_on = _contact_day("Date du contact sans réponse")
+    message_left = forms.BooleanField(label="Message laissé le", required=False)
+    message_left_on = _contact_day("Date du message laissé")
+    contact_note = forms.CharField(
+        label="Note",
+        required=False,
+        max_length=2000,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Sur le client ou l'intervention. Le technicien ne la voit pas.",
+    )
+
+    def __init__(self, *args, order, **kwargs):
+        kwargs["initial"] = {
+            "no_answer": order.no_answer_on is not None,
+            "no_answer_on": order.no_answer_on,
+            "message_left": order.message_left_on is not None,
+            "message_left_on": order.message_left_on,
+            "contact_note": order.contact_note,
+        }
+        super().__init__(*args, **kwargs)
+        self.today = timezone.localdate()
+        for _, name in self.LINES:
+            attrs = self.fields[name].widget.attrs
+            attrs["max"] = self.today.isoformat()
+            # Proposé, pas enregistré : hors de ``initial``, à quoi l'empreinte se compare.
+            if not self.is_bound and self.initial[name] is None:
+                attrs["value"] = self.today.isoformat()
+
+    @property
+    def lines(self) -> list[tuple]:
+        return [(self[box], self[day]) for box, day in self.LINES]
+
+    def clean(self):
+        cleaned = super().clean()
+        for box, name in self.LINES:
+            if not cleaned.get(box):
+                self.errors.pop(name, None)
+                cleaned[name] = None
+            elif name in self.errors:
+                continue
+            elif cleaned.get(name) is None:
+                self.add_error(name, "Indiquez la date, ou décochez la case.")
+            elif cleaned[name] > self.today:
+                self.add_error(name, "La date ne peut pas être à venir.")
+            elif cleaned[name].year < 2000:
+                self.add_error(name, "Indiquez une date valide.")
+        return cleaned

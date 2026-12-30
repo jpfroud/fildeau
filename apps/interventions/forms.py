@@ -297,8 +297,11 @@ class RequestForm(DirectoryChoices, MoreContacts):
         data = self.cleaned_data
         if not data.get("contact_is_requester"):
             return data["contact"], data["contact_name"]
-        chosen = data.get("requester")
-        return None, chosen.name if chosen else data.get("requester_name", "")
+        requester, person = data.get("requester"), data["contact"]
+        name = requester.name if requester else data.get("requester_name", "")
+        # La fiche déjà choisie, au même nom : ``requester_on_site`` la reprendra.
+        same = person is not None and person.name_key == normalize.name_key(name)
+        return (person if same else None), name
 
     def _clean_more_contacts(self) -> None:
         data = self.cleaned_data

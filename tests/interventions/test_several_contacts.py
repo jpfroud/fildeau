@@ -157,6 +157,19 @@ def test_two_records_of_the_same_name_are_two_people(office):
     assert len(_contacts(_created(office.post(URL, data)))) == 3
 
 
+def test_two_records_of_the_same_name_can_be_saved_again(office, bureau):
+    """« C'est le demandeur » est cochée d'avance : la fiche choisie compte, pas son seul nom."""
+    job = _with(bureau, ("Jean Dupré", "autre"), ("Jean Dupré", "autre"))
+    job.requester.name, job.requester.phone = "Jean Dupré", ""
+    job.requester.save()
+    before = [one.person.pk for one in job.contacts]
+    data = _sent(office, job, description="Autre texte.")
+    assert data["contact_is_requester"]
+    assert office.post(_url(job, "update"), data).status_code == 302
+    job = Intervention.objects.get(pk=job.pk)
+    assert job.description == "Autre texte." and [c.person.pk for c in job.contacts] == before
+
+
 def test_what_is_written_comes_back_open_with_its_error(office):
     data = PHONE_CALL | {"contact2_phone": "079 000 72 02", "description": ""}
     page = _refused(office, data)

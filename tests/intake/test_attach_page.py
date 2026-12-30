@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from apps.intake import candidates
 from apps.intake.models import OrderStatus, ReceivedOrder, Source
-from apps.interventions.models import Intervention
+from apps.interventions.models import Intervention, OnsiteContact
 from tests import factories
 
 from . import samples
@@ -199,6 +199,17 @@ def test_the_same_person_asks_nothing(office, read_order, bureau):
     person = factories.person("Quatuor Modèle", phone="")
     job = factories.intervention(bureau, onsite_contact=person, onsite_contact_role="occupant")
     assert _attach(office, read_order, job.number, add_contact="on").status_code == 302
+
+
+def test_the_bon_names_a_later_contact_with_a_civility(office, read_order, bureau):
+    """Déjà le deuxième contact, écrit sans « M. » : le premier n'est ni remplacé ni discuté
+    (spéc. 023, FR-036)."""
+    first, second = factories.person("Anne Un"), factories.person("Quatuor Modèle", phone="")
+    job = factories.intervention(bureau, onsite_contact=first, onsite_contact_role="autre")
+    OnsiteContact.objects.create(intervention=job, person=second, role="occupant", position=2)
+    assert _attach(office, read_order, job.number, add_contact="on").status_code == 302
+    job = Intervention.objects.get(pk=job.pk)
+    assert [one.person for one in job.contacts] == [first, second]
 
 
 def _on(job, status, day):

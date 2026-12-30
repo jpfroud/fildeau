@@ -484,7 +484,10 @@ def test_the_group_name_stays_on_screen_while_reading(browser: Browser):
         assert seen["newest"] <= seen["field"] + 1, seen
         expect(page.get_by_role("heading", name=name, exact=True)).to_be_in_viewport()
         page.get_by_role("button", name="Couper les notifications de ce groupe").click()
-        expect(page.get_by_text("Notifications coupées pour ce groupe")).to_be_visible()
+        # La ligne affichée : l'annonce au lecteur d'écran (role=status) dit la même phrase.
+        muted = page.locator("[data-mute-line]")
+        expect(muted).to_be_visible()
+        expect(muted).to_contain_text("Notifications coupées pour ce groupe")
         page.get_by_role("button", name="Rétablir les notifications de ce groupe").click()
         mute = page.get_by_role("button", name="Couper les notifications de ce groupe")
         expect(mute).to_be_visible()

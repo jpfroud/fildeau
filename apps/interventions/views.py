@@ -62,6 +62,7 @@ def visible_intervention(request, number):
         "onsite_contact",
         "created_by",
     )
+    queryset = queryset.prefetch_related("more_contacts__person")
     return get_object_or_404(queryset, number=number)
 
 
@@ -103,6 +104,7 @@ def intervention_list(request):
         interventions_visible_to(request.user)
         .filter(status=Status.A_PLANIFIER)
         .select_related("requester", "location__building", "onsite_contact")
+        .prefetch_related("more_contacts__person")
         .order_by(URGENT_FIRST, overdue.late_visits_first(), "created_at", "pk")
     )
     interventions, text = tracking.searched(interventions, request.GET)
@@ -326,7 +328,7 @@ def _nobody_to_call(request, intervention) -> bool:
     """Ni contact sur place ni concierge : le technicien ne saura pas chez qui il va (R05-6, D-735).
     Dit sur la fiche tant que le travail reste à faire, et une fois, à l'enregistrement, pour un
     travail déjà fait ; jamais pour un entretien, créé par son échéance."""
-    if intervention.onsite_contact_id or intervention.location.building.concierge_id:
+    if intervention.contacts or intervention.location.building.concierge_id:
         return False
     if intervention.is_maintenance:
         return False
@@ -465,7 +467,7 @@ def occupant(request, number):
     """« … y habite maintenant » ou « Laisser » (R09-1, R09-3, D-782)."""
     intervention = visible_intervention(request, number)
     sheet = redirect("interventions:detail", number=intervention.number)
-    noted, contact = occupants.still_noted(intervention), intervention.onsite_contact
+    noted, contact = occupants.still_noted(intervention), occupants.living_contact(intervention)
     if noted is None or request.POST.get("vu") != occupants.seen(intervention, noted):
         messages.info(request, occupants.CHANGED)
         return sheet

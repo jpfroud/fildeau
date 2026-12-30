@@ -47,10 +47,11 @@ def status_class(intervention) -> str:
 
 
 @register.filter
-def contact_label(intervention) -> str:
-    """« Contact occupant », « Contact concierge », sinon « Contact sur place » (maquette s1-08)."""
-    if intervention.onsite_contact_role in (ContactRole.OCCUPANT, ContactRole.CONCIERGE):
-        return f"Contact {intervention.get_onsite_contact_role_display().lower()}"
+def contact_label(contact) -> str:
+    """« Contact occupant », « Contact concierge », sinon « Contact sur place » (maquette s1-08) ;
+    ``contact`` : un de ``Intervention.contacts``."""
+    if contact.role in (ContactRole.OCCUPANT, ContactRole.CONCIERGE):
+        return f"Contact {contact.role_label.lower()}"
     return "Contact sur place"
 
 

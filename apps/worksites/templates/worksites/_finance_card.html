@@ -16,7 +16,7 @@
   {% else %}
     <p class="hint">Aucun acompte.</p>
   {% endif %}
-  {% if card.add_url %}<p class="fin-add"><a class="button secondary i-plus" href="{{ card.add_url }}">Ajouter un acompte</a></p>{% endif %}
+  {% if card.add_url %}<p class="fin-add"><a class="button secondary i-plus" href="{{ card.add_url }}">Ajouter un acompte</a> {# D-871 #}{% include "core/_new_invoice.html" with what="ce chantier" %}</p>{% endif %}
   {% include "worksites/_balance.html" with balance=card.balance invoice=card.invoice %}
   {# Chantier facturé (D-673) : ce que la facture comprend, sans jaune ; en jaune, ce qui reste à facturer en plus d'elle. #}
   {% if card.included %}<p class="hint">{{ card.included_text }} <span class="doc-ref">{{ card.invoice.reference }}</span>.</p>{% endif %}

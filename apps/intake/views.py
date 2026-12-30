@@ -494,7 +494,7 @@ def _contact_question(order, intervention):
     read, person = services.read_contact(order), intervention.onsite_contact
     if read is None or person is None:
         return None
-    if same_name(read.name, person.name):
+    if any(same_name(read.name, contact.person.name) for contact in intervention.contacts):
         return None
     return {"number": intervention.number, "person": person, "read": read}
 
@@ -515,6 +515,7 @@ def attach(request, pk):
         intervention = (
             interventions_visible_to(request.user)
             .select_related("onsite_contact")
+            .prefetch_related("more_contacts__person")
             .filter(number=data["demande"])
             .first()
         )

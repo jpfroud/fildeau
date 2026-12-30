@@ -193,6 +193,7 @@ def _received(request, pk) -> UrgentDispatch:
             "worker",
             "sent_by",
         )
+        .prefetch_related("intervention__more_contacts__person")
         .first()
     )
     if found is None:
@@ -257,11 +258,11 @@ def card(request, pk):
         "slot_label": slot_label,
         "slot_spoken": slot_spoken,
         "route": route_url(found.intervention),
-        "show_contact": current and found.intervention.onsite_contact_id is not None,
+        "show_contact": current and bool(found.intervention.contacts),
         # Le concierge de l'immeuble, seulement sans contact sur place (spéc. 023, FR-026).
         "show_concierge": (
             current
-            and found.intervention.onsite_contact_id is None
+            and not found.intervention.contacts
             and found.intervention.location.building.concierge_id is not None
         ),
         "answer_form": AnswerForm(),

@@ -25,6 +25,8 @@ Quatre demandes du client, réunies sur la branche `retours-client-29-12` ; inst
 
 - **Relevé du 29.12.2026** : la préproduction a reçu `4e8a7822` (PR 94 ; run 52567804426, 18 parcours réussis, données des testeurs intactes). La production attend le feu vert de JP.
 - **Contact avec le client (D-870)**, demande du 30.12.2026, branche `contact-client-bon` : sur la fiche d'un bon, « Contact sans réponse le », « Message laissé le » et une note ; mention dans la liste, encadré sur la fiche de l'intervention (bureau seulement). Migration `intake.0007`, d'ajout. Spec 009, FR-032 à FR-035 ; TM-162.
+- **Relevé du 30.12.2026** : préproduction en `b749ab7c` (PR 95 ; run 52791219021, migration `intake.0007`, données des testeurs intactes), après une première CI de `main` rouge à cause d'un essai E2E instable, relancée ; l'essai est corrigé (`e5309f18`, livré avec le lot suivant). La production attend le feu vert de JP.
+- **bexio depuis les chantiers (D-871) et plusieurs contacts sur place (D-872)**, demandes du 30.12.2026, branche `bexio-chantiers-contacts` : « Facturer » sur l'écran d'acompte, dans « Suivi financier » et dans « Facture » ; cinq contacts au plus par intervention. Migration `interventions.0014`, une table d'ajout. Spec 020, FR-031 ; spec 023, FR-033 à FR-036 ; TM-163.
 
 Relevé du 24.12.2026 : PR 89 (préproduction sans code) installée en préproduction, sa production attendait le feu vert de JP ; données d'essai de la production remises à zéro une seule fois, avec l'accord explicite de JP, après une sauvegarde vérifiée.
 

@@ -75,11 +75,12 @@ def requester_history(request, *, requester) -> SafeString:
 
 
 def person_history(request, *, person) -> SafeString:
-    """Celles où cette personne est le contact sur place, et celles du logement qu'elle habite,
+    """Celles où cette personne est un contact sur place, et celles du logement qu'elle habite,
     dites comme telles (R09-6, D-785) ; « Voir toutes » : le suivi filtré exactement sur elle."""
     found = interventions_visible_to(request.user).filter(tracking.of_person(person))
+    found = found.prefetch_related("more_contacts")
     context = _latest(found, {"personne": person.pk})
     for intervention in context["interventions"]:
-        intervention.at_home = intervention.onsite_contact_id != person.pk
+        intervention.at_home = person.pk not in intervention.contact_ids
     context |= {"of_what": "cette personne", "show_place": True, "show_street": True}
     return render_to_string(SHEET, context, request=request)

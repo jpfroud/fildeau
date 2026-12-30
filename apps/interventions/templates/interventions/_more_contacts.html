@@ -1,0 +1,13 @@
+{# Contacts sur place après le premier (D-872), cinq en tout : l'un dans l'autre, le prochain derrière « Ajouter un contact ». Sans script, tout marche : l'encadré s'ouvre seul, la case retire. #}
+{% for row in pickers.more_contacts %}
+<details class="more-contact"{% if row.open %} open{% endif %}>
+  <summary class="button secondary i-plus">Ajouter un contact</summary>
+  <div class="more-contact-head">
+    <p class="more-contact-title" id="more-contact-{{ row.number }}">Contact {{ row.number }}</p>
+    <div class="field"><div class="check-line"><input type="checkbox" id="{{ row.remove.id_for_label }}" name="{{ row.remove.html_name }}" value="1"{% if row.remove.value %} checked{% endif %}><label for="{{ row.remove.id_for_label }}">Retirer<span class="visually-hidden"> le contact {{ row.number }}</span></label></div></div>
+  </div>
+  <div class="more-contact-fields" role="group" aria-labelledby="more-contact-{{ row.number }}">
+    {% include row.picker.template with picker=row.picker %}
+    <div class="field">{{ row.role.as_field_group }}</div>
+  </div>
+{% endfor %}{% for row in pickers.more_contacts %}</details>{% endfor %}

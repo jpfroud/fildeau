@@ -71,6 +71,7 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 | `requester` | FK Requester | Obligatoire |
 | `location` | FK Location | Obligatoire |
 | `onsite_contact` | FK Person, nullable | + `onsite_contact_role` (`occupant`, `concierge`, `autre`) |
+| `more_contacts` | table `OnsiteContact` | Contacts sur place après le premier (spec 023, FR-033, D-872) : personne (FK Person), rôle, ordre ; une personne une seule fois par intervention |
 | `invoice_recipient` | FK Requester, nullable | Nul = le demandeur |
 | `work_order_ref` | texte, facultatif | Référence du bon (complétable plus tard, B-78) |
 | `description` | texte | Obligatoire |

@@ -41,17 +41,18 @@
     </section>
 
     {# Sans contact ni photo (relecture du Safari d'iPhone, R-99) : une ligne chacun, pour que la première rangée de tuiles tienne à l'écran ; la maquette s1-08 quand ils y sont. #}
-    {% if intervention.onsite_contact %}
-      {% include "interventions/field/_call_card.html" with card_id="contact" label=intervention|contact_label person=intervention.onsite_contact door=closed_door %}
+    {# Une carte par contact, chacune avec « Appeler » (D-872) ; « Personne sur place ? » une fois, après le dernier à appeler. #}
+    {% if intervention.contacts %}
+      {% include "interventions/field/_contact_cards.html" with prefix="contact" door=closed_door %}
     {% else %}
     <section class="info-card info-card--line i-user" aria-labelledby="contact">
-      <h2 id="contact" class="info-label">{{ intervention|contact_label }} : <span class="info-value">aucun</span></h2>
+      <h2 id="contact" class="info-label">Contact sur place : <span class="info-value">aucun</span></h2>
       {% if closed_door %}<a class="nobody-there" href="{{ closed_door }}">Personne sur place ?</a>{% endif %}
     </section>
     {% endif %}
 
     {# Concierge de l'immeuble (spéc. 023, FR-026, maquette s1-08) : même carte que le contact, jamais deux fois la même personne. #}
-    {% with concierge=intervention.location.building.concierge %}{% if concierge and concierge.pk != intervention.onsite_contact_id %}
+    {% with concierge=intervention.location.building.concierge %}{% if concierge and concierge.pk not in intervention.contact_ids %}
       {% include "interventions/field/_call_card.html" with card_id="concierge" label="Concierge" person=concierge %}
     {% endif %}{% endwith %}
 

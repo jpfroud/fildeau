@@ -725,6 +725,29 @@ def test_the_card_shows_the_contact_only_to_who_sees_the_sheet(
     assert "Camille Contact" not in page
 
 
+def test_the_card_shows_every_contact_only_to_who_sees_the_sheet(
+    login_client, bureau, technicien, technicien_b, request_for
+):
+    """Chaque contact a son « Appeler » (D-872) ; aucun dans une proposition encore ouverte."""
+
+    def job(subject):
+        made = request_for(
+            subject=subject, onsite_contact=factories.person(), onsite_contact_role="occupant"
+        )
+        second = factories.person(name="Paul Second", phone="000 444 44 44")
+        made.more_contacts.create(person=second, role="autre", position=2)
+        return made
+
+    sent = _send(job("Robinet qui fuit"), technicien, bureau)
+    page = login_client(technicien).get(reverse("notifications:card", args=[sent.pk]))
+    assert b'href="tel:0000000000"' in page.content
+    assert b'href="tel:0004444444"' in page.content
+    proposal = _propose(job("Inondation"), bureau)
+    page = login_client(technicien_b).get(reverse("notifications:card", args=[proposal.pk]))
+    assert b"Paul Second" not in page.content
+    assert b"tel:" not in page.content
+
+
 def test_the_card_shows_the_concierge_only_without_a_contact(
     login_client, bureau, technicien, technicien_b, request_for
 ):

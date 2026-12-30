@@ -30,12 +30,13 @@
       <dt>Lieu</dt>
       <dd><a href="{% url 'directory:building' intervention.location.building.pk %}">{{ intervention.location.building }}</a>{% if intervention.location.place %}<br>
         <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a>{% endif %}</dd>
-      <dt>Contact sur place</dt>
-      <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a><span class="hint">{% dot %}{{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %}{% dot %}{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</span>{% else %}Aucun{% endif %}
+      {# Un à cinq, le premier d'abord (D-872). #}
+      <dt>Contact{{ intervention.contacts|length|pluralize }} sur place</dt>
+      <dd>{% for contact in intervention.contacts %}<span class="contact-line"><a href="{% url 'directory:person' contact.person.pk %}">{{ contact.person.name }}</a><span class="hint">{% dot %}{{ contact.role_label }}{% if contact.person.phone %}{% dot %}{{ contact.person.phone|phone_link }}{% endif %}</span></span>{% empty %}Aucun{% endfor %}
         {# Ni contact ni concierge (constat R05-6, D-735) : dit ici, sans rien bloquer. #}
         {% if nobody_to_call %}<div class="nobody-to-call"><p class="i-alert">Le technicien ne verra ni nom ni téléphone.</p><a class="button secondary" href="{% url 'interventions:update' intervention.number %}#contact-sur-place">Ajouter un contact</a></div>{% endif %}</dd>
       {# Concierge de l'immeuble (spéc. 023, FR-026) : jamais deux fois la même personne. #}
-      {% with concierge=intervention.location.building.concierge %}{% if concierge and concierge.pk != intervention.onsite_contact_id %}
+      {% with concierge=intervention.location.building.concierge %}{% if concierge and concierge.pk not in intervention.contact_ids %}
         <dt>Concierge</dt>
         <dd><a href="{% url 'directory:person' concierge.pk %}">{{ concierge.name }}</a>{% if concierge.phone %}<span class="hint">{% dot %}{{ concierge.phone|phone_link }}</span>{% endif %}</dd>
       {% endif %}{% endwith %}

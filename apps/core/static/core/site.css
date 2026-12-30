@@ -3855,6 +3855,21 @@ button.suggestion {
 .same-person { margin-bottom: 0.6rem; }
 .same-person:has(input:checked) ~ #picker-contact { display: none; }
 .same-person label { overflow-wrap: anywhere; }
+/* Contacts sur place suivants (D-872) : ouvert, l'encadré remplace son bouton « Ajouter un contact » ;
+   « Retirer » cache les champs, l'enregistrement les oublie. */
+.more-contact > summary { width: fit-content; list-style: none; cursor: pointer; }
+.more-contact > summary::-webkit-details-marker { display: none; }
+.more-contact[open] > summary { display: none; }
+.more-contact .more-contact { margin-top: 0; }
+.more-contact-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; margin-bottom: 0.4rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.more-contact-head > .field { margin: 0; }
+.more-contact-title { margin: 0; font-weight: 700; }
+.more-contact-head:has(input:checked) .more-contact-title { text-decoration: line-through; }
+.more-contact-head:has(input:checked) + .more-contact-fields { display: none; }
+.contact-line { display: block; }
+.contact-line + .contact-line { margin-top: 0.35rem; }
+@media (max-width: 47.99rem) { .contact-line + .contact-line { margin-top: 0; } }
+.more-contacts { white-space: nowrap; font-weight: 700; }
 .nobody-to-call > p { display: flex; align-items: center; gap: 0.4rem; margin: 0.25rem 0 0.6rem; color: var(--amber-text); font-weight: 600; }
 .nobody-to-call > p::before { flex: none; width: 1rem; height: 1rem; background-color: var(--amber); }
 /* Adresse que Fildeau ne connaît pas (constat R04-9, D-740) : la phrase qui le dit prend la place de
@@ -3913,7 +3928,7 @@ dl.details dd { margin: 0; }
      aussi (ils faisaient 16 px, relevé par l'E2E des cibles du téléphone). Un lien seul sous son
      libellé a sa règle avec les cartes (`.info-body`) : elle n'agrandit pas la carte. Chez le
      technicien, le numéro n'est pas un lien : « Appeler » appelle (R10-17). */
-  dl.details dd > a:not(.button), dl.details dd > .hint > a.tel, .ws-facts dd > a:not(.button),
+  dl.details dd > a:not(.button), dl.details dd > .hint > a.tel, dl.details dd > .contact-line a, .ws-facts dd > a:not(.button),
   .info-body > p:not(.info-label + p:last-child) > a:only-child:not(.button, .sheet-main a) { display: inline-flex; align-items: center; min-height: 44px; }
   .plain-list li > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
   /* Sur la fiche d'un chantier, plusieurs colonnes dès la tablette : le premier lien reste à la hauteur
@@ -3949,7 +3964,7 @@ dl.details dd { margin: 0; }
 }
 /* Fiche en deux colonnes : le libellé reste à la hauteur du texte de son lien de 44 px. */
 @media (min-width: 30.01rem) and (max-width: 47.99rem), (min-width: 48rem) and (pointer: coarse) {
-  dl.details dt:has(+ dd > a:first-child:not(.button)) { padding-top: calc(22px - 0.6rem); }
+  dl.details dt:has(+ dd > a:first-child:not(.button)), dl.details dt:has(+ dd > .contact-line) { padding-top: calc(22px - 0.6rem); }
 }
 
 .search { max-width: 36rem; }
@@ -8045,7 +8060,11 @@ p > .fin-recap-link { padding-inline: 0; }
 :is(.fin-quote, .form-aid > .fin-balance) { padding-top: 0; border-top: 0; }
 .fin-quote { margin-bottom: 0.25rem; }
 .fin-quote dd { font-weight: 700; }
-.fin-add { margin: 0.6rem 0 0.75rem; }
+.fin-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.6rem 0 0.75rem; }
+.fin-add > .button { margin: 0; }
+.form-aid > .hint { margin: 0.6rem 0; }
+.form-aid > .aid-action { margin: 0; }
+.form-aid > .aid-action > .button { margin: 0; }
 .fin-extra-more { margin: 0.6rem 0 0; color: #ffd479; overflow-wrap: anywhere; }
 .fin-budget-bar {
   display: block;

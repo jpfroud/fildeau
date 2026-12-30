@@ -103,7 +103,7 @@ def _intervention(request, number, *, full=False):
         queryset = with_workers(
             queryset.select_related(
                 "onsite_contact", "location__building__concierge", "report_updated_by"
-            )
+            ).prefetch_related("more_contacts__person")
         )
     return get_object_or_404(queryset, number=number)
 

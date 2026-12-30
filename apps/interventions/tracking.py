@@ -49,6 +49,7 @@ from .models import (
     OFFICE_STATES,
     Assignment,
     Intervention,
+    OnsiteContact,
     Priority,
     Status,
     TimeEntry,
@@ -229,8 +230,9 @@ def _at_home(people):
 
 
 def _of_people(people) -> Q:
-    """Celles où l'une de ces personnes est le contact sur place, et celles de leur logement."""
-    return Q(onsite_contact__in=people) | Q(pk__in=_at_home(people))
+    """Celles où l'une de ces personnes est un contact sur place, et celles de leur logement."""
+    others = OnsiteContact.objects.filter(person__in=people).values("intervention")
+    return Q(onsite_contact__in=people) | Q(pk__in=others) | Q(pk__in=_at_home(people))
 
 
 def of_person(person) -> Q:

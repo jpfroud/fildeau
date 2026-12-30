@@ -1,0 +1,4 @@
+{% load intervention_ui %}{# Une carte par contact sur place, chacune avec « Appeler » (D-872) : fiche du technicien et urgence. « Personne sur place ? » une seule fois, après la dernière personne à appeler. `prefix`, `door`. #}
+{% for contact in intervention.contacts %}
+  {% if forloop.last %}{% include "interventions/field/_call_card.html" with number=forloop.counter card_id=prefix label=contact|contact_label person=contact.person %}{% else %}{% include "interventions/field/_call_card.html" with number=forloop.counter card_id=prefix label=contact|contact_label person=contact.person door="" %}{% endif %}
+{% endfor %}

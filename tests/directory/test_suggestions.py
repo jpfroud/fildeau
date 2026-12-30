@@ -213,6 +213,8 @@ def test_every_field_with_suggestions_follows_the_same_shape():
     ligne est une « suggestion ». Un champ écrit autrement perdrait le clavier sans un mot."""
     pages = {path: path.read_text(encoding="utf-8") for path in Path("apps").rglob("*.html")}
     written = "\n".join(pages.values())
+    # Les contacts sur place partagent un gabarit, qui reçoit leur préfixe (D-872).
+    written = written.replace("{{ picker.prefix }}", "contact")
     fields = set(re.findall(r'<input[^>]*hx-target="#(suggest-[^"]+)"', written))
     assert {"suggest-building", "suggest-contact", "suggest-location"} <= fields
     for name in fields:

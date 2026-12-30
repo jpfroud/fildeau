@@ -11,6 +11,7 @@ urlpatterns = [
     path("bons/", views.inbox, name="inbox"),
     path("bons/deposer/", views.upload, name="upload"),
     path("bons/<int:pk>/", views.detail, name="detail"),
+    path("bons/<int:pk>/contact/", views.contact, name="contact"),
     path("bons/<int:pk>/fichier/", views.order_file, name="file"),
     path("bons/<int:pk>/creer-la-demande/", views.create_request, name="create_request"),
     path("bons/<int:pk>/adresse/<int:rank>/", views.choose_address, name="choose_address"),

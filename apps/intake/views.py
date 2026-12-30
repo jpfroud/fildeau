@@ -22,6 +22,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.middleware import content_security_policy
 from apps.core.policies import access_policy
+from apps.core.seen import locked
 from apps.directory import pickers
 from apps.interventions import tracking
 from apps.interventions.access import interventions_visible_to
@@ -33,7 +34,7 @@ from . import homes, offered, proposals, rows, second, services, titles
 from .already import already, of_an_older_request
 from .body import KEPT
 from .candidates import candidates, nearby
-from .forms import REPLACE, AttachForm, DismissForm, OtherDocumentsForm, UploadForm
+from .forms import REPLACE, AttachForm, ContactForm, DismissForm, OtherDocumentsForm, UploadForm
 from .models import (
     MAILBOX_DOWN,
     MAILBOX_OFF,
@@ -194,6 +195,10 @@ def upload(request):
 @require_GET
 def detail(request, pk):
     """Fichier, provenance, propositions, doublon et actions possibles (FR-015)."""
+    return _detail_page(request, pk)
+
+
+def _detail_page(request, pk, contact_form=None):
     order = get_object_or_404(_orders().with_duplicates(), pk=pk)
     proposals.recognise(order)
     duplicate = None
@@ -209,8 +214,27 @@ def detail(request, pk):
         "offers": offered.offers(order) if order.is_open else [],
         "nearby": nearby(request.user, order),
         "together": order.from_same_email(),
+        "contact_form": contact_form or ContactForm(order=order),
     }
     return render(request, "intake/detail.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def contact(request, pk):
+    """« Contact avec le client » (D-870) : enregistré quel que soit l'état du bon ; refusé, la
+    fiche revient avec la saisie. L'adresse ouverte seule (page rechargée) mène à la fiche."""
+    here = reverse("intake:detail", args=[pk])
+    order = locked(request, _orders(), pk=pk)
+    if request.method == "GET":
+        return redirect(here)
+    form = ContactForm(request.POST, order=order)
+    form.latest_url = here
+    if not form.is_valid():
+        return _detail_page(request, pk, form)
+    services.note_contact(order, form.cleaned_data, actor=request.user)
+    messages.success(request, "Contact avec le client enregistré.")
+    return redirect(here)
 
 
 # Le fichier d'un bon peut s'afficher dans une page de Fildeau, et d'aucun autre site (D-594).

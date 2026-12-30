@@ -23,6 +23,9 @@ Quatre demandes du client, réunies sur la branche `retours-client-29-12` ; inst
 - **Préproduction bloquée le 29.12** (run 52544870464, `step=fictitious`, rien de changé) : quatre comptes ajoutés par le client, sans « .demo ». JP enlève la règle (D-869) ; ses essais restent. Étape `files` à refaire sur le serveur avant la mise en ligne.
 - **CI de nuit rouge depuis le 26.12** : la semaine à cheval sur deux années débordait sur deux écrans, corrigés ; trois tests dépendaient du jour de la semaine, corrigés.
 
+- **Relevé du 29.12.2026** : la préproduction a reçu `4e8a7822` (PR 94 ; run 52567804426, 18 parcours réussis, données des testeurs intactes). La production attend le feu vert de JP.
+- **Contact avec le client (D-870)**, demande du 30.12.2026, branche `contact-client-bon` : sur la fiche d'un bon, « Contact sans réponse le », « Message laissé le » et une note ; mention dans la liste, encadré sur la fiche de l'intervention (bureau seulement). Migration `intake.0007`, d'ajout. Spec 009, FR-032 à FR-035 ; TM-162.
+
 Relevé du 24.12.2026 : PR 89 (préproduction sans code) installée en préproduction, sa production attendait le feu vert de JP ; données d'essai de la production remises à zéro une seule fois, avec l'accord explicite de JP, après une sauvegarde vérifiée.
 
 ## Règle du dépôt public

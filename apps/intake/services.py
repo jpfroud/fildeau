@@ -535,13 +535,15 @@ def _move_files(
 # Colonnes d'une demande sortie d'un e-mail qui en écrit plusieurs : ce qui dit d'où elle vient.
 _ORIGIN = ("source", "received_at", "sender", "sender_name", "subject", "sent_at", "problem")
 _ORIGIN += ("content_type", "size", "original_name", "uploaded_by")
+# « Contact avec le client » (D-870).
+CONTACT = ("no_answer_on", "message_left_on", "contact_note")
 
 
 def _taken_out(order: ReceivedOrder, rank: int, number: str) -> ReceivedOrder:
     """Une des demandes d'un e-mail, sortie de lui pour devenir son intervention (R04-7, D-752) :
-    un bon à elle, avec une copie des photos. L'e-mail reste à traiter, avec son texte ; il
-    propose maintenant la demande suivante."""
-    values = {name: getattr(order, name) for name in _ORIGIN}
+    un bon à elle, avec une copie des photos et du contact déjà noté avec le client (D-870).
+    L'e-mail reste à traiter, avec son texte ; il propose maintenant la demande suivante."""
+    values = {name: getattr(order, name) for name in (*_ORIGIN, *CONTACT)}
     part = ReceivedOrder(**values)
     offered.choose(order, rank)
     for name in ("requester", "from", "reference", "street", "number", "postal_code", "city"):
@@ -907,6 +909,38 @@ def delete(order: ReceivedOrder, *, actor) -> None:
     )
     order.delete()
     transaction.on_commit(lambda: [default_storage.delete(name) for name in files])
+
+
+def note_contact(order: ReceivedOrder, values: dict, *, actor) -> None:
+    """« Contact avec le client » (D-870), dans tous les états du bon ; ``order`` est déjà sous
+    verrou (``apps/core/seen.locked``). Le journal garde les dates, jamais le texte de la note."""
+    before = _contact_told(order)
+    changed = [name for name in CONTACT if getattr(order, name) != values[name]]
+    if not changed:
+        return
+    for name in changed:
+        setattr(order, name, values[name])
+    order.save(update_fields=changed)
+    record(
+        "bon.contact",
+        actor=actor,
+        object_type=OBJECT_TYPE,
+        object_id=order.pk,
+        old_value=before,
+        new_value=_contact_told(order) + (" (note changée)" if "contact_note" in changed else ""),
+    )
+
+
+def _contact_told(order: ReceivedOrder) -> str:
+    said = [
+        f"{label} le {day:%d.%m.%Y}"
+        for label, day in (
+            ("sans réponse", order.no_answer_on),
+            ("message laissé", order.message_left_on),
+        )
+        if day
+    ]
+    return ", ".join(said) or "aucune date"
 
 
 def is_known_email(message_key: str) -> bool:

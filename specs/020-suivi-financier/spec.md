@@ -210,6 +210,7 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - **FR-028** (R35-1): La liste des chantiers et la tête d'« À facturer » DOIVENT dire au bureau et à la Direction combien de travaux supplémentaires attendent leur décision, chantier par chantier, sans ouvrir la fiche ; jamais au terrain ni à un sous-traitant *(D-805, 23.12.2026)*.
 - **FR-029** (R35-2, précise FR-006): Quand son auteur ne peut plus retirer un travail supplémentaire, sa ligne DOIT lui dire « Demandez au bureau pour le retirer. », sans dire l'état ni la décision du bureau.
 - **FR-030** (R37-3, précise FR-017): Le coût horaire est un seul montant, sans date (D-334) : l'onglet DOIT dire « Ce coût vaut pour tous les chantiers, aussi ceux déjà facturés. », et un autre montant DOIT poser d'abord la question, avec l'ancien et le nouveau montant et la même phrase ; rien n'est enregistré avant la réponse. Le premier montant et un montant inchangé ne posent pas de question.
+- **FR-031** (D-871, demande du client du 30.12.2026) : « Ajouter un acompte », la carte « Suivi financier » (près d'« Ajouter un acompte ») et la carte « Facture » d'un chantier terminé pas encore facturé DOIVENT mener à la page « Nouvelle facture » de bexio, comme « À facturer » (spec 022, FR-009a) : un autre onglet, rien d'envoyé ni prérempli. Sur l'écran d'acompte, le lien est hors du formulaire : la saisie reste. Bureau et Direction seulement.
 
 ### Key Entities *(include if feature involves data)*
 

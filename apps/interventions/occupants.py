@@ -40,21 +40,22 @@ def _kept(contact, noted: Occupancy) -> dict:
     }
 
 
+def living_contact(intervention):
+    """Le premier contact sur place noté « Occupant », s'il y en a un (D-872)."""
+    roles = (one.person for one in intervention.contacts if one.role == ContactRole.OCCUPANT)
+    return next(roles, None)
+
+
 def still_noted(intervention) -> Occupancy | None:
     """L'occupant du jour que le contact de cette demande contredit, s'il y en a un."""
-    location, contact = intervention.location, intervention.onsite_contact
-    if (
-        contact is None
-        or intervention.onsite_contact_role != ContactRole.OCCUPANT
-        or intervention.status not in PLANNABLE
-        or not location.is_logement
-    ):
+    location, contact = intervention.location, living_contact(intervention)
+    if contact is None or intervention.status not in PLANNABLE or not location.is_logement:
         return None
     noted = directory.current_occupancy(location)
     if (
         noted is None
-        # La même personne, parfois en deux fiches.
-        or noted.person.name_key == contact.name_key
+        # Un des contacts, parfois en deux fiches : il habite toujours là, l'autre avec lui.
+        or noted.person.name_key in {one.person.name_key for one in intervention.contacts}
         # Arrivé depuis la demande : c'est elle qui date, pas le répertoire.
         or noted.start_date > received_on(intervention)
         # Le contact a déjà sa ligne dans ce logement : il en est parti, ou il est annoncé.
@@ -67,11 +68,12 @@ def still_noted(intervention) -> Occupancy | None:
 
 def seen(intervention, noted: Occupancy) -> str:
     """Ce que la page montrait : une réponse à une autre question n'enregistre rien."""
-    return f"{intervention.onsite_contact_id}-{noted.pk}"
+    return f"{living_contact(intervention).pk}-{noted.pk}"
 
 
 def leave(intervention, noted: Occupancy, *, actor) -> None:
-    record(**_kept(intervention.onsite_contact, noted), actor=actor, new_value=intervention.number)
+    kept = _kept(living_contact(intervention), noted)
+    record(**kept, actor=actor, new_value=intervention.number)
 
 
 class MovedInForm(forms.Form):
@@ -103,6 +105,7 @@ def question(intervention, form: MovedInForm | None = None) -> dict:
     initial = {"start_date": received_on(intervention)}
     return {
         "noted": noted,
+        "living_contact": living_contact(intervention),
         "noted_seen": seen(intervention, noted),
         "moved_form": form or MovedInForm(location=intervention.location, initial=initial),
     }

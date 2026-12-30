@@ -1,5 +1,7 @@
 """Demandes d'intervention (FR-021, FR-030, FR-047), compteur des numéros et planning (US3)."""
 
+from dataclasses import dataclass
+
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
@@ -92,6 +94,18 @@ class ContactRole(models.TextChoices):
     OCCUPANT = "occupant", "Occupant"
     CONCIERGE = "concierge", "Concierge"
     AUTRE = "autre", "Autre"
+
+
+@dataclass(frozen=True)
+class SiteContact:
+    """Un contact sur place, le premier ou un suivant : la personne et son rôle."""
+
+    person: Person
+    role: str
+
+    @property
+    def role_label(self) -> str:
+        return str(dict(ContactRole.choices).get(self.role, ""))
 
 
 class InterventionCounter(models.Model):
@@ -374,6 +388,25 @@ class Intervention(models.Model):
         return self.get_status_display()
 
     @property
+    def contacts(self) -> list[SiteContact]:
+        """Tous les contacts sur place, le premier d'abord, jamais deux fois la même personne. La
+        version d'avant peut changer le premier sans connaître les suivants (D-071)."""
+        found = []
+        if self.onsite_contact is not None:
+            found.append(SiteContact(self.onsite_contact, self.onsite_contact_role))
+        found += [
+            SiteContact(more.person, more.role)
+            for more in self.more_contacts.all()
+            if more.person_id != self.onsite_contact_id
+        ]
+        return found
+
+    @property
+    def contact_ids(self) -> set[int]:
+        ids = {self.onsite_contact_id, *(more.person_id for more in self.more_contacts.all())}
+        return ids - {None}
+
+    @property
     def field_label(self) -> str:
         """Pastille des écrans du téléphone : « À réaliser » pour une intervention planifiée,
         comme la fiche de la maquette (s1-08, D-148) ; sinon le statut du terrain."""
@@ -535,6 +568,49 @@ class Attachment(models.Model):
         ou photo JPEG jointe par le bureau (recette R10-13, D-765). Les autres pièces (un PDF,
         une image d'un autre format) gardent leur tuile à icône."""
         return self.content_type == "image/jpeg"
+
+
+class OnsiteContact(models.Model):
+    """Contact sur place en plus du premier (D-872), qui reste dans ``Intervention``.
+
+    Le premier garde ses colonnes : la version d'avant, encore en service pendant une mise en
+    ligne ou reprise par un retour arrière, le lit et l'écrit sans connaître cette table (D-071).
+    """
+
+    intervention = models.ForeignKey(
+        Intervention,
+        verbose_name="intervention",
+        on_delete=models.PROTECT,
+        related_name="more_contacts",
+    )
+    person = models.ForeignKey(
+        Person, verbose_name="personne", on_delete=models.PROTECT, related_name="more_contacts+"
+    )
+    role = models.CharField(
+        "rôle", max_length=20, choices=ContactRole.choices, default=ContactRole.AUTRE
+    )
+    position = models.PositiveSmallIntegerField("ordre")
+
+    class Meta:
+        # Lu tel quel sous « Supprimer cette fiche » : « 2 contacts sur place s'y rattachent ».
+        verbose_name = "contact sur place"
+        verbose_name_plural = "contacts sur place"
+        ordering = ["position"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["intervention", "person"], name="interventions_onsitecontact_person_once"
+            ),
+            models.UniqueConstraint(
+                fields=["intervention", "position"], name="interventions_onsitecontact_position"
+            ),
+            models.CheckConstraint(
+                condition=Q(role__in=ContactRole.values),
+                name="interventions_onsitecontact_role_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.intervention} : {self.person}"
 
 
 class Assignment(models.Model):

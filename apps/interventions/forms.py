@@ -4,6 +4,8 @@ Chaque élément du répertoire est soit choisi dans les propositions (identifia
 il est alors repris s'il est déjà connu, ou créé à l'enregistrement (D-023 à D-025).
 """
 
+from dataclasses import dataclass
+
 from django import forms
 from django.core.exceptions import ValidationError
 
@@ -122,7 +124,48 @@ class DirectoryChoices:
         )
 
 
-class RequestForm(DirectoryChoices, forms.Form):
+def _role_field(label: str) -> forms.ChoiceField:
+    return forms.ChoiceField(
+        label=label,
+        required=False,
+        choices=ContactRole.choices,
+        # Trois mots courts, à la suite même au téléphone (spéc. 023, D-468).
+        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
+    )
+
+
+@dataclass(frozen=True)
+class WrittenContact:
+    """Un contact sur place après le premier, tel que le formulaire l'a reçu (D-872)."""
+
+    person: Person | None
+    name: str
+    phone: str
+    role: str
+
+
+def _more_contact_fields() -> dict:
+    fields: dict = {}
+    for number, prefix in enumerate(pickers.MORE_CONTACTS, start=2):
+        fields |= {
+            f"{prefix}_id": forms.IntegerField(required=False, min_value=1),
+            f"{prefix}_name": forms.CharField(required=False, max_length=200),
+            f"{prefix}_phone": PhoneField(required=False, max_length=50),
+            f"{prefix}_role": _role_field(f"Rôle du contact {number}"),
+            f"{prefix}_remove": forms.BooleanField(required=False),
+        }
+    return fields
+
+
+# Les contacts suivants (D-872) : mêmes champs que le premier, sous leur propre préfixe.
+MoreContacts = type("MoreContacts", (forms.Form,), _more_contact_fields())
+SAME_CONTACT = (
+    "Cette personne est déjà dans les contacts sur place. Si c'est quelqu'un d'autre du même nom, "
+    "ajoutez son prénom."
+)
+
+
+class RequestForm(DirectoryChoices, MoreContacts):
     optional_fields = ("subject", "work_order_ref")
     requester_id = forms.IntegerField(required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
@@ -143,13 +186,7 @@ class RequestForm(DirectoryChoices, forms.Form):
     contact_id = forms.IntegerField(required=False, min_value=1)
     contact_name = forms.CharField(required=False, max_length=200)
     contact_phone = PhoneField(required=False, max_length=50)
-    contact_role = forms.ChoiceField(
-        label="Rôle du contact",
-        required=False,
-        choices=ContactRole.choices,
-        # Trois mots courts, à la suite même au téléphone (spéc. 023, D-468).
-        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
-    )
+    contact_role = _role_field("Rôle du contact")
     # Concierge de l'immeuble (spéc. 023, FR-025, D-616) : même sélecteur que le contact.
     concierge_id = forms.IntegerField(required=False, min_value=1)
     concierge_name = forms.CharField(required=False, max_length=200)
@@ -197,6 +234,8 @@ class RequestForm(DirectoryChoices, forms.Form):
     INITIAL = {
         "location_kind": LocationKind.LOGEMENT,
         "contact_role": ContactRole.OCCUPANT,
+        # Un contact de plus n'habite pas là d'office : le bureau le dit (D-872).
+        **{f"{prefix}_role": ContactRole.AUTRE for prefix in pickers.MORE_CONTACTS},
         "priority": Priority.NORMAL,
     }
 
@@ -205,6 +244,7 @@ class RequestForm(DirectoryChoices, forms.Form):
         self._clean_requester("requester", required=True)
         self._clean_place()
         self._clean_contact()
+        self._clean_more_contacts()
         self._clean_concierge()
         self._clean_requester("invoice", required=False)
         return cleaned
@@ -252,6 +292,52 @@ class RequestForm(DirectoryChoices, forms.Form):
         if not normalize.text(data.get("contact_name")):
             data["contact_name"] = ""
 
+    def _first_contact(self) -> tuple[Person | None, str]:
+        """La personne choisie pour le premier contact, et le nom écrit ou celui du demandeur."""
+        data = self.cleaned_data
+        if not data.get("contact_is_requester"):
+            return data["contact"], data["contact_name"]
+        requester, person = data.get("requester"), data["contact"]
+        name = requester.name if requester else data.get("requester_name", "")
+        # La fiche déjà choisie, au même nom : ``requester_on_site`` la reprendra.
+        same = person is not None and person.name_key == normalize.name_key(name)
+        return (person if same else None), name
+
+    def _clean_more_contacts(self) -> None:
+        data = self.cleaned_data
+        found, before = [], [self._first_contact()]
+        for prefix in pickers.MORE_CONTACTS:
+            if data.get(f"{prefix}_remove"):
+                # Retiré : ce que la case cache ne compte plus, ses erreurs non plus.
+                for name in ("id", "name", "phone", "role"):
+                    self.errors.pop(f"{prefix}_{name}", None)
+                continue
+            person = self._existing(Person.objects, f"{prefix}_id", "Ce contact")
+            name = data.get(f"{prefix}_name", "")
+            if not normalize.text(name):
+                name = ""
+            phone = data.get(f"{prefix}_phone", "")
+            if person is None and not name:
+                if phone:
+                    self.add_error(f"{prefix}_name", "Indiquez le nom de ce contact.")
+                continue
+            if any(self._same_contact((person, name), other) for other in before):
+                self.add_error(f"{prefix}_id" if person else f"{prefix}_name", SAME_CONTACT)
+            before.append((person, name))
+            role = data.get(f"{prefix}_role") or ContactRole.AUTRE
+            found.append(WrittenContact(person, name, phone, role))
+        data["more_contacts"] = found
+
+    @staticmethod
+    def _same_contact(one, other) -> bool:
+        """Deux personnes choisies : la même fiche. Un nom écrit : le même nom, car le répertoire
+        reprendrait la même fiche (D-023) et perdrait l'autre numéro."""
+        (person, name), (former, former_name) = one, other
+        if person and former:
+            return person.pk == former.pk
+        key = normalize.name_key(person.name if person else name)
+        return bool(key) and key == normalize.name_key(former.name if former else former_name)
+
     def _clean_concierge(self) -> None:
         data = self.cleaned_data
         data["concierge"] = self._existing(Person.objects, "concierge_id", "Ce concierge")
@@ -259,6 +345,34 @@ class RequestForm(DirectoryChoices, forms.Form):
             data["concierge_name"] = ""
 
     # Sélecteurs ----------------------------------------------------------------------------
+
+    def _contact_picker(self, prefix: str):
+        return pickers.person_picker(
+            prefix,
+            selected=self._chosen(Person.objects, f"{prefix}_id"),
+            values={name: self._submitted(f"{prefix}_{name}") for name in ("name", "phone")},
+            errors=self._picker_errors(
+                **{name: f"{prefix}_{name}" for name in ("id", "name", "phone")}
+            ),
+        )
+
+    def _more_pickers(self) -> list[dict]:
+        """Les contacts suivants, l'un dans l'autre : ouverts jusqu'au dernier rempli, le prochain
+        derrière « Ajouter un contact » (D-872)."""
+        rows = [
+            {
+                "number": number,
+                "picker": self._contact_picker(prefix),
+                "role": self[f"{prefix}_role"],
+                "remove": self[f"{prefix}_remove"],
+            }
+            for number, prefix in enumerate(pickers.MORE_CONTACTS, start=2)
+        ]
+        is_open = False
+        for row in reversed(rows):
+            is_open = is_open or row["picker"].filled
+            row["open"] = is_open
+        return rows
 
     def pickers(self) -> dict:
         """État des sélecteurs pour l'affichage : choisis, saisis, avec leurs erreurs."""
@@ -269,14 +383,7 @@ class RequestForm(DirectoryChoices, forms.Form):
         if location and building and location.building_id != building.pk:
             location = None
         requester = self._requester_picker("requester")
-        contact = pickers.contact_picker(
-            selected=self._chosen(Person.objects, "contact_id"),
-            values={
-                "name": self._submitted("contact_name"),
-                "phone": self._submitted("contact_phone"),
-            },
-            errors=self._picker_errors(id="contact_id", name="contact_name", phone="contact_phone"),
-        )
+        contact = self._contact_picker("contact")
         return {
             "requester": requester,
             # La régie de l'immeuble, proposée tant que « Demandeur » est vide (R09-7, D-740).
@@ -302,6 +409,7 @@ class RequestForm(DirectoryChoices, forms.Form):
             ),
             "same": pickers.SamePerson(self._same_person(requester, contact), requester.who),
             "contact": contact,
+            "more_contacts": self._more_pickers(),
             "concierge": pickers.person_picker(
                 "concierge",
                 selected=self._concierge(building),
@@ -343,7 +451,12 @@ class RequestUpdateForm(RequestForm):
 
     @staticmethod
     def initial_for(intervention) -> dict:
-        return {
+        contacts = intervention.contacts
+        first = contacts[0] if contacts else None
+        initial = dict(RequestForm.INITIAL)
+        for prefix, contact in zip(pickers.MORE_CONTACTS, contacts[1:], strict=False):
+            initial |= {f"{prefix}_id": contact.person.pk, f"{prefix}_role": contact.role}
+        return initial | {
             "requester_id": intervention.requester_id,
             "invoice_id": intervention.invoice_recipient_id,
             "building_id": intervention.location.building_id,
@@ -351,10 +464,10 @@ class RequestUpdateForm(RequestForm):
             "location_kind": intervention.location.kind,
             # Jamais cochée d'avance ici : corriger autre chose n'ajoute pas un contact (D-735).
             "contact_is_requester": directory.is_requester(
-                intervention.onsite_contact, intervention.requester
+                first.person if first else None, intervention.requester
             ),
-            "contact_id": intervention.onsite_contact_id,
-            "contact_role": intervention.onsite_contact_role or ContactRole.OCCUPANT,
+            "contact_id": first.person.pk if first else None,
+            "contact_role": (first.role if first else "") or ContactRole.OCCUPANT,
             "subject": intervention.subject,
             "description": intervention.description,
             "priority": intervention.priority,

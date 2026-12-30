@@ -188,6 +188,10 @@ Le client énumère, pour une nouvelle intervention, « type, priorité, régie,
 - **FR-030**: « Étage » et « N° ou nom du logement » DOIVENT être facultatifs, avec « Une maison : laissez vide. » dessous ; vides, le lieu est l'adresse seule (« Nouvelle intervention », sa modification, un bon reçu, un entretien). « Emplacement » reste demandé pour une partie commune (R05-2, D-737).
 - **FR-031**: Dans un champ à propositions, les flèches DOIVENT aller dans la liste, Entrée prendre la ligne choisie sans jamais envoyer la page, Échap fermer ; la liste se ferme quand un autre champ est atteint et revient avec le sien (P43-3, R05-7, R05-8, D-740).
 - **FR-032**: Une proposition DOIT dire qui et où : chaque lieu connu d'un immeuble avec son occupant du jour, une personne avec sa rue puis son logement, un ancien occupant et un futur avec leur date. Ouverte depuis un logement, la page DOIT remplir l'occupant du jour ; la régie de l'immeuble DOIT être proposée sous « Demandeur » vide, jamais choisie d'office (D-740).
+- **FR-033** (D-872, demande du client du 30.12.2026) : « Contact sur place » DOIT accepter cinq contacts au plus, chacun avec nom, téléphone et rôle (« Autre » d'avance à partir du deuxième, qui n'habite donc pas là d'office). Un seul au départ, le suivant derrière « Ajouter un contact » ; ceux déjà remplis s'affichent. Chacun a les propositions et les règles du premier (FR-025, FR-031, FR-032). « Retirer » cache un contact, l'enregistrement l'oublie ; sans premier contact, le suivant prend sa place. Utilisable sans script. Vaut pour « Nouvelle intervention », sa modification et un bon reçu ; ni un chantier ni un entretien ne changent.
+- **FR-034** : La même personne NE DOIT PAS être deux fois contact d'une intervention : la même fiche, ou un nom écrit déjà présent (le répertoire reprendrait la même fiche et perdrait le second numéro), est refusée sous son champ. Deux fiches de même nom, choisies au répertoire, restent permises.
+- **FR-035** : Les fiches du bureau et du technicien et la carte d'urgence DOIVENT montrer chaque contact avec son rôle et son téléphone, avec un « Appeler » par contact sur le terrain, aux conditions du premier (FR-027 ; rien dans une proposition encore ouverte) ; « À planifier » montre le premier et « + 2 ». La recherche, la fiche d'une personne, le journal (noms et rôles, jamais un numéro), l'effacement des coordonnées, la suppression d'une fiche et la question sur l'occupant encore noté (D-782) DOIVENT compter tous les contacts. Le concierge de l'immeuble ne s'affiche jamais une seconde fois (FR-026). Le rapport PDF et les exports ne nomment aucun contact, comme avant.
+- **FR-036** : Un bon rattaché qui nomme un des contacts NE DOIT rien changer ; sinon il remplace le premier après la question habituelle (D-747), les suivants restent. « Détacher » remet le premier d'avant ou, s'il n'y en avait pas, le suivant.
 
 ### Key Entities
 
@@ -200,7 +204,9 @@ Le client énumère, pour une nouvelle intervention, « type, priorité, régie,
 - **Immeuble** (existant) : gagne un concierge facultatif, une personne du répertoire (D-616).
 - **Bon reçu** (existant) : gagne le concierge proposé (nom, téléphone, provenance), effacé au traitement (D-618).
 
-Hors du concierge (FR-023, FR-024), cette spécification n'enregistre aucune donnée nouvelle.
+- **Contact sur place suivant** (nouveau, D-872) : une personne du répertoire, son rôle et son ordre sur une intervention ; le premier contact reste dans l'intervention.
+
+Hors du concierge (FR-023, FR-024) et des contacts suivants (FR-033), cette spécification n'enregistre aucune donnée nouvelle.
 
 ## Success Criteria *(mandatory)*
 

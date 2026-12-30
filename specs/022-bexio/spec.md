@@ -189,7 +189,7 @@ bexio peut être en panne, lent, en maintenance, refuser l'accès (jeton expiré
 - **FR-006**: L'onglet « bexio » DOIT montrer : relié ou non, nom du compte bexio, qui l'a relié et quand, dernière relecture réussie, dernier problème (date et explication en français), article de main-d'œuvre choisi.
 - **FR-007**: Les adresses de bexio (autorisation, jeton, API) DOIVENT être fixées dans le code ; aucune adresse de bexio ne vient d'une saisie, d'une réponse ou d'un réglage.
 - **FR-008**: La Direction DOIT pouvoir choisir l'article de main-d'œuvre parmi les articles de bexio, cherchés comme un contact (FR-010) ; sans article choisi, préparer un brouillon qui a des heures DOIT être refusé avec un message qui dit quoi faire.
-- **FR-009a** (D-865, retour du client) : « Facturer », sur « À facturer » (interventions et chantiers terminés), DOIT ouvrir la page « Nouvelle facture » de bexio dans un nouvel onglet, liaison activée ou non, sans aucune donnée dans l'adresse ; « Noter la facture », à côté, DOIT mener à la saisie de la référence. Bureau et Direction seulement. L'adresse exacte, une fois connecté, est à confirmer par le client.
+- **FR-009a** (D-865, retour du client) : « Facturer », sur « À facturer » (interventions et chantiers terminés) et sur les écrans d'un chantier (spec 020, FR-031, D-871), DOIT ouvrir la page « Nouvelle facture » de bexio dans un nouvel onglet, liaison activée ou non, sans aucune donnée dans l'adresse ; « Noter la facture », à côté, DOIT mener à la saisie de la référence. Bureau et Direction seulement. L'adresse exacte, une fois connecté, est à confirmer par le client.
 
 **Contacts**
 

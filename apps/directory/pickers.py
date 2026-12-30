@@ -8,7 +8,9 @@ les fragments HTMX (views_suggest) les partagent. Noms des champs envoyés :
 - immeuble : ``building_id``, ``street``, ``number``, ``postal_code``, ``city`` ;
 - lieu : ``location_id``, ``location_kind``, ``floor``, ``designation`` ;
 - contact sur place : ``contact_id``, ``contact_name``, ``contact_phone``, ou la case
-  ``contact_is_requester`` (« C'est le demandeur », D-735), qui les cache et les remplace.
+  ``contact_is_requester`` (« C'est le demandeur », D-735), qui les cache et les remplace ;
+- contacts suivants (D-872) : ``contact2_id``, ``contact2_name``, ``contact2_phone``, et ainsi de
+  suite jusqu'à ``MAX_CONTACTS``.
 """
 
 from dataclasses import dataclass, field
@@ -21,8 +23,12 @@ from .models import COMMON_PLACES, LocationKind, Occupancy, Requester, Requester
 from .services import current_occupants
 
 REQUESTER_PREFIXES = ("requester", "invoice")
-# Personnes : le contact sur place et le concierge de l'immeuble (demande A10, D-617).
-PERSON_PREFIXES = ("contact", "concierge")
+# Contacts sur place d'une intervention, le premier compris ; les suivants (D-872).
+MAX_CONTACTS = 5
+MORE_CONTACTS = tuple(f"contact{number}" for number in range(2, MAX_CONTACTS + 1))
+CONTACT_PREFIXES = ("contact", *MORE_CONTACTS)
+# Personnes : les contacts sur place et le concierge de l'immeuble (demande A10, D-617).
+PERSON_PREFIXES = (*CONTACT_PREFIXES, "concierge")
 OPTIONS_SHOWN = 8
 # Au-delà, aucun identifiant de la base (entier sur 64 bits) : inutile de le convertir.
 MAX_ID_DIGITS = 18
@@ -32,7 +38,7 @@ _TEMPLATES = {
     "invoice": "directory/pickers/requester.html",
     "building": "directory/pickers/building.html",
     "location": "directory/pickers/location.html",
-    "contact": "directory/pickers/contact.html",
+    **dict.fromkeys(CONTACT_PREFIXES, "directory/pickers/contact.html"),
     "concierge": "directory/pickers/concierge.html",
 }
 # Type d'élément du répertoire dans les adresses des fragments (contracts/routes.md).
@@ -41,7 +47,7 @@ KINDS = {
     "invoice": "demandeurs",
     "building": "immeubles",
     "location": "lieux",
-    "contact": "personnes",
+    **dict.fromkeys(CONTACT_PREFIXES, "personnes"),
     "concierge": "personnes",
 }
 
@@ -111,8 +117,9 @@ def _lives(rows: list[Occupancy], location, today) -> str:
 def choose_url(prefix: str) -> str:
     """Adresse qui remplit le sélecteur avec l'élément choisi (identifiant ajouté à la fin)."""
     url = reverse("directory:choose", args=[KINDS[prefix]])
-    # Le contact garde son adresse sans préfixe (pages ouvertes avant une mise en ligne, D-071).
-    if prefix in REQUESTER_PREFIXES or prefix == "concierge":
+    # Le premier contact garde son adresse sans préfixe (pages ouvertes avant une mise en ligne,
+    # D-071).
+    if prefix in REQUESTER_PREFIXES or (prefix in PERSON_PREFIXES and prefix != "contact"):
         return f"{url}?prefixe={prefix}&id="
     return f"{url}?id="
 
@@ -134,6 +141,16 @@ class Picker:
     @property
     def choose_url(self) -> str:
         return choose_url(self.prefix)
+
+    @property
+    def change_url(self) -> str:
+        """« Changer » : le même sélecteur, vide."""
+        return self.choose_url.removesuffix("id=").rstrip("?&")
+
+    @property
+    def suggest_url(self) -> str:
+        url = reverse("directory:suggest", args=[KINDS[self.prefix]])
+        return url if self.prefix == "contact" else f"{url}?prefixe={self.prefix}"
 
     @property
     def requester_kinds(self):

@@ -9,12 +9,14 @@ from datetime import date, datetime, time
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.audit import record
 from apps.core.seen import reopen
+from apps.directory import normalize
 from apps.directory import services as directory
-from apps.directory.models import RequesterKind
+from apps.directory.models import Person, RequesterKind
 
 from . import absences, extensions, planning
 from .access import check_office
@@ -26,6 +28,7 @@ from .models import (
     Intervention,
     InterventionCounter,
     Kind,
+    OnsiteContact,
     Priority,
     Status,
 )
@@ -104,6 +107,7 @@ def create_intervention(
     priority=Priority.NORMAL,
     onsite_contact=None,
     onsite_contact_role="",
+    more_contacts=(),
     invoice_recipient=None,
     work_order_ref="",
     subject="",
@@ -129,6 +133,7 @@ def create_intervention(
         due_date=due_date,
         created_by=actor,
     )
+    _keep_more(intervention, more_contacts)
     record(
         "intervention.create",
         actor=None if by_system else actor,
@@ -141,8 +146,52 @@ def create_intervention(
 
 def _known_contacts(location):
     """Les contacts des demandes de cet immeuble, repris avant de créer une personne (D-023)."""
-    found = Intervention.objects.filter(location__building=location.building)
-    return found.values("onsite_contact")
+    building = location.building
+    first = Intervention.objects.filter(location__building=building).values("onsite_contact")
+    others = OnsiteContact.objects.filter(intervention__location__building=building)
+    known = Q(pk__in=first) | Q(pk__in=others.values("person"))
+    return Person.objects.filter(known).values("pk")
+
+
+# Contacts sur place après le premier (D-872) : des couples (personne, rôle), dans l'ordre.
+
+
+def _more(intervention) -> list[tuple]:
+    return [
+        (more.person, more.role) for more in intervention.more_contacts.select_related("person")
+    ]
+
+
+def _keep_more(intervention, contacts) -> None:
+    """Les contacts suivants d'une intervention verrouillée, ou qui vient d'être créée."""
+    intervention.more_contacts.all().delete()
+    OnsiteContact.objects.bulk_create(
+        OnsiteContact(intervention=intervention, person=person, role=role, position=position)
+        for position, (person, role) in enumerate(contacts, start=2)
+    )
+
+
+def _more_text(contacts) -> str:
+    return ", ".join(f"{person.name} ({ContactRole(role).label})" for person, role in contacts)
+
+
+def _change_more(current, before: list[tuple], after: list[tuple], actor) -> None:
+    """Contacts suivants changés, avec leur ligne au journal, comme le premier (FR-044)."""
+    _keep_more(current, after)
+    record(
+        "intervention.update",
+        actor=actor,
+        object_type="intervention",
+        object_id=current.pk,
+        field="more_contacts",
+        old_value=_more_text(before),
+        new_value=_more_text(after),
+    )
+
+
+def _once(contacts) -> list[tuple]:
+    """Jamais deux fois la même personne : sa première place, avec son rôle, reste."""
+    return list({person.pk: (person, role) for person, role in reversed(contacts)}.values())[::-1]
 
 
 @transaction.atomic
@@ -194,7 +243,6 @@ def create_closed_intervention(
 def _contact(data: dict, requester, location, actor):
     """Contact choisi, ou repris parmi les occupants du lieu et les contacts de l'immeuble ; avec
     « C'est le demandeur » (D-735), la personne du demandeur, sans l'écrire deux fois."""
-    known = _known_contacts(location)
     if data.get("contact_is_requester"):
         return directory.requester_on_site(
             requester,
@@ -202,20 +250,36 @@ def _contact(data: dict, requester, location, actor):
             phone="" if data["requester"] else data["requester_phone"],
             chosen=data["contact"],
             location=location,
-            also_known=known,
+            also_known=_known_contacts(location),
             actor=actor,
         )
-    if data["contact"] is not None:
-        return data["contact"]
-    if not data["contact_name"]:
-        return None
+    return _written_contact(
+        data["contact"], data["contact_name"], data["contact_phone"], location, actor
+    )
+
+
+def _written_contact(chosen, name: str, phone: str, location, actor):
+    """La personne choisie, sinon celle écrite, reprise ou créée ; rien si rien n'est écrit."""
+    if chosen is not None or not name:
+        return chosen
     return directory.find_or_create_person(
-        name=data["contact_name"],
-        phone=data["contact_phone"],
+        name=name,
+        phone=phone,
         location=location,
-        also_known=known,
+        also_known=_known_contacts(location),
         actor=actor,
     )[0]
+
+
+def _contacts(data: dict, requester, location, actor) -> list[tuple]:
+    """Contacts sur place dans l'ordre du formulaire (D-872). Sans premier contact, le suivant
+    prend sa place."""
+    found = [(_contact(data, requester, location, actor), data["contact_role"])]
+    found += [
+        (_written_contact(more.person, more.name, more.phone, location, actor), more.role)
+        for more in data.get("more_contacts", ())
+    ]
+    return _once([(person, role or ContactRole.AUTRE) for person, role in found if person])
 
 
 def resolve_parties(data: dict, *, actor) -> dict:
@@ -255,13 +319,15 @@ def resolve_parties(data: dict, *, actor) -> dict:
             designation=data["designation"],
             actor=actor,
         )[0]
-    contact = _contact(data, requester, location, actor)
-    role = (data["contact_role"] or ContactRole.AUTRE) if contact else ""
-    if contact and role == ContactRole.OCCUPANT:
-        # Logement sans occupant : le contact « occupant » le devient (D-024).
-        directory.occupy_if_vacant(
-            location=location, person=contact, start_date=timezone.localdate(), actor=actor
-        )
+    contacts = _contacts(data, requester, location, actor)
+    for person, role in contacts:
+        if role == ContactRole.OCCUPANT:
+            # Logement sans occupant : le contact « occupant » le devient (D-024).
+            directory.occupy_if_vacant(
+                location=location, person=person, start_date=timezone.localdate(), actor=actor
+            )
+            break
+    contact, contact_role = contacts[0] if contacts else (None, "")
     invoice = data["invoice"]
     if invoice is None and data["invoice_name"]:
         invoice = directory.find_or_create_requester(
@@ -275,24 +341,26 @@ def resolve_parties(data: dict, *, actor) -> dict:
         "requester": requester,
         "location": location,
         "onsite_contact": contact,
-        "onsite_contact_role": role,
+        "onsite_contact_role": contact_role,
+        "more_contacts": contacts[1:],
         "invoice_recipient": None if invoice == requester else invoice,
     }
 
 
 def keep_concierge(data: dict, parties: dict, *, actor) -> bool:
     """Concierge de l'immeuble (spéc. 023, FR-025, D-616) : celui du formulaire, sinon le
-    contact enregistré avec le rôle « Concierge » si l'immeuble n'en a pas. Un champ vide ne le
-    retire pas : cela se fait dans « Modifier l'immeuble ». Vrai si l'immeuble a changé."""
+    premier contact enregistré avec le rôle « Concierge » si l'immeuble n'en a pas. Un champ vide ne
+    le retire pas : cela se fait dans « Modifier l'immeuble ». Vrai si l'immeuble a changé."""
     building = parties["location"].building
     person, name = data.get("concierge"), data.get("concierge_name", "")
     if person is None and not name:
-        contact = parties["onsite_contact"]
-        if contact is None or building.concierge_id:
+        if building.concierge_id:
             return False
-        if parties["onsite_contact_role"] != ContactRole.CONCIERGE:
+        first = (parties["onsite_contact"], parties["onsite_contact_role"])
+        contacts = [first, *parties["more_contacts"]]
+        person = next((one for one, role in contacts if role == ContactRole.CONCIERGE), None)
+        if person is None:
             return False
-        person = contact
     return directory.set_concierge(
         building, actor=actor, person=person, name=name, phone=data.get("concierge_phone", "")
     )
@@ -328,8 +396,11 @@ def set_work_order_ref(intervention, reference: str, *, actor) -> bool:
 def set_onsite_contact(intervention, *, name: str, phone: str, role: str, actor):
     """Contact sur place écrit par un bon reçu plus tard (recette du 22.12.2026, R06-3, D-747) : la
     personne connue du lieu, sinon une nouvelle. Rend l'intervention relue ; le logement garde ses
-    occupants : « Détacher ce bon » défait tout ce que ce choix a fait."""
+    occupants : « Détacher ce bon » défait tout ce que ce choix a fait. Déjà un des contacts
+    suivants : rien ne change ; sinon ils restent (D-872)."""
     current = Intervention.objects.select_for_update().get(pk=intervention.pk)
+    if any(one.name_key == normalize.name_key(name) for one, _ in _more(current)):
+        return current
     data = {"contact": None, "contact_name": name, "contact_phone": phone}
     person = _contact(data, current.requester, current.location, actor)
     if person is not None and person.pk != current.onsite_contact_id:
@@ -352,7 +423,14 @@ def take_back(intervention, *, reference=("", ""), contact=(None, None, ""), act
         changes["work_order_ref"] = before
     person, former, role = contact
     if person is not None and current.onsite_contact_id == person.pk:
+        more = _more(current)
+        # Sans contact d'avant, le suivant prend sa place ; celui d'avant n'y est pas deux fois.
+        if former is None and more:
+            former, role = more[0]
         changes |= {"onsite_contact": former, "onsite_contact_role": role if former else ""}
+        kept = [(one, its) for one, its in more if one != former]
+        if kept != more:
+            _change_more(current, more, kept, actor)
     if changes:
         _write(current, changes, actor)
     return list(changes)
@@ -389,9 +467,11 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
     if current.version != version:
         raise StaleVersionError(STALE)
     before = {name: getattr(current, name) for name in EDITABLE}
+    more_before = _more(current)
     changes = resolve_parties(data, actor=actor)
     # Le concierge est celui de l'immeuble : changé seul, la correction est tout de même faite.
     concierge = keep_concierge(data, changes, actor=actor)
+    more = changes.pop("more_contacts")
     changes.update(
         work_order_ref=data["work_order_ref"].strip(),
         subject=squeeze(data.get("subject", "")),
@@ -401,7 +481,7 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
     for name, value in changes.items():
         setattr(current, name, value)
     changed = [name for name in EDITABLE if getattr(current, name) != before[name]]
-    if not changed:
+    if not changed and more == more_before:
         return ["concierge"] if concierge else []
     current.version += 1
     current.save()
@@ -415,6 +495,9 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
             old_value=_shown(current, name, before[name]),
             new_value=_shown(current, name, getattr(current, name)),
         )
+    if more != more_before:
+        _change_more(current, more_before, more, actor)
+        changed.append("more_contacts")
     if "location" in changed and current.status in FIELD_OPEN:
         _tell_new_place(current, before["location"], actor)
     return changed

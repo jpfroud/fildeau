@@ -35,7 +35,7 @@
 
       {# Le contact, seulement pour qui voit déjà la fiche (l'urgence lui est envoyée ou il l'a prise) ; jamais pour une proposition encore ouverte (FR-026). #}
       {% if show_contact %}
-        {% include "interventions/field/_call_card.html" with card_id="urg-contact" label=intervention|contact_label person=intervention.onsite_contact %}
+        {% include "interventions/field/_contact_cards.html" with prefix="urg-contact" %}
       {% elif show_concierge %}
         {# Sans contact sur place, le concierge de l'immeuble (spéc. 023, FR-026), aux mêmes conditions que le contact. #}
         {% include "interventions/field/_call_card.html" with card_id="urg-concierge" label="Concierge" person=intervention.location.building.concierge %}

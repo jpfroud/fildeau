@@ -488,13 +488,21 @@ def choose_address(request, pk, rank):
     return render(request, "directory/pickers/fragment.html", context)
 
 
+def _already_later(read, intervention) -> bool:
+    """Le bon nomme un des contacts après le premier (D-872), « M. » ou non : rien à changer."""
+    first, *later = intervention.contacts or [None]
+    if first is None or same_name(read.name, first.person.name):
+        return False
+    return any(same_name(read.name, contact.person.name) for contact in later)
+
+
 def _contact_question(order, intervention):
     """L'intervention a un autre contact que celui du bon : les deux sont montrés, rien ne change
     sans un choix (R06-3). Rien à demander si le bon nomme la même personne."""
     read, person = services.read_contact(order), intervention.onsite_contact
     if read is None or person is None:
         return None
-    if same_name(read.name, person.name):
+    if same_name(read.name, person.name) or _already_later(read, intervention):
         return None
     return {"number": intervention.number, "person": person, "read": read}
 
@@ -515,6 +523,7 @@ def attach(request, pk):
         intervention = (
             interventions_visible_to(request.user)
             .select_related("onsite_contact")
+            .prefetch_related("more_contacts__person")
             .filter(number=data["demande"])
             .first()
         )
@@ -523,6 +532,8 @@ def attach(request, pk):
             form.add_error("demande", "Choisissez une intervention de la liste.")
         else:
             question = _contact_question(order, intervention) if contact else None
+            if contact and _already_later(contact, intervention):
+                contact = None
             if question and (answer := form.contact_answer(intervention.number)):
                 contact = contact if answer == REPLACE else None
                 question = None

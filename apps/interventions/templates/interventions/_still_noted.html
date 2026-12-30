@@ -1,5 +1,5 @@
 {# Le contact est l'occupant et le répertoire en note un autre (R09-1, R09-3, D-782) : une question au bureau, jamais un changement sans ce toucher. #}
-{% with contact=intervention.onsite_contact %}
+{% with contact=living_contact %}
 <section class="notice" aria-label="Occupant du logement">
   <p>Le répertoire note encore <a href="{% url 'directory:person' noted.person.pk %}">{{ noted.person.name }}</a> dans <a href="{% url 'directory:location' intervention.location.pk %}">ce logement</a>.</p>
   <form method="post" action="{% url 'interventions:occupant' intervention.number %}" novalidate>

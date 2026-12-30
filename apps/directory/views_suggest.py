@@ -26,7 +26,7 @@ def _requester_prefix(request) -> str:
 
 
 def _person_prefix(request) -> str:
-    """Contact sur place (sans préfixe, comme avant) ou concierge de l'immeuble (D-617)."""
+    """Contact sur place (le premier sans préfixe, comme avant) ou concierge (D-617, D-872)."""
     prefix = request.GET.get("prefixe", "contact")
     if prefix not in pickers.PERSON_PREFIXES:
         raise Http404
@@ -80,7 +80,7 @@ def suggest(request, kind):
         prefix = _person_prefix(request)
         location = (
             Location.objects.filter(pk=_int(params.get("location_id"))).first()
-            if prefix == "contact"
+            if prefix in pickers.CONTACT_PREFIXES
             else None
         )
         typed = params.get(f"{prefix}_name", "")

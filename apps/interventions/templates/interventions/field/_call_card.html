@@ -1,7 +1,7 @@
-{% load texts %}{# Contact sur place ou concierge chez l'ouvrier (maquette s1-08) : le nom et le numéro en clair, « Appeler » appelle (recette R10-17) ; « Personne sur place ? » mène au rapport (R13-5). `card_id`, `label`, `person`, `door`. #}
-<section class="info-card i-user" aria-labelledby="{{ card_id }}">
+{% load texts %}{# Contact sur place ou concierge chez l'ouvrier (maquette s1-08) : le nom et le numéro en clair, « Appeler » appelle (recette R10-17) ; « Personne sur place ? » mène au rapport (R13-5). `card_id`, `number` (à partir du deuxième contact), `label`, `person`, `door`. #}
+<section class="info-card i-user" aria-labelledby="{{ card_id }}{% if number > 1 %}-{{ number }}{% endif %}">
   <div class="info-body">
-    <h2 id="{{ card_id }}" class="info-label">{{ label }}</h2>
+    <h2 id="{{ card_id }}{% if number > 1 %}-{{ number }}{% endif %}" class="info-label">{{ label }}</h2>
     <p>{{ person.name }}{% if person.phone %}<br>{{ person.phone }}{% endif %}</p>
   </div>
   {% with call=person.phone|tel_href %}{% if call %}<a class="button call i-phone" href="{{ call }}">Appeler<span class="visually-hidden"> {{ person.name }}</span></a>{% endif %}{% endwith %}

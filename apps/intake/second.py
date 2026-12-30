@@ -7,8 +7,14 @@ from dataclasses import dataclass
 
 from apps.core.normalize import text as plain
 from apps.directory.models import Building, Location, LocationKind, Person, Requester
+from apps.directory.pickers import MORE_CONTACTS
 from apps.interventions.forms import RequestForm
 from apps.interventions.models import Priority
+
+# Les contacts sur place après le premier (D-872).
+MORE_LABELS = {
+    f"Contact sur place {number}": prefix for number, prefix in enumerate(MORE_CONTACTS, start=2)
+}
 
 
 @dataclass(frozen=True)
@@ -54,6 +60,8 @@ class _Sent:
         return model.objects.filter(pk=int(value)).first()
 
     def person(self, prefix: str) -> str:
+        if self.data.get(f"{prefix}_remove"):
+            return ""  # « Retirer ce contact » (D-872)
         if person := self.chosen(Person, f"{prefix}_id"):
             return _joined(person.name, person.phone)
         return _joined(self.text(f"{prefix}_name"), self.text(f"{prefix}_phone"))
@@ -80,6 +88,7 @@ class _Sent:
             "Adresse": self.building(),
             "Lieu": self.place(),
             "Contact sur place": self.person("contact"),
+            **{label: self.person(prefix) for label, prefix in MORE_LABELS.items()},
             "Concierge": self.person("concierge"),
             "Objet": self.text("subject"),
             "Description": self.text("description"),
@@ -91,13 +100,18 @@ class _Sent:
 
 def _kept(intervention) -> dict[str, str]:
     building = intervention.location.building
-    contact, concierge = intervention.onsite_contact, building.concierge
+    concierge = building.concierge
+    # Le même contact à une autre place n'est pas à recopier : chacun se cherche parmi tous.
+    contacts = "\u00a0; ".join(
+        _joined(c.person.name, c.person.phone) for c in intervention.contacts
+    )
     invoice = intervention.invoice_recipient
     return {
         "Demandeur": intervention.requester.name,
         "Adresse": str(building),
         "Lieu": intervention.location.place,
-        "Contact sur place": _joined(contact.name, contact.phone) if contact else "",
+        "Contact sur place": contacts,
+        **dict.fromkeys(MORE_LABELS, contacts),
         "Concierge": _joined(concierge.name, concierge.phone) if concierge else "",
         "Objet": intervention.subject,
         "Description": intervention.description,

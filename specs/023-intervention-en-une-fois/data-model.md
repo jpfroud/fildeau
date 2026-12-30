@@ -1,6 +1,6 @@
 # Data Model: Intervention en une fois
 
-Aucune table, aucune colonne, aucune migration. Les entités ci-dessous existent ; cette spécification les écrit dans un seul envoi.
+À l'origine, aucune table, aucune colonne, aucune migration ; depuis, le concierge de l'immeuble (D-616) et les contacts sur place après le premier (`OnsiteContact`, D-872 : intervention, personne, rôle, ordre ; migration `interventions.0014`, une table d'ajout). Les entités ci-dessous existent ; cette spécification les écrit dans un seul envoi.
 
 ## Intervention (`apps/interventions/models.py`, existante)
 

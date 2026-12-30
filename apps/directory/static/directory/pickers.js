@@ -72,3 +72,38 @@
   document.addEventListener("htmx:afterSwap", refresh); // un demandeur choisi, ou « Changer »
   refresh(); // retour en arrière : le navigateur a pu garder ce qui était écrit
 })();
+
+/* « Ajouter un contact » (D-872) : ouvert, l'encadré perd son bouton, le clavier passe au nom. Une
+   saisie gardée sur l'appareil et remise dans un encadré fermé l'ouvre : rien d'écrit ne se cache. */
+(function () {
+  "use strict";
+
+  function around(element) {
+    return element && element.closest ? element.closest("details.more-contact:not([open])") : null;
+  }
+
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest("details.more-contact > summary");
+    if (!button) {
+      return;
+    }
+    window.setTimeout(function () {
+      var name = button.parentNode.open && button.parentNode.querySelector("input[type=text]");
+      if (name) {
+        name.focus();
+      }
+    }, 0);
+  });
+
+  function show(event) {
+    var box = around(event.target);
+    while (box) {
+      box.open = true;
+      box = around(box.parentNode);
+    }
+  }
+
+  ["input", "change", "htmx:afterSwap"].forEach(function (name) {
+    document.addEventListener(name, show);
+  });
+})();

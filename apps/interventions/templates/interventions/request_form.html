@@ -49,6 +49,7 @@
         {% include pickers.same.template with picker=pickers.same %}
         {% include pickers.contact.template with picker=pickers.contact %}
         <div class="field">{{ form.contact_role.as_field_group }}</div>
+        {% include "interventions/_more_contacts.html" %}
       </fieldset>
 
       {# Concierge de l'immeuble (spéc. 023, FR-025, D-616) : noté sur l'immeuble, rempli d'avance ensuite. #}

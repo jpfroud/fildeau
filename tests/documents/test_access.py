@@ -6,6 +6,7 @@ intervenant ; seulement ses rattachements ; le droit se recalcule à chaque lect
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
+from django.db import connection
 from django.utils import timezone
 
 from apps.documents.access import documents_visible_to
@@ -145,3 +146,47 @@ def test_a_visible_worksite_opens_its_building_and_its_places(bureau, technicien
 def test_the_rule_is_one_query(django_assert_num_queries, technicien, shown):
     with django_assert_num_queries(1):
         assert len(list(documents_visible_to(technicien))) == 4
+
+
+def test_the_list_is_exactly_what_each_rule_gives(bureau, make_user):
+    """Le filtre lu en listes (D-905) rend, pour chaque personne et chaque rattachement, les mêmes
+    documents que les règles posées une à une ; un lieu ou un immeuble voisin n'ouvre rien."""
+    people = [
+        make_user(f"terrain.{rank}", role="technicien", first_name="Essai", last_name=f"N{rank}")
+        for rank in range(3)
+    ]
+    jobs = [factories.planned(bureau, [person], make.today()) for person in people[:2]]
+    site = make.worksite(bureau, team=[people[2]])
+    buildings = [jobs[0].location.building, jobs[1].location.building, site.building]
+    places = [jobs[0].location, jobs[1].location, factories.location(site.building)]
+    neighbour = factories.location(buildings[0], designation="Voisin")
+    targets = [{}, *({"intervention": job} for job in jobs)]
+    targets += [{"building": building} for building in buildings]
+    targets += [{"location": place} for place in (*places, neighbour)]
+    found = {}
+    for target in targets:
+        key = next(iter(target.items()), ("company", None))
+        found[key] = factories.document(bureau, team_visible=True, **target)
+        factories.document(bureau, **target)  # bureau seulement
+        factories.document(bureau, has_prices=True, **target)
+
+    def expected(person, rank):
+        keys = [("company", None), ("building", buildings[rank]), ("location", places[rank])]
+        if rank < 2:
+            keys.append(("intervention", jobs[rank]))
+        return {found[key] for key in keys}
+
+    for rank, person in enumerate(people):
+        listed = list(documents_visible_to(person))
+        assert len(listed) == len(set(listed))  # aucun document en double
+        assert set(listed) == expected(person, rank)
+    assert set(documents_visible_to(make_user("sans.rien", role="technicien"))) == {
+        found["company", None]
+    }
+
+
+def test_queries_are_not_compiled():
+    """``jit=off`` (D-905) : compiler ces filtres prenait plus de temps que les lire."""
+    with connection.cursor() as cursor:
+        cursor.execute("SHOW jit")
+        assert cursor.fetchone() == ("off",)

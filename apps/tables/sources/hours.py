@@ -17,8 +17,10 @@ from django.utils import timezone
 
 from apps.accounts.models import here_q
 from apps.core.search import fold
+from apps.interventions.models import TimeEntry
 from apps.interventions.planning import monday_of
 from apps.timesheets import days, rules
+from apps.timesheets.models import Overtime
 from apps.timesheets.pages import MONTHS
 
 from ..columns import Column, Link, Table
@@ -77,14 +79,18 @@ def period(filters: dict) -> tuple[str, str]:
     return f"{first:%Y-%m}-equipe", f"Heures {MONTHS[first.month - 1]} {first.year}"
 
 
+def _workers(model, **days_):
+    return model.objects.filter(removed_at__isnull=True, **days_).order_by().values("worker")
+
+
 def people(first: date, last: date) -> list:
     """Personnes suivies, et celles qui ont des heures saisies ce mois-là."""
-    entered = Q(time_entries__day__range=(first, last), time_entries__removed_at__isnull=True)
-    noted = Q(overtime_entries__day__range=(first, last), overtime_entries__removed_at__isnull=True)
+    # Deux listes séparées : jointes ensemble, les heures se multiplient par les heures en plus.
+    entered = Q(pk__in=_workers(TimeEntry, day__range=(first, last)))
+    noted = Q(pk__in=_workers(Overtime, day__range=(first, last)))
     # Un employé archivé compte jusqu'à son dernier jour, même sans heure saisie (D-868).
     tracked = Q(is_field_worker=True) & (here_q() | Q(last_day__gte=first))
-    users = get_user_model().objects.filter(tracked | entered | noted)
-    return list(users.distinct())
+    return list(get_user_model().objects.filter(tracked | entered | noted))
 
 
 def _weeks(sheet, person_id: int, first: date, last: date) -> tuple[int, int]:
@@ -149,6 +155,4 @@ def total(lines: list[dict]) -> dict:
 
 def anything(user, today: date) -> bool:
     """Des heures saisies (ou des heures en plus notées), quel que soit le mois."""
-    entered = Q(time_entries__removed_at__isnull=True, time_entries__isnull=False)
-    noted = Q(overtime_entries__removed_at__isnull=True, overtime_entries__isnull=False)
-    return get_user_model().objects.filter(entered | noted).exists()
+    return _workers(TimeEntry).union(_workers(Overtime), all=True).exists()

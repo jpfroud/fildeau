@@ -57,7 +57,7 @@ def can_see_members(user, membership: Membership | None) -> bool:
 
 def menu_unread(user):
     """Messages non lus de la pastille « Groupes de discussion » (menu et tuile, FR-018) : la
-    requête, que la cloche compte avec la sienne en une seule lecture par page (D-042)."""
+    requête, que la cloche additionne avec la sienne en une seule lecture par page (D-042)."""
     return unread.in_menu(user)
 
 

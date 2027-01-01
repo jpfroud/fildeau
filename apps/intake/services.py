@@ -665,9 +665,10 @@ def attach(
 
     Ce que le bon écrit, et ce qu'il remplace, restent notés sur lui : « Détacher » défait le tout
     (R06-1, D-747)."""
+    # L'intervention d'abord, comme « Détacher » : les deux gestes s'attendent, sans se bloquer.
+    before = Intervention.objects.select_for_update().get(pk=intervention.pk)
     order = _locked(order, OrderStatus.A_TRAITER)
     _require_file(order)
-    before = Intervention.objects.select_for_update().get(pk=intervention.pk)
     reference = reference.strip()
     order.replaced_reference = before.work_order_ref
     if reference and reference != before.work_order_ref:

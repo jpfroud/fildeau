@@ -23,6 +23,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from apps.core.submissions import OnceForm
 from apps.directory import normalize, pickers
 from apps.directory import services as directory
 from apps.directory.forms import PhoneField
@@ -360,6 +361,11 @@ class RuleForm(DirectoryChoices, forms.Form):
             values={name: self._submitted(f"requester_{name}") for name in REQUESTER_DETAILS},
             errors=errors,
         )
+
+
+class NewRuleForm(OnceForm, RuleForm):
+    """« Nouvel entretien » : envoyé deux fois, un seul entretien, donc une seule série de
+    demandes (D-906)."""
 
 
 @dataclass(frozen=True)

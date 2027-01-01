@@ -32,3 +32,9 @@ class WorksitesConfig(AppConfig):
         open_work.register(open_work.MANAGED, managed)
         open_work.register(open_work.TEAMS, default_teams)
         # Les encadrés de la fiche (``boxes``) sont inscrits par les apps du dessus (lot F8).
+
+    def purge_expired(self) -> str:
+        """Crochet de la purge de nuit : fichiers de chantiers restés sans ligne (D-907)."""
+        from . import leftovers
+
+        return leftovers.purge()

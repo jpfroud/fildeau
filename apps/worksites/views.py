@@ -19,6 +19,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.policies import access_policy
 from apps.core.sections import TABS as SECTION_TABS
 from apps.core.seen import locked
+from apps.core.submissions import ALREADY, AlreadyRecordedError, already, recorded_once
 from apps.directory import services as directory
 from apps.directory.pickers import parse_id
 from apps.interventions.views_field import route_url
@@ -29,6 +30,8 @@ from .forms import (
     TEAM_READS,
     AnnounceForm,
     InvoiceForm,
+    NewStepForm,
+    NewWorksiteForm,
     ShiftForm,
     StepForm,
     UsualStepsForm,
@@ -282,6 +285,10 @@ def _save_cover(request, worksite, uploaded) -> bool:
     return True
 
 
+# Renvoyé, « Nouveau chantier » mène à la liste : la saisie ne dit pas quel chantier elle a créé.
+CREATED_ALREADY = already("ouvrez le chantier et corrigez-le")
+
+
 def _created_text(worksite, steps: int) -> str:
     if not steps:
         return f"Chantier {worksite.number} créé."
@@ -289,32 +296,10 @@ def _created_text(worksite, steps: int) -> str:
     return f"Chantier {worksite.number} créé avec {steps} étape{plural}."
 
 
-@office
-@require_http_methods(["GET", "POST"])
-def create(request):
-    """Nouveau chantier (FR-002) : numéroté à l'envoi, « En préparation ». Les étapes habituelles
-    qui ont leurs dates sont créées avec lui, avec son équipe par défaut (rang 10, D-485, D-413) ;
-    les autres restent proposées sur la fiche ; une seule ligne refusée et rien n'est créé."""
-    title = "Nouveau chantier"
-    if request.method != "POST":
-        return _form_page(
-            request,
-            WorksiteForm(initial=WorksiteForm.start_values(request.GET)),
-            title=title,
-            plan=planned_steps(labels=usual.labels()),
-            blocks=boxes.creation_blocks(request),
-        )
-    form = WorksiteForm(request.POST, request.FILES)
-    plan = planned_steps(request.POST)
-    plan_ok = plan.is_valid() if plan.is_bound else True
-    if not (form.is_valid() and plan_ok):
-        return _form_page(request, form, title=title, plan=plan)
+def _create(request, form, plan) -> tuple:
+    """Le chantier et ses étapes datées, avec le client et le lieu choisis ou saisis."""
     data = form.cleaned_data
-    try:
-        requester, building = _directory_choices(form, request.user)
-    except ValidationError as error:
-        form.add_error(None, error)
-        return _form_page(request, form, title=title, plan=plan)
+    requester, building = _directory_choices(form, request.user)
     # Un seul message par personne pour le chantier et ses étapes (spec 024, FR-016, T034).
     with notify.record(request.user):
         worksite = services.create_worksite(
@@ -348,7 +333,39 @@ def create(request):
             )
             for row in rows
         ]
-    _save_cover(request, worksite, data.get("cover_upload"))
+    return worksite, steps
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def create(request):
+    """Nouveau chantier (FR-002) : numéroté à l'envoi, « En préparation ». Les étapes habituelles
+    qui ont leurs dates sont créées avec lui, avec son équipe par défaut (rang 10, D-485, D-413) ;
+    les autres restent proposées sur la fiche ; une seule ligne refusée et rien n'est créé."""
+    title = "Nouveau chantier"
+    if request.method != "POST":
+        return _form_page(
+            request,
+            NewWorksiteForm(initial=WorksiteForm.start_values(request.GET)),
+            title=title,
+            plan=planned_steps(labels=usual.labels()),
+            blocks=boxes.creation_blocks(request),
+        )
+    form = NewWorksiteForm(request.POST, request.FILES)
+    plan = planned_steps(request.POST)
+    plan_ok = plan.is_valid() if plan.is_bound else True
+    if not (form.is_valid() and plan_ok):
+        return _form_page(request, form, title=title, plan=plan)
+    try:
+        with recorded_once(request, form):
+            worksite, steps = _create(request, form, plan)
+    except AlreadyRecordedError:
+        messages.info(request, CREATED_ALREADY)
+        return redirect("worksites:list")
+    except ValidationError as error:
+        form.add_error(None, error)
+        return _form_page(request, form, title=title, plan=plan)
+    _save_cover(request, worksite, form.cleaned_data.get("cover_upload"))
     messages.success(request, _created_text(worksite, len(steps)))
     _warn(request, steps)
     return to_detail(worksite)
@@ -553,13 +570,17 @@ def step_add(request, number):
         # Seuls les membres encore actifs sur le terrain : l'envoi n'accepte qu'eux.
         team = [p for p in worksite.team.all() if p.still_here() and p.is_field_worker]
         initial = {"team": [person.pk for person in team]}
-        form = StepForm(initial=initial, suggestions=suggestions)
+        form = NewStepForm(initial=initial, suggestions=suggestions)
         return _step_page(request, form, worksite)
-    form = StepForm(request.POST, suggestions=suggestions)
+    form = NewStepForm(request.POST, suggestions=suggestions)
     if not form.is_valid():
         return _step_page(request, form, worksite)
     try:
-        step = services.add_step(worksite, actor=request.user, **_step_values(form))
+        with recorded_once(request, form):
+            step = services.add_step(worksite, actor=request.user, **_step_values(form))
+    except AlreadyRecordedError:
+        messages.info(request, ALREADY)
+        return to_detail(worksite)
     except ValidationError as error:
         refused(request, error)
         return to_detail(worksite)

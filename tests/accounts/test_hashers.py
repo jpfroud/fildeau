@@ -86,6 +86,7 @@ def test_a_busy_password_change_changes_and_counts_nothing(technicien, login_cli
         {"old_password": "faux", "new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD},
     )
     assert response.status_code == 503
+    assert '<section class="card' in response.content.decode()  # dans un cadre, comme les autres
     technicien.refresh_from_db()
     assert technicien.password_failures == 0
 

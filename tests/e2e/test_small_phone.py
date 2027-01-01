@@ -8,7 +8,7 @@ demandes de congé, qui dépendent des données, prennent la forme de leur gabar
 import re
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 from tests.e2e.test_field import _field_url
 from tests.e2e.test_planning import (
@@ -74,3 +74,26 @@ def test_the_field_tiles_keep_their_words(new_context, width: int):
     assert tiles.count() >= 5
     assert tiles.evaluate_all(BROKEN) == []
     assert _no_horizontal_scroll(phone)
+
+
+# Hauteur de la cible du lien ; le message est-il haut d'un nombre entier de lignes ?
+LINK_IN_TEXT = """(link) => {
+  const message = link.closest('li');
+  const style = getComputedStyle(message);
+  const around = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+  const lines = (message.clientHeight - around) / parseFloat(style.lineHeight);
+  return [link.getClientRects()[0].height, Math.abs(lines - Math.round(lines))];
+}"""
+
+
+@pytest.mark.parametrize("width", [320, 440])
+def test_the_link_of_a_message_keeps_its_line_with_the_others(new_context, width: int):
+    """44 px au doigt (D-720), sans écarter la ligne du lien des autres."""
+    phone = new_context(viewport={"width": width, "height": 900}).new_page()
+    _login(phone, "bureau.demo")
+    phone.goto(f"{BASE_URL}/")
+    link = phone.get_by_role("link", name="L'activer maintenant")
+    expect(link).to_be_visible()
+    height, off = link.evaluate(LINK_IN_TEXT)
+    assert height >= 44
+    assert off < 0.05

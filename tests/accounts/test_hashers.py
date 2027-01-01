@@ -12,6 +12,8 @@ from apps.core.models import AuditEntry
 from tests.conftest import PASSWORD, post_login
 
 NEW_PASSWORD = "Nouveau-Siphon-2027!"
+# Le calcul de l'application, pas le calcul rapide des essais (D-873) : c'est lui qu'on vérifie ici.
+pytestmark = pytest.mark.usefixtures("real_password_hashing")
 
 
 @pytest.fixture

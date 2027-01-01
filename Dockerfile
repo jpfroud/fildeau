@@ -8,7 +8,7 @@ FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada
 # (glibc, OpenSSL, zlib, zstd, bibliothèques C et C++, certificats, fuseaux horaires).
 FROM gcr.io/distroless/cc-debian13:latest@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a AS distroless
 
-FROM python:3.14-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS build
+FROM python:3.14-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS build
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -37,7 +37,7 @@ RUN /app/.venv/bin/python -m compileall -q config apps \
 
 # Fichiers de l'image finale, préparés ici avec un shell qu'elle n'a pas : CPython de l'image
 # officielle, bibliothèques absentes de la base, utilisateur et dossier des fichiers envoyés.
-FROM python:3.14-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS runtime-files
+FROM python:3.14-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS runtime-files
 COPY --from=distroless /etc/passwd /etc/group /rootfs/etc/
 # pip est inutile à l'exécution (environnement installé par uv) : retiré de l'image, comme les
 # fichiers de compilation. Modules compilés retirés : ceux dont les bibliothèques ne sont pas

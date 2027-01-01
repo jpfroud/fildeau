@@ -28,6 +28,16 @@ Quatre demandes du client, réunies sur la branche `retours-client-29-12` ; inst
 - **Relevé du 30.12.2026** : préproduction en `b749ab7c` (PR 95 ; run 52791219021, migration `intake.0007`, données des testeurs intactes), après une première CI de `main` rouge à cause d'un essai E2E instable, relancée ; l'essai est corrigé (`e5309f18`, livré avec le lot suivant). La production attend le feu vert de JP.
 - **bexio depuis les chantiers (D-871) et plusieurs contacts sur place (D-872)**, demandes du 30.12.2026, branche `bexio-chantiers-contacts` : « Facturer » sur l'écran d'acompte, dans « Suivi financier » et dans « Facture » ; cinq contacts au plus par intervention. Migration `interventions.0014`, une table d'ajout. Spec 020, FR-031 ; spec 023, FR-033 à FR-036 ; TM-163.
 
+## Vague d'audit et de corrections (01.01.2027)
+
+Demande de JP : chercher ce qui ne va pas, puis corriger (stabilité, vitesse, sécurité). Six audits sur `dff4ad4a`, puis un lot de corrections chacun (D-873 à D-914, TM-164 à TM-170 ; les numéros non utilisés restent libres).
+
+- **PR 97** : CI répartie en trois parties, mises en ligne qui ne se bloquent plus. **PR 98** : exploitation, sauvegardes, surveillance. **PR 99** : interventions et bons. **PR 100** : gestion, congés, bexio. **PR 103** : vitesse, envois uniques, nettoyages de nuit. **PR 104** : connexions et accès. **PR 105** : écrans. Aucune migration.
+- **Serveur** : sauvegarde vérifiée, puis étape `files` au commit `2e479dbb` (`RESULT files ok`), sans coupure ; sauvegarde de nuit à 01:30.
+- **Préproduction** : `01c17ab2` (run 53185237604), parcours essentiels réussis, comptes des testeurs inchangés, données gardées. La production attend le feu vert de JP ; les runs plus anciens qui attendaient sont annulés.
+- **Laissé de côté** : GES-A28 (le client doit choisir la durée de garde des absences) ; limites de mémoire des services ; images PostgreSQL et Caddy (correctifs publiés ; courte coupure, accord de JP) ; PR 90, 91, 101 et 102 de Dependabot.
+- **À ne pas faire avant le feu vert** : fusionner autre chose dans `main`, sinon la mise en ligne qui attend s'arrête (« main a avancé »).
+
 Relevé du 24.12.2026 : PR 89 (préproduction sans code) installée en préproduction, sa production attendait le feu vert de JP ; données d'essai de la production remises à zéro une seule fois, avec l'accord explicite de JP, après une sauvegarde vérifiée.
 
 ## Règle du dépôt public

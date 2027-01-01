@@ -255,7 +255,10 @@ jobs:
           CACHED: ${{ steps.browser-cache.outputs.cache-hit }}
         run: |
           packages="$HOME/chromium-paquets"
-          if [ "$CACHED" = true ] && sudo dpkg --install "$packages"/*.deb > /dev/null; then
+          # apt, pas dpkg : lui seul met à jour ensemble deux paquets qui dépendent l'un de l'autre,
+          # et un refus ne laisse rien à moitié installé pour l'installation complète qui suit.
+          if [ "$CACHED" = true ] \
+            && sudo apt-get install --yes -qq --no-install-recommends "$packages"/*.deb > /dev/null; then
             uv run playwright install chromium
             exit 0
           fi

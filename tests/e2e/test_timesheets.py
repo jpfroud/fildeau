@@ -455,8 +455,8 @@ def _set_start(page: Page, pk: int, value: str) -> str:
 
 @contextmanager
 def _ready_to_validate(page: Page, pk: int, monday: date):
-    """Horaires, début du suivi, canton et date d'entrée de l'intervenant que la validation demande ; la date
-    d'entrée revient ensuite comme avant, même après un échec."""
+    """Horaires, début du suivi, canton et date d'entrée de l'intervenant que la validation
+    demande ; la date d'entrée revient ensuite comme avant, même après un échec."""
     _ensure_company_hours(page)
     _ensure_tracked(page, monday)
     _ensure_canton(page)

@@ -405,6 +405,38 @@ def test_the_right_column_shows_all_that_fits_and_counts_the_rest(page: Page):
     assert seen[1600] > seen[760] >= 5, seen
 
 
+# Échéances vues dont le texte sort de sa rangée, et combien se voient.
+TOO_LOW = """(list) => {
+  const seen = [...list.children].filter((row) => getComputedStyle(row).display !== 'none');
+  const low = seen.filter((row) => {
+    const text = document.createRange();
+    text.selectNodeContents(row);
+    return text.getBoundingClientRect().bottom > row.getBoundingClientRect().bottom + 1;
+  });
+  return [low.length, seen.length];
+}"""
+
+
+@pytest.mark.parametrize("width", [1024, 1280, 1366, 1440, 1920])
+def test_a_long_worksite_name_never_covers_the_next_deadline(page: Page, width: int):
+    """D-910 : sur deux ou trois lignes, chaque échéance garde sa hauteur ; il s'en montre moins."""
+    page.set_viewport_size({"width": width, "height": 900})
+    _login(page, "bureau.demo")
+    token = _token()
+    _create(page, token, f"Résidence {token} – rénovation des salles de bains et des colonnes")
+    for days in range(4):
+        _add_step(page, f"Pose des appareils {days}", _day(), _day() + timedelta(days=days))
+    page.goto(f"{BASE_URL}/")
+    page.evaluate(WITHOUT_REMINDER)
+    deadlines = page.locator(".home-desk ul.ws-deadline-rows")
+    deadlines.evaluate(MANY_ROWS)
+    page.set_viewport_size({"width": width, "height": 901})  # la colonne se recompte
+    low, seen = deadlines.evaluate(TOO_LOW)
+    assert seen and not low, (low, seen)
+    found = page.evaluate(RIGHT_COLUMN)
+    assert found["side"] == pytest.approx(found["planning"], abs=1), found
+
+
 @pytest.mark.browser_context_args(viewport=DESK_720)
 @pytest.mark.parametrize(
     ("path", "lane"),

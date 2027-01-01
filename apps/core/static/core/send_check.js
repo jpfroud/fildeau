@@ -25,6 +25,7 @@
   var ACCOUNT = script ? script.getAttribute("data-account") || "" : "";
   var WAIT = 5000;
   var HOUR = 3600 * 1000;
+  var MOVED = "moved"; // « sent » d'une saisie dont la réponse HTMX mène à une autre page
   var KEPT = "fildeau-saisie:";
   // Champs cachés gardés : ce qui était montré, pour qu'une correction faite entre-temps soit vue
   // à l'envoi (D-661), et la signature ; jamais un jeton, qui serait déjà servi. « base » : le compte
@@ -727,21 +728,23 @@
     }
   }
 
-  // Après un envoi sans HTMX, la page revenue dit si le serveur a enregistré : redirigée ou avec un
-  // message de réussite, sans erreur, la saisie s'efface ; sinon elle reste gardée.
+  // Après un envoi, la page suivante dit si le serveur a enregistré : message de réussite, ou
+  // redirection sans message d'erreur, la saisie s'efface ; sinon elle reste gardée. Une redirection
+  // peut aussi refuser (chantier fermé entre-temps, double authentification à activer, D-912).
   function settle(box) {
     var refused = Array.prototype.some.call(document.forms, refusedForm);
     var timing = window.performance || null;
     var visits = timing && timing.getEntriesByType ? timing.getEntriesByType("navigation") : [];
     var moved = visits.length ? visits[0].redirectCount > 0 : Boolean(timing && timing.navigation && timing.navigation.redirectCount);
     var done = Boolean(document.querySelector("ul.messages li.success"));
+    var error = Boolean(document.querySelector("ul.messages :is(li.error, li.not-saved)"));
     for (var index = box.length - 1; index >= 0; index -= 1) {
       var key = box.key(index);
       var entry = key && key.indexOf(KEPT) === 0 ? read(box, key) : null;
       if (!entry || !entry.sent) {
         continue;
       }
-      if (!refused && (moved || done)) {
+      if (!refused && (done || (!error && (moved || entry.sent === MOVED)))) {
         box.removeItem(key);
       } else {
         entry.sent = 0;
@@ -1009,8 +1012,13 @@
       write(box, key, entry);
       return;
     }
-    box.removeItem(key);
     dirty.delete(form);
+    if (detail.xhr && detail.xhr.getResponseHeader("HX-Redirect")) {
+      entry.sent = MOVED; // enregistré ou refusé : la page suivante le dit (« settle »)
+      write(box, key, entry);
+      return;
+    }
+    box.removeItem(key);
   });
 
   // « Annuler » dans un formulaire : la personne renonce, sa saisie gardée part avec elle. « Ouvrir la

@@ -59,6 +59,18 @@ def test_provisional_password_must_be_changed_first(make_user, login_client):
     assert AuditEntry.objects.filter(action="account.password_change").exists()
 
 
+def test_a_send_stopped_by_the_provisional_password_says_nothing_is_saved(
+    make_user, login_client, bureau
+):
+    """D-912 : la page imposée le dit, et ce message garde la saisie (core/send_check.js)."""
+    client = login_client(make_user("nouveau.tech", role="technicien", must_change_password=True))
+    assert client.post("/mes-interventions/2026-0001/compte-rendu/").url == "/mot-de-passe/"
+    page = client.get("/mot-de-passe/").content.decode()
+    assert "Rien n&#x27;est enregistré : changez d&#x27;abord votre mot de passe" in page
+    client.get("/comptes/")  # une page demandée n'est pas un envoi
+    assert "Rien n&#x27;est enregistré" not in client.get("/mot-de-passe/").content.decode()
+
+
 def test_logout_stays_possible_with_a_provisional_password(make_user, login_client):
     user = make_user("nouveau.tech", role="technicien", must_change_password=True)
     response = login_client(user).post("/deconnexion/")

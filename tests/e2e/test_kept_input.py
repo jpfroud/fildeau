@@ -11,7 +11,8 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e.shell import new_request
 from tests.e2e.test_create_once import _appointment_open, _long_day
-from tests.e2e.test_field import _field_url, _message
+from tests.e2e.test_field import _field_url, _finish, _message
+from tests.e2e.test_meetings import _shell
 from tests.e2e.test_planning import BASE_URL, _label, _login, _new_request
 from tests.e2e.test_requests import _choose
 from tests.e2e.test_signed_report import _sign, _strokes, _touch_phone
@@ -477,3 +478,71 @@ def test_a_kept_count_says_the_stock_moved_meanwhile(page: Page):
     page.goto(f"{BASE_URL}{article}inventaire/")
     expect(counted).to_have_value("4")
     expect(page.get_by_role("status").filter(has_text=KEPT_BACK)).to_be_visible()
+
+
+def _deadline(username: str, hours: int) -> None:
+    """Fixe la date limite de la double authentification de ce compte, comme le temps qui passe."""
+    _shell(
+        "from django.utils import timezone\n"
+        "from datetime import timedelta\n"
+        "from django.contrib.sessions.backends.db import SessionStore\n"
+        "from django.contrib.sessions.models import Session\n"
+        "from apps.accounts.models import TwoFactor, User\n"
+        "from apps.accounts.two_factor import _SESSION_DEADLINE as KEY\n"
+        f"user = User.objects.get(username={username!r})\n"
+        f"at = timezone.now() + timedelta(hours={hours})\n"
+        "TwoFactor.objects.update_or_create(user=user, defaults={'deadline': at})\n"
+        "for row in Session.objects.all():\n"
+        "    if row.get_decoded().get('_auth_user_id') == str(user.pk):\n"
+        "        session = SessionStore(row.session_key)\n"
+        "        session[KEY] = {'deadline': at.timestamp(), 'reminded': '2000-01-01'}\n"
+        "        session.save()\n"
+    )
+
+
+def test_a_send_stopped_by_the_two_factor_page_keeps_the_input(page: Page):
+    """D-912 : une redirection n'est pas un enregistrement. Le délai passe pendant qu'on écrit :
+    la page imposée le dit, et la saisie revient."""
+    token = _token()
+    username = f"essai.{token}"
+    _shell(
+        "import os\n"
+        "from django.contrib.auth import get_user_model\n"
+        f"get_user_model().objects.create_user(username={username!r}, role='bureau',"
+        f" first_name='Essai', last_name={token!r},"
+        " password=os.environ['FILDEAU_DEMO_PASSWORD'])"
+    )
+    _login(page, username)
+    new_request(page)
+    address = page.url
+    text = page.get_by_label(_label("Description de la demande"))
+    text.fill(f"Robinet {token} qui fuit.")
+    _deadline(username, -1)
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
+    expect(page).to_have_url(re.compile("/profil/double-authentification/$"))
+    expect(page.get_by_text("Rien n'est enregistré")).to_be_visible()
+    assert _stored(page) == 1
+
+    _deadline(username, 24)
+    page.goto(address)
+    expect(_kept(page)).to_be_visible()
+    expect(text).to_have_value(f"Robinet {token} qui fuit.")
+    _shell(
+        "from django.contrib.auth import get_user_model\n"
+        f"get_user_model().objects.filter(username={username!r}).update(is_active=False)"
+    )
+
+
+def test_a_report_refused_by_a_redirection_keeps_the_input(new_context):
+    """D-912 : au terrain, la réponse de HTMX mène ailleurs même quand rien n'est enregistré."""
+    number = _planned_today(new_context, _token())
+    phone = _touch_phone(new_context)
+    phone.goto(_field_url(number, "compte-rendu/"))
+    phone.get_by_label(_label("Compte rendu")).fill("Joint changé, plus de fuite.")
+    other = phone.context.new_page()  # terminée entre-temps, dans un autre onglet
+    other.goto(_field_url(number, "terminer/"))
+    _finish(other)
+    other.close()
+    phone.get_by_role("button", name="Enregistrer le compte rendu").click()
+    expect(phone.get_by_text("n'a pas été gardé")).to_be_visible()
+    assert _stored(phone) == 1

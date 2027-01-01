@@ -130,7 +130,8 @@ SITES = (
         ),
     ),
     DemoSite(
-        "Résidence du Préau",
+        # Un nom long, comme il en existe : un écran trop étroit se voit dès la démonstration.
+        "Résidence du Préau – rénovation des salles de bains, des cuisines et des colonnes d'eau",
         "Gérance Fictive Sàrl",
         "regie",
         "Avenue Fictive",
@@ -279,7 +280,7 @@ class Command(BaseCommand):
         today = timezone.localdate()
         made = []
         for demo in SITES:
-            site = Worksite.objects.filter(name=demo.name, quote_reference=demo.quote).first()
+            site = Worksite.objects.filter(quote_reference=demo.quote).first()
             with transaction.atomic():
                 if site is None:
                     site = self._site(demo, people, office, today)

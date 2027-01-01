@@ -29,7 +29,17 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.shell import menu, new_request
-from tests.e2e.test_planning import BASE_URL, DEMO_PASSWORD, NUMBER, REQUIRED, _label, _login
+from tests.e2e.test_field import PHONE, TECHNICIAN, _field_url, _finish
+from tests.e2e.test_planning import (
+    BASE_URL,
+    DEMO_PASSWORD,
+    NUMBER,
+    REQUIRED,
+    _label,
+    _login,
+    _plan,
+    _today,
+)
 from tests.intake import samples
 
 pytestmark = pytest.mark.e2e
@@ -77,12 +87,12 @@ def _token() -> str:
     return "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
 
 
-def _request(page: Page, token: str) -> str:
+def _request(page: Page, token: str, street: str = STREET) -> str:
     """Une demande à planifier sur une rue très longue : renvoie son numéro."""
     new_request(page)
     page.get_by_label(_label("Nom ou raison sociale")).fill(f"Régie Essai {token}")
     page.locator("#id_requester_kind").select_option("regie")
-    page.get_by_label(_label("Rue")).fill(f"{STREET}-{token}")
+    page.get_by_label(_label("Rue")).fill(f"{street}-{token}")
     page.get_by_label(_label("N°")).fill("147bis")
     page.get_by_label(_label("NPA")).fill("1224")
     page.get_by_label(_label("Localité")).fill("Chêne-Bougeries")
@@ -149,6 +159,30 @@ def test_a_long_street_never_hides_the_end_of_the_lists(page: Page):
     page.get_by_label(re.compile("^Motif")).fill("Essai des listes du bureau")
     page.get_by_role("button", name="Classer sans suite").click()
     expect(page.get_by_text(f"« bon-{token}.jpg » classé sans suite.")).to_be_visible()
+
+
+def test_the_reschedule_button_stays_whole_with_two_names(page: Page, new_context):
+    """D-910 : deux intervenants et une longue rue, « Reprogrammer » reste dans son cadre dès
+    1024 px ; un mot sans espace dans l'objet ne pousse ni cette liste, ni le « Suivi »."""
+    token = _token()
+    page.set_viewport_size({"width": 1280, "height": 800})
+    _login(page, "direction.demo")
+    number = _request(page, token, "Avenue du Professeur-Maximilien-de-Modèle-et-de-l'Exemple")
+    _plan(
+        page, number, slot="Toute la journée", check=[TECHNICIAN, f"{TECHNICIAN} 2"], day=_today()
+    )
+    phone = new_context(viewport=PHONE).new_page()
+    _login(phone, "technicien.demo")
+    phone.goto(_field_url(number, "terminer/"))
+    _finish(phone, kind="Pièce manquante", reason="Vanne à commander")
+    page.goto(f"{BASE_URL}/interventions/{number}/modifier/")
+    page.get_by_label(re.compile("^Objet")).fill("W" + "m" * 39)
+    page.get_by_role("button", name=re.compile("^Enregistrer")).first.click()
+    expect(page.get_by_text(f"Intervention {number} enregistrée.")).to_be_visible()
+    for width in (1024, 1152, 1280, 1366, 1440):
+        page.set_viewport_size({"width": width, "height": 800})
+        for where in ("a-reprogrammer", "suivi"):
+            _check(page, f"{BASE_URL}/{where}/?q={token}", f"{where} à {width}", number)
 
 
 # Type de voie au début d'un libellé de barre : ce qu'une barre étroite n'écrit plus (G7).

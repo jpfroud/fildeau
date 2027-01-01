@@ -21,7 +21,7 @@ import string
 from datetime import timedelta
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from tests.e2e.shell import logout, section_tab
 from tests.e2e.test_worksites import (
@@ -302,6 +302,41 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     assert _printed(page) == 1
     _screen_ok(page, f"{sheet}recapitulatif/", screen)
     logout(page)
+
+
+def test_a_deposit_that_fails_to_leave_says_what_to_check(page: Page):
+    """D-911 : réseau coupé, réponse perdue ou serveur en panne, la page le dit et garde la saisie ;
+    l'acompte peut être déjà enregistré, elle dit donc où le vérifier."""
+    token = _token()
+    _login(page, "bureau.demo")
+    number = _create(page, token, f"Villa {token}")
+    page.goto(f"{BASE_URL}/chantiers/{number}/")
+    page.get_by_role("link", name="Ajouter un acompte").click()
+    amount = page.get_by_label(_label("Montant (CHF)"))
+    amount.fill("2500")
+    error = page.locator("[data-send-error]")
+    expect(error).to_be_hidden()
+    address = re.compile(r"/acomptes/nouveau/$")
+
+    def lost(route: Route) -> None:
+        route.fetch(max_redirects=0)  # enregistré, mais la réponse n'arrive jamais
+        route.abort()
+
+    for answer, why in (
+        (lambda route: route.abort(), "Pas de réseau"),
+        (lambda route: route.fulfill(status=500, body=""), "Le serveur a un problème"),
+        (lost, "Pas de réseau"),
+    ):
+        page.route(address, answer)
+        page.get_by_role("button", name="Enregistrer l'acompte").click()
+        expect(error).to_be_visible()
+        expect(error).to_contain_text(f"{why}")
+        expect(error).to_contain_text("L'acompte est peut-être déjà enregistré")
+        expect(error).not_to_contain_text("Rien ne sera enregistré deux fois")
+        expect(amount).to_have_value("2500")
+        page.unroute(address)
+    page.goto(f"{BASE_URL}/chantiers/{number}/")  # ce que le message dit de regarder
+    expect(page.get_by_role("heading", name="Acomptes (1)")).to_be_visible()
 
 
 @pytest.mark.browser_context_args(viewport=NARROW)

@@ -434,6 +434,10 @@ class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
         }
 
 
+class NewWorksiteForm(OnceForm, WorksiteForm):
+    """« Nouveau chantier » : envoyé deux fois, un seul chantier (D-906)."""
+
+
 # Liste des noms proposés au libellé d'une étape (lot L5, D-413).
 SUGGESTIONS_ID = "ws-usual-steps"
 # Aide du libellé d'une étape (spéc. 024, D-095) : gardée quand la liste des étapes habituelles
@@ -627,6 +631,10 @@ class ShiftForm(forms.Form):
         if step and start and abs((start - step.start_date).days) > shift.MAX_SHIFT:
             self.add_error("debut", "Choisissez une date à moins d'un an du début actuel.")
         return cleaned
+
+
+class NewStepForm(OnceForm, StepForm):
+    """« Nouvelle étape » : envoyée deux fois, une seule étape (D-906)."""
 
 
 class PlannedStepForm(forms.Form):

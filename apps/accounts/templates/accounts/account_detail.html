@@ -61,7 +61,12 @@
       </dl>
       {# Mêmes mots, mêmes dessins et mêmes couleurs que la fiche d'un sous-traitant (D-614) : rouge pour ce qui coupe l'accès. #}
       <div class="emp-access-acts">
-        <a class="button secondary i-lock" href="{% url 'accounts:password_reset' account.pk %}">Nouveau mot de passe provisoire</a>
+        {# Son propre mot de passe se change avec l'actuel (D-882). #}
+        {% if account.pk == user.pk %}
+          <a class="button secondary i-lock" href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a>
+        {% else %}
+          <a class="button secondary i-lock" href="{% url 'accounts:password_reset' account.pk %}">Nouveau mot de passe provisoire</a>
+        {% endif %}
         {% if account.pk != user.pk and two_factor_state.kind != "optional" and two_factor_state.kind != "not_asked" %}
           <a class="button secondary i-shield" href="{% url 'accounts:two_factor_reset' account.pk %}">Réinitialiser la double authentification</a>
         {% endif %}

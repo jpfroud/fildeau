@@ -12,6 +12,7 @@ from apps.notifications import services
 from apps.notifications.models import Device, Kind, Notification
 from apps.subcontractors import services as subcontractors
 from tests import factories
+from tests.conftest import PASSWORD
 from tests.notifications.test_push import Phone
 
 pytestmark = pytest.mark.django_db
@@ -122,3 +123,38 @@ def test_one_registry_for_the_devices(technicien, technicien_b):
     with devices.use():
         assert devices.forget(technicien_b) == 0
     assert Device.objects.count() == 1
+
+
+NEW_PASSWORD = "Nouveau-Siphon-2027!"
+CHANGE = {"old_password": PASSWORD, "new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD}
+BOX = "Retirer aussi mes appareils des notifications"
+
+
+@pytest.mark.parametrize("asked", [False, True])
+def test_changing_my_password_removes_my_devices_only_if_asked(
+    technicien, technicien_b, login_client, asked
+):
+    """D-884 : la case, décochée au départ ; les appareils des autres ne bougent pas."""
+    mine, other = Phone(technicien, 1), Phone(technicien_b, 2)
+    client = login_client(technicien)
+    page = client.get("/mot-de-passe/")
+    assert BOX in page.content.decode()
+    assert not page.context["form"]["forget_devices"].value()
+    data = CHANGE | ({"forget_devices": "on"} if asked else {})
+    said = html.unescape(client.post("/mot-de-passe/", data, follow=True).content.decode())
+    assert ("Vos appareils ne reçoivent plus de notification." in said) is asked
+    technicien.refresh_from_db()
+    assert technicien.check_password(NEW_PASSWORD)
+    assert Device.objects.filter(pk=mine.device.pk).exists() is not asked
+    assert Device.objects.filter(pk=other.device.pk).exists()
+
+
+def test_a_refused_password_change_keeps_the_devices(technicien, login_client):
+    phone = Phone(technicien)
+    data = CHANGE | {"old_password": "Mauvais-Siphon-2027!", "forget_devices": "on"}
+    assert login_client(technicien).post("/mot-de-passe/", data).status_code == 200
+    assert Device.objects.filter(pk=phone.device.pk).exists()
+
+
+def test_without_a_device_the_box_is_not_shown(technicien, login_client):
+    assert BOX not in login_client(technicien).get("/mot-de-passe/").content.decode()

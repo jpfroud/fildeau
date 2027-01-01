@@ -16,14 +16,15 @@ from tests import factories
 
 pytestmark = pytest.mark.django_db
 CREATE = reverse("worksites:create")
-CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+# Les deux jetons de la page changent à chaque ouverture : sécurité, et envoi (D-906).
+TOKENS = re.compile(r'name="(?:csrfmiddlewaretoken|token)" value="[^"]+"')
 
 
 def page(browser, **params) -> str:
     url = f"{CREATE}?{urlencode(params)}" if params else CREATE
     response = browser.get(url)
     assert response.status_code == 200
-    return CSRF.sub("", unescape(response.content.decode()))
+    return TOKENS.sub("", unescape(response.content.decode()))
 
 
 def test_valid_start_values_fill_the_form_and_save_nothing(login_client, bureau):

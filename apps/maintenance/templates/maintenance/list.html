@@ -15,11 +15,13 @@
     </nav>
     <a class="button i-plus" href="{% url 'maintenance:create' %}">Nouvel entretien</a>
   </div>
-  {% if rows %}
+  {% if page.object_list %}
     {% if state == "actifs" %}<p class="hint rule-hint">Les prochaines échéances d'abord. La demande de chaque échéance arrive dans « À planifier » le jour où elle est prévue, avant la date à faire.</p>{% endif %}
+    {% include "interventions/billing/_pages.html" with at_top=True %}
     <ul class="staff-list rule-list">
-      {% for row in rows %}<li>{% include "maintenance/_row.html" %}</li>{% endfor %}
+      {% for row in page.object_list %}<li>{% include "maintenance/_row.html" %}</li>{% endfor %}
     </ul>
+    {% include "interventions/billing/_pages.html" %}
   {# Liste vide (B-F13) : une carte, le calendrier des entretiens, une phrase, puis l'action suivante. #}
   {% elif state == "actifs" %}
     <div class="card empty-state"><span class="row-icon i-calendar" aria-hidden="true"></span><p>Aucun entretien. Ajoutez-en un ici, ou depuis la fiche d'un lieu du répertoire.</p><a class="button secondary" href="{% url 'maintenance:create' %}">Nouvel entretien</a></div>

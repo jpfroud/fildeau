@@ -75,17 +75,18 @@ def _journal(action: str, person, actor, *, old="", new="", field="last_day") ->
 def archive(user, last_day: date, *, actor, cut_now: bool = False) -> bool:
     """Note le dernier jour d'un employé, ou le change (Direction). Un jour passé, ou ``cut_now`` :
     le compte est fermé tout de suite, ses sessions et ses appareils avec. Sinon il reste ouvert
-    jusqu'à la fin de ce jour. Faux si rien n'a changé."""
+    jusqu'à la fin de ce jour ; rouvert par une date à venir, sans les sessions d'avant (D-881).
+    Faux si rien n'a changé."""
     person = _locked(user, actor)
     _check_day(person, last_day)
     if is_last_direction(person):
         raise ValidationError(LAST_DIRECTION)
     stays_open = last_day >= timezone.localdate() and not cut_now
-    before, was_active = person.last_day, person.is_active
+    before, was_active, was_here = person.last_day, person.is_active, person.still_here()
     if (before, was_active) == (last_day, stays_open):
         return False
     person.last_day, person.is_active = last_day, stays_open
-    if stays_open:
+    if stays_open and was_here:
         person.save(update_fields=["last_day", "is_active"])
     else:
         person.close_sessions("last_day", "is_active")

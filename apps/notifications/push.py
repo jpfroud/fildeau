@@ -299,6 +299,8 @@ def deliver_test(device_id: int) -> Report:
 # Envoi après la validation --------------------------------------------------------------------
 
 _state = threading.local()
+MAX_TESTS = 2
+_test_slots = threading.BoundedSemaphore(MAX_TESTS)
 
 
 @contextmanager
@@ -356,7 +358,27 @@ def start(notification_ids) -> threading.Thread | None:
     return _spawn(deliver, ids)
 
 
+def tests_busy() -> bool:
+    """Deux essais partent déjà de ce processus : un de plus serait ignoré."""
+    if _test_slots.acquire(blocking=False):
+        _test_slots.release()
+        return False
+    return True
+
+
+def _one_test(device_id: int) -> None:
+    try:
+        deliver_test(device_id)
+    finally:
+        _test_slots.release()
+
+
 def start_test(device_id: int) -> threading.Thread | None:
-    if keys() is None:
+    """Essai hors de la requête, deux à la fois au plus par processus (D-883) : au-delà, ignoré."""
+    if keys() is None or not _test_slots.acquire(blocking=False):
         return None
-    return _spawn(deliver_test, device_id)
+    try:
+        return _spawn(_one_test, device_id)
+    except RuntimeError:  # fil refusé par le système : la place est rendue
+        _test_slots.release()
+        raise

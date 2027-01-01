@@ -22,6 +22,7 @@ from .models import Device, Notification
 authenticated = access_policy("authenticated")
 
 SERVICE_WORKER = Path(__file__).resolve().parent / "static" / "notifications" / "sw.js"
+TEST_BUSY = "Des essais sont déjà en cours : réessayez dans quelques secondes."
 REFUSED = (
     "Ce navigateur n'a pas pu être activé : son service de notification n'est pas reconnu. "
     "Essayez avec Chrome, Edge, Firefox ou Safari à jour."
@@ -115,11 +116,8 @@ def subscribe(request):
     except services.RefusedSubscription:
         return JsonResponse({"ok": False, "message": REFUSED}, status=400)
     transaction.on_commit(lambda: push.start_test(device.pk))
-    messages.success(
-        request,
-        f"Notifications activées sur « {device.name} ». Une notification d'essai arrive "
-        "dans quelques secondes.",
-    )
+    sent = "" if push.tests_busy() else " Une notification d'essai arrive dans quelques secondes."
+    messages.success(request, f"Notifications activées sur « {device.name} ».{sent}")
     return JsonResponse({"ok": True})
 
 
@@ -127,6 +125,9 @@ def subscribe(request):
 @require_POST
 def test(request, pk):
     device = get_object_or_404(Device, pk=pk, user=request.user)
+    if push.tests_busy():
+        messages.error(request, TEST_BUSY)
+        return redirect("notifications:devices")
     transaction.on_commit(lambda: push.start_test(device.pk))
     messages.success(
         request,

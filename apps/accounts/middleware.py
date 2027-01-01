@@ -7,7 +7,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.sessions.middleware import SessionMiddleware as DjangoSessionMiddleware
 from django.http import HttpResponse, HttpResponseNotAllowed
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
@@ -18,6 +18,7 @@ from apps.core import unread_body
 from apps.core.policies import PUBLIC, READS_ANONYMOUS_BODY
 
 from . import sessions, two_factor
+from .hashers import MAX_WAIT_SECONDS, TooBusyError
 
 LOGIN_AT_KEY = "fildeau_login_at"
 SESSION_ENDED = "Votre session a expiré. Reconnectez-vous."
@@ -234,3 +235,22 @@ class TwoFactorPolicyMiddleware:
         if htmx:
             return HttpResponseClientRedirect(reverse("accounts:two_factor"))
         return redirect("accounts:two_factor")
+
+
+class BusyMiddleware:
+    """Trop de mots de passe à vérifier en même temps (D-880) : 503 et une page qui dit de
+    réessayer. La transaction de la vue est déjà annulée : rien n'est compté ni enregistré."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_exception(self, request, exception):
+        if not isinstance(exception, TooBusyError):
+            return None
+        response = render(request, "accounts/busy.html", status=503)
+        response["Retry-After"] = str(MAX_WAIT_SECONDS)
+        response["Cache-Control"] = "no-store"
+        return response

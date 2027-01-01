@@ -8,9 +8,9 @@ Le menu et la tuile ne comptent que les groupes actifs ; la liste montre chaque 
 
 from dataclasses import dataclass
 
-from django.db.models import Count, F
+from django.db.models import Count, F, Func, OuterRef, Subquery, Sum
 
-from .models import Kind, Message
+from .models import Kind, Membership, Message
 
 MAX_SHOWN = 99
 
@@ -42,14 +42,24 @@ def per_group(user, group_ids) -> dict[int, int]:
 
 
 def in_menu(user):
-    """Non-lus de ses groupes actifs, pour la pastille du menu et de la tuile : la requête, pas
-    encore lue (la cloche la compte avec ses notifications, en une lecture par page)."""
-    return _unread(user).filter(group__archived_at__isnull=True)
+    """Non-lus de chacun de ses groupes actifs (``waiting``), pour la pastille du menu et de la
+    tuile : la requête, pas encore lue (la cloche en fait la somme avec ses notifications, en une
+    lecture par page). Compté groupe par groupe : l'index (groupe, message) saute ce qui est déjà
+    lu, au lieu de relire tous les messages à chaque page (D-905)."""
+    after = Message.objects.filter(
+        kind=Kind.MESSAGE,
+        retracted_at__isnull=True,
+        group=OuterRef("group"),
+        id__gt=OuterRef("last_read_id"),
+    ).exclude(author=user)
+    count = after.order_by().values(counted=Func(F("id"), function="COUNT"))
+    groups = Membership.objects.filter(user=user, group__archived_at__isnull=True).order_by()
+    return groups.values(waiting=Subquery(count))
 
 
 def total(user) -> int:
     """Non-lus de ses groupes actifs (une requête)."""
-    return in_menu(user).count()
+    return in_menu(user).aggregate(total=Sum("waiting"))["total"] or 0
 
 
 @dataclass(frozen=True)

@@ -31,3 +31,12 @@ class InterventionsConfig(AppConfig):
         open_work.register(open_work.MEETINGS, meetings)  # recette R48-3
         # Groupe « Interventions » de la recherche globale (lot F8, R6).
         search.register("interventions", InterventionSearch())
+
+    def purge_expired(self) -> str:
+        """Crochet de la purge de nuit : jetons d'envoi de plus de 90 jours (D-908)."""
+        from apps.core.submissions import forget_old
+
+        from .models import FieldSubmission
+
+        count = forget_old(FieldSubmission)
+        return f"Jetons d'envoi du terrain anciens effacés : {count}." if count else ""

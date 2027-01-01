@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from apps.core.audit import record
 from apps.core.policies import access_policy, public_view, reads_anonymous_body
 
-from . import limits, two_factor
+from . import devices, limits, two_factor
 from .auth import axes_username
 from .forms import LoginForm, NewPasswordForm
 from .models import REFUSED_CODE
@@ -103,7 +103,11 @@ def password_change(request):
         user.save(update_fields=["must_change_password"])
         update_session_auth_hash(request, user)
         record("account.password_change", actor=user, object_type="account", object_id=user.pk)
-        messages.success(request, "Votre mot de passe a été modifié.")
+        said = "Votre mot de passe a été modifié."
+        if form.cleaned_data.get("forget_devices"):
+            devices.forget(user)
+            said += " Vos appareils ne reçoivent plus de notification."
+        messages.success(request, said)
         return redirect("home")
     return render(
         request,

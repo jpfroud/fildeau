@@ -18,15 +18,19 @@ corrige, puis renvoie la même page.
 
 import uuid
 from contextlib import contextmanager
+from datetime import timedelta
 
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 
 from apps.core.seen import reopen
 
 from .models import FormSubmission
 
+# Un jeton sert à reconnaître un renvoi : bien plus long que la vie d'une page ouverte (D-908).
+KEPT = timedelta(days=90)
 ARRIVED = "Déjà enregistré : votre premier envoi était bien arrivé."
 
 
@@ -81,3 +85,9 @@ def recorded_once(request, form):
                     raise ValidationError(USED_ELSEWHERE)
                 raise AlreadyRecordedError
         yield
+
+
+def forget_old(model) -> int:
+    """Purge de nuit : jetons d'envoi de ``model`` reçus il y a plus de 90 jours ; les saisies
+    qu'ils accompagnaient restent."""
+    return model.objects.filter(created_at__lt=timezone.now() - KEPT).delete()[0]

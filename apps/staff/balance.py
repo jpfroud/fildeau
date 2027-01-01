@@ -15,11 +15,13 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.utils import timezone
+
 from apps.interventions.models import AppointmentSlot
 from apps.interventions.schedules import HalfDays
 
-from . import holidays, schedules
-from .models import LeaveEntitlement, LeaveKind, LeaveRequest, LeaveStatus
+from . import holidays, purge, schedules
+from .models import RETENTION_YEARS, LeaveEntitlement, LeaveKind, LeaveRequest, LeaveStatus
 
 HALF, ZERO = Decimal("0.5"), Decimal("0")
 FRIDAY = 4
@@ -42,16 +44,28 @@ def counted_days(
     if year is not None:
         start, end = max(start, date(year, 1, 1)), min(end, date(year, 12, 31))
     total = ZERO
-    day = start
-    while day <= end:
+    # Par nombre de jours : aucun jour n'est calculé après le dernier, même au bout du calendrier.
+    for day in (start + timedelta(days=n) for n in range((end - start).days + 1)):
         if day.weekday() <= FRIDAY and day not in closed:
             half = works(day)
             if half.morning and period != AppointmentSlot.APRES_MIDI:
                 total += HALF
             if half.afternoon and period != AppointmentSlot.MATIN:
                 total += HALF
-        day += timedelta(days=1)
     return total
+
+
+def _cut_years(years: Iterable[int]) -> set[int]:
+    """Années dont la conservation (D-186) a pu effacer des congés : leurs jours pris ne sont plus
+    complets, leur solde ne se montre donc plus (D-893). Aucune lecture pour une année récente."""
+    today = timezone.localdate()
+    if min(years) > today.year - min(RETENTION_YEARS):
+        return set()
+    kept = holidays.current_settings().retention_years
+    if not kept:
+        return set()
+    limit = purge.limit_for(today, kept)
+    return {year for year in years if date(year, 1, 1) < limit}
 
 
 @dataclass(frozen=True)
@@ -101,7 +115,9 @@ def balances_by_year(
     worked = schedules.half_days(ids, first, last)
     rights = {
         (row.employee_id, row.year): row
-        for row in LeaveEntitlement.objects.filter(year__in=years, employee_id__in=ids)
+        for row in LeaveEntitlement.objects.filter(
+            year__in=set(years) - _cut_years(years), employee_id__in=ids
+        )
     }
     taken: dict[tuple[int, int], Decimal] = defaultdict(lambda: ZERO)
     pending: dict[tuple[int, int], Decimal] = defaultdict(lambda: ZERO)

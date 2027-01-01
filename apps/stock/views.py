@@ -41,6 +41,12 @@ def _number(value) -> int:
         return 1
 
 
+def _family(value: str) -> Family | None:
+    """La famille d'une adresse ; aucune si ce n'est pas un nombre, jamais la première venue."""
+    known = value.isascii() and value.isdigit()
+    return Family.objects.filter(pk=value).first() if known and len(value) < 19 else None
+
+
 def _url(name: str, **params) -> str:
     kept = {key: value for key, value in params.items() if value not in (None, "")}
     return reverse(name) + (f"?{urlencode(kept)}" if kept else "")
@@ -100,7 +106,7 @@ def index(request):
     # lecture de plus sans ce choix.
     shown = None
     if request.GET.get("famille"):
-        shown = Family.objects.filter(pk=_number(request.GET.get("famille"))).first()
+        shown = _family(request.GET["famille"])
     kept = shown.pk if shown else None
     page = queries.office_list(search, key, _number(request.GET.get("page")), family=shown)
     chosen = None if key == queries.DEFAULT_FILTER else key
@@ -157,8 +163,8 @@ def article_new(request):
     if request.method != "POST":
         initial = {}
         chosen = request.GET.get("famille")
-        if chosen and Family.objects.filter(pk=_number(chosen)).exists():
-            initial["family"] = _number(chosen)
+        if chosen and (family := _family(chosen)):
+            initial["family"] = family.pk
         return _form(request, forms.ArticleForm(initial=initial), **page)
     form = forms.ArticleForm(request.POST)
     if form.is_valid():
@@ -208,7 +214,7 @@ def article(request, pk):
 
 def _edit_refused(request, item: Article, error: ValidationError):
     """« Modifier l'article » après un refus du service : la fiche relue, la saisie gardée, le
-    stock et le dernier mouvement de maintenant (revue R3)."""
+    stock de maintenant (revue R3)."""
     item.refresh_from_db()
     stale = isinstance(error, services.StaleArticleError)
     if stale and request.POST.get("version"):
@@ -216,7 +222,9 @@ def _edit_refused(request, item: Article, error: ValidationError):
         messages.error(request, error.message)
         return forms.ArticleEditForm(article=item)
     data = request.POST.copy()
-    data["last_movement"] = services.last_movement(item)
+    if isinstance(error, services.StockChangedError):
+        # Dit par ce refus seulement : sinon une prise passée entre-temps serait effacée (D-891).
+        data["last_movement"] = services.last_movement(item)
     form = forms.ArticleEditForm(data, article=item)
     if form.is_valid():  # sinon, l'empreinte a déjà nommé ce qui a changé entre-temps
         form.add_error(None, services.SAME_MOMENT if stale else error)

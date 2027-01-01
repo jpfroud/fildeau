@@ -197,7 +197,9 @@ def buildings(typed: str, *, number: str = "", postal_code: str = ""):
         return Building.objects.none()
     found = Building.objects.filter(at_address("normalized_key", typed))
     if number:
-        found = found.filter(normalized_key__regex=rf"(^| ){number}[0-9a-z]* {_POSTAL}")
+        # « 12 » trouve aussi « 12-14 », dont la clé garde les deux numéros (D-895).
+        house = rf"{number}[0-9a-z]*( [0-9]+[a-z]*)?"
+        found = found.filter(normalized_key__regex=rf"(^| ){house} {_POSTAL}")
     if digits := re.sub(r"\D", "", postal_code):
         found = found.filter(postal_code__startswith=digits)
     order = *street_first("normalized_key", typed), *ordering.addresses()

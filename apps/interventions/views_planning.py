@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core import back, sections
+from apps.core.confirm import confirmed
 from apps.core.policies import access_policy
 
 from . import (
@@ -408,10 +409,15 @@ def plan(request, number):
                 workers=form.chosen_workers(),
                 version=form.cleaned_data["version"],
                 actor=request.user,
+                timer_agreed=request.POST.get("drop_timer", ""),
             )
         except services.NotPlannableError as error:
             messages.error(request, error.message)
             return redirect("interventions:detail", number=number)
+        except services.RunningTimerError as error:
+            confirmed(
+                form, "drop_timer", why=error.message, label=error.label, subject=error.subject
+            )
         except ValidationError as error:
             form.add_error(None, error)
         else:

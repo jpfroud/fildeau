@@ -168,6 +168,7 @@ def retracted_since(group, oldest_id: int, *, start=None) -> list[int]:
     )
 
 
+@transaction.atomic
 def seen(membership, *, after_id=None) -> Reading:
     """Lecture d'une conversation par un membre qui l'a sous les yeux (revue R1) : à l'ouverture
     (les 50 derniers) ou à un rafraîchissement d'une page utilisée (les messages d'après).
@@ -176,6 +177,9 @@ def seen(membership, *, after_id=None) -> Reading:
     lu avancé jusqu'au dernier montré, jamais en arrière, et présence prolongée de 30 s. Une
     ligne de la cloche n'est ainsi jamais lue pour un message que la page n'a pas montré."""
     group, user = membership.group, membership.user
+    # Son adhésion d'abord, comme ``post`` : lire sur un appareil et écrire sur l'autre au même
+    # instant ne se bloquent pas l'un l'autre (D-903).
+    Membership.objects.select_for_update().filter(pk=membership.pk).first()
     notify.group_read(group, user)
     start = history_start(membership)
     reading = (
@@ -515,6 +519,7 @@ def linked_reactivate(group, *, actor=None, name=None) -> bool:
 class Posted:
     message: Message
     created: bool
+    names: tuple[str, ...] = ()  # fichiers écrits, à effacer si la requête échoue ensuite
 
 
 def clean_text(text) -> str:
@@ -616,7 +621,7 @@ def _store(group, *, author, text, token, written) -> Posted:
         last_read_id=Greatest("last_read_id", Value(message.id))
     )
     notify.message_posted(message, _recipients(group, author), author)
-    return Posted(message, created=True)
+    return Posted(message, created=True, names=tuple(name for name, _ in written))
 
 
 @transaction.atomic

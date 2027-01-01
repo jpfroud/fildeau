@@ -12,8 +12,10 @@ Les gabarits du planning ne nomment aucune route de cette app (tests/test_bounda
 
 from django.utils import timezone
 
+from apps.interventions.appointments import Appointment
 from apps.interventions.extensions import Box
 from apps.interventions.services import PLANNABLE
+from apps.interventions.text import moment_label
 
 from . import push, services, urgent
 from .models import Mode, State, UrgentDispatch
@@ -39,6 +41,7 @@ def _office(intervention) -> list[Box]:
                 "dispatch": dispatch,
                 "state": state,
                 "can_send": can_send,
+                "can_resend": dispatch is not None and urgent.can_answer(dispatch),
                 "recipients": dispatch.recipients.count() if dispatch else 0,
                 # En attente d'une réponse : qui ne sera pas averti (constat R16-2).
                 "unreached": (
@@ -53,13 +56,25 @@ def _office(intervention) -> list[Box]:
     ]
 
 
+def _starts(dispatch, intervention) -> str:
+    """« aujourd'hui à 10:00 », ou son jour si ce n'est plus aujourd'hui ; vide quand le bureau a
+    déplacé l'intervention depuis l'envoi : son rendez-vous est au-dessus (D-901)."""
+    if dispatch.starts_at is None:
+        return ""
+    day = timezone.localdate(dispatch.starts_at)
+    if not Appointment.of(intervention).covers(day):
+        return ""
+    label = moment_label(dispatch.starts_at)
+    return f"aujourd'hui {label}" if day == timezone.localdate() else label
+
+
 def _field(user, intervention) -> list[Box]:
     if intervention.status not in PLANNABLE:
         return []
     dispatch = urgent.open_dispatch(intervention)
     if dispatch is None or dispatch.mode != Mode.DESIGNATED or dispatch.worker_id != user.pk:
         return []
-    return [Box(FIELD_BOX, {"dispatch": dispatch})]
+    return [Box(FIELD_BOX, {"dispatch": dispatch, "starts": _starts(dispatch, intervention)})]
 
 
 def waiting_for(user) -> list[UrgentDispatch]:

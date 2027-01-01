@@ -120,6 +120,28 @@ def test_the_direction_links_bexio_without_any_policy_refusal(page: Page):
     expect(page.get_by_text("Relié à", exact=False)).to_have_count(0)
 
 
+def _cancelled_after_invoice(page: Page, number: str) -> None:
+    """Facture émise puis annulée dans bexio : à vérifier, jusqu'à « C'est vu » (D-888)."""
+    invoices = page.request.get(f"{FAKE_URL}/_kit/invoices").json()
+    invoice = next(one["id"] for one in invoices if one["document_nr"] == number)
+    for status in (9, 19):
+        page.request.get(f"{FAKE_URL}/_kit/status?id={invoice}&value={status}")
+        page.get_by_role("button", name="Relire bexio maintenant").click()
+        expect(page.get_by_text("Relecture de bexio faite")).to_be_visible()
+    problem = page.locator(".bx-problems li").filter(has_text=number)
+    expect(problem).to_contain_text("Facture annulée dans bexio")
+    _screen(page)
+    if folder := os.environ.get("E2E_SHOTS"):
+        for size in (DESK, NARROW):
+            page.set_viewport_size(size)
+            problem.scroll_into_view_if_needed()
+            page.screenshot(path=f"{folder}/bexio-vu-{size['width']}.png")
+        page.set_viewport_size(DESK)
+    problem.get_by_role("button", name="C'est vu").click()
+    expect(page.get_by_text("C'est noté")).to_be_visible()
+    expect(problem).to_have_count(0)
+
+
 @pytest.mark.browser_context_args(viewport=DESK)
 def test_the_office_prepares_a_draft_and_reads_its_number(page: Page):
     _link_account(page)
@@ -152,6 +174,7 @@ def test_the_office_prepares_a_draft_and_reads_its_number(page: Page):
     drafted = re.search(r"RE-[0-9]+", done.inner_text()).group()
     expect(page.locator(".bx-draft").get_by_text(drafted, exact=False)).to_be_visible()
     _screen(page)
+    _cancelled_after_invoice(page, drafted)
     page.goto(f"{BEXIO_URL}/chantiers/nouveau/")
     expect(page.get_by_role("heading", name="Devis acceptés dans bexio")).to_be_visible()
     _screen(page)

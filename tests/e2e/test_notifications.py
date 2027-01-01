@@ -645,6 +645,61 @@ def test_device_activation_errors_stay_in_plain_french(page: Page, step: dict, s
     expect(error).to_be_visible()
 
 
+# Abonné avec une clé ; ``state`` note ce que la page lui demande.
+OLD_KEY_BROWSER = """(() => {
+  const used = %s;
+  window.asked = [];
+  const made = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/neuf",
+    toJSON: () => ({keys: {p256dh: "essai", auth: "essai"}}),
+  };
+  const existing = {
+    ...made,
+    options: {applicationServerKey: Uint8Array.from(used).buffer},
+    unsubscribe: () => { window.asked.push("unsubscribe"); return Promise.resolve(true); },
+  };
+  const registration = {pushManager: {
+    getSubscription: () => Promise.resolve(existing),
+    subscribe: () => { window.asked.push("subscribe"); return Promise.resolve(made); },
+  }};
+  Object.defineProperty(navigator, "serviceWorker", {
+    configurable: true,
+    value: {register: () => Promise.resolve(registration), ready: Promise.resolve(registration)},
+  });
+  window.PushManager = window.PushManager || function PushManager() {};
+  window.Notification = {
+    permission: "default", requestPermission: () => Promise.resolve("granted"),
+  };
+  window.fetch = () => Promise.resolve(new Response(
+    JSON.stringify({ok: false, message: "Reçu par le serveur."}),
+    {status: 400, headers: {"Content-Type": "application/json"}},
+  ));
+})();"""
+
+
+@DESK
+@pytest.mark.parametrize(
+    ("used", "asked"),
+    [
+        pytest.param(b"\x04" + bytes(64), [], id="meme-cle"),
+        pytest.param(b"\x04" + b"\x01" * 64, ["unsubscribe", "subscribe"], id="ancienne-cle"),
+    ],
+)
+def test_a_device_kept_on_an_old_server_key_subscribes_again(page: Page, used: bytes, asked: list):
+    """D-903 : abonné avec une ancienne clé du serveur, un appareil ne recevrait plus rien."""
+    point = base64.urlsafe_b64encode(b"\x04" + bytes(64)).rstrip(b"=").decode()
+    html = ACTIVATION_PAGE.format(point=point, script=DEVICES_JS.read_text(encoding="utf-8"))
+    page.route(
+        "https://fildeau.test/**",
+        lambda route: route.fulfill(status=200, content_type="text/html", body=html),
+    )
+    page.add_init_script(OLD_KEY_BROWSER % json.dumps(list(used)))
+    page.goto("https://fildeau.test/appareils/")
+    page.get_by_role("button", name="Activer").click()
+    expect(page.get_by_role("alert")).to_have_text("Reçu par le serveur.")
+    assert page.evaluate("window.asked") == asked
+
+
 def _reminder(page: Page, phone: dict, known: str = ""):
     """L'accueil d'un appareil simulé ; rend la ligne une fois la décision prise."""
     html = REMINDER_PAGE.format(known=known, script=DEVICES_JS.read_text(encoding="utf-8"))

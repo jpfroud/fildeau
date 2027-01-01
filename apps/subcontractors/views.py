@@ -9,14 +9,21 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db import IntegrityError
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from apps.accounts import lockout
+from apps.accounts import lockout, open_work
 from apps.accounts.forms import ProvisionalPasswordForm
-from apps.accounts.models import Company, User, access_end_days, provisional_change
+from apps.accounts.models import (
+    USERNAME_TAKEN,
+    Company,
+    User,
+    access_end_days,
+    provisional_change,
+)
 from apps.core import sections
 from apps.core.policies import access_policy
 from apps.core.search import MAX_LENGTH, full_text, matching, words
@@ -129,9 +136,16 @@ def create(request):
         initial["entreprise"] = chosen
     form = SubcontractorCreateForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
-        person = services.create_subcontractor(
-            actor=request.user, company=form.company(), **form.values()
-        )
+        try:
+            person = services.create_subcontractor(
+                actor=request.user, company=form.company(), **form.values()
+            )
+        except IntegrityError:
+            # Créé au même moment par un autre envoi, ou par un double appui (D-892).
+            if not User.objects.filter(username=form.cleaned_data["identifiant"]).exists():
+                raise
+            form.add_error("identifiant", USERNAME_TAKEN)
+            return render(request, "subcontractors/form.html", {"form": form, "person": None})
         messages.success(
             request,
             f"Sous-traitant « {person.username} » ajouté. Communiquez-lui le mot de passe "
@@ -166,6 +180,8 @@ def detail(request, pk):
             "blocked_until": services.blocked_until(person, today),
             "two_factor": labels.two_factor(person),
             "steps": steps,
+            # Encore à son nom : quelqu'un d'autre doit le reprendre (D-892).
+            "vehicles": getattr(open_work.one(open_work.VEHICLES, person), "items", ()),
         },
     )
 

@@ -11312,6 +11312,9 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
 :is(.bx-header, .bx-connection, .bx-article, .bx-requester) .card-head { flex-wrap: wrap; }
 :is(.bx-connection, .bx-article, .bx-requester) .card-head h2 { flex: 1 1 0; }
 .bx-problems .dash-row-sub { overflow-wrap: anywhere; }
+/* « C'est vu » à côté de la rangée, dessous quand la place manque (D-888). */
+.bx-problems li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+.bx-problems .dash-row { flex: 1 1 14rem; min-width: 0; }
 /* Le numéro de la facture passe entier à la ligne, pas « RE- / 00115 » (D-408). */
 .bx-whole { display: inline-block; }
 /* Brouillon et signaux d'une ligne d'« À facturer ». L'ancre du retour de « Préparer » garde la

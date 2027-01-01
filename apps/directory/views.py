@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models.functions import Substr
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -32,6 +32,7 @@ from .forms import (
     OccupantForm,
     PersonForm,
     RequesterForm,
+    leaving_already,
 )
 from .models import OFFICES, Building, Location, Occupancy, Person, Requester
 
@@ -124,14 +125,25 @@ def _page_number(value) -> int | None:
     return int(text) if text.isascii() and text.isdigit() and len(text) <= 6 else None
 
 
+def _saved(form) -> bool:
+    """Enregistre la fiche ; faux, avec une phrase, si une autre du même nom de lieu ou de la même
+    adresse a été enregistrée entre le contrôle et l'écriture."""
+    try:
+        with transaction.atomic():
+            form.save()
+    except IntegrityError:
+        form.add_error(None, "Une autre fiche vient de prendre cette adresse : vérifiez-la.")
+        return False
+    return True
+
+
 def _edit(request, obj, form_class, *, object_type: str):
     """Correction d'une fiche, verrouillée par la vue : enregistrée et journalisée élément par
     élément ; refusée si elle effaçait la correction de quelqu'un d'autre (D-661)."""
     before = services.snapshot(obj, form_class.Meta.fields)
     form = form_class(request.POST or None, instance=obj)
     if request.method == "POST":
-        if form.is_valid():
-            form.save()
+        if form.is_valid() and _saved(form):
             if services.journal_changes(obj, before, actor=request.user, object_type=object_type):
                 messages.success(request, "Modifications enregistrées.")
             else:
@@ -245,9 +257,8 @@ def building_update(request, pk):
     context = {"building": building, "removal": removal.Removal(building)}
     form = BuildingForm(request.POST or None, instance=building)
     if request.method == "POST":
-        if form.is_valid():
+        if form.is_valid() and _saved(form):
             with transaction.atomic():
-                form.save()
                 changed = services.journal_changes(
                     building, before, actor=request.user, object_type="building"
                 )
@@ -330,6 +341,9 @@ def occupant(request, pk):
                         end_date=form.previous.end_date,
                         actor=request.user,
                     )
+                there = services.current_occupancy(location, data["start_date"])
+                if there and there.person_id == person.pk and there.end_date:
+                    raise ValidationError(leaving_already(there))
                 services.record_occupant(
                     location=location,
                     person=person,

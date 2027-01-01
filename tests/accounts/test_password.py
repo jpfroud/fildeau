@@ -34,7 +34,7 @@ def _change(client, old, new1, new2=None):
     )
 
 
-def test_passwords_are_hashed_with_argon2(technicien):
+def test_passwords_are_hashed_with_argon2(real_password_hashing, technicien):
     assert technicien.password.startswith("argon2")
     assert PASSWORD not in technicien.password
 

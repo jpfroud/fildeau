@@ -26,13 +26,14 @@ from apps.interventions.models import Status
 from apps.worksites import states
 from apps.worksites.models import Deposit, ExtraWork, ExtraWorkState, Worksite
 
-from .client import BexioError, bexio_id, bexio_status
+from .client import BexioError, bexio_id, bexio_status, creating
 from .connection import Api
 from .models import OPEN_DRAFT_STATES, ContactLink, Draft, DraftProblem, DraftState, Problem
 
 CLAIM = timedelta(seconds=60)
 TEXT_MAX = 1000  # H-11
 LINES_MAX = 150  # R8
+EXTRAS = "travaux supplémentaires"
 HOURS = "heures facturables"  # ce qui a changé depuis la préparation (« changes »)
 
 
@@ -248,7 +249,7 @@ def changes(draft: Draft, now: dict) -> list[str]:
     if sent.get("material_digest") != now.get("material_digest"):
         found.append("matériel")
     if sent.get("extras_digest") != now.get("extras_digest"):
-        found.append("travaux supplémentaires")
+        found.append(EXTRAS)
     if sent.get("deposits_digest") != now.get("deposits_digest"):
         found.append("acomptes")
     if sent.get("recipient") != now.get("recipient"):
@@ -258,27 +259,53 @@ def changes(draft: Draft, now: dict) -> list[str]:
 
 def open_draft(obj, kind: str) -> Draft | None:
     lookup = {"intervention": obj} if kind == "i" else {"worksite": obj}
-    return (
+    found = (
         Draft.objects.filter(state__in=OPEN_DRAFT_STATES, **lookup)
-        .select_related("prepared_by")
+        .select_related("prepared_by", "intervention", "worksite")
         .first()
     )
+    return None if found is not None and freed(found) else found
 
 
-def mark_seen(intervention, *, actor) -> bool:
-    """Le bureau a vu ce qui a changé entre le brouillon et la facture (D-840) ; vrai si c'était
-    encore à voir."""
-    seen = Draft.objects.filter(
-        intervention=intervention, state=DraftState.INVOICED, problem=DraftProblem.MODIFIED
-    ).update(problem="")
+# La facture n'existe plus dans bexio : l'état que prend alors sa ligne.
+GONE = {
+    DraftProblem.CANCELLED: DraftState.CANCELLED,
+    DraftProblem.DELETED: DraftState.DELETED,
+}
+
+
+def freed(draft: Draft) -> bool:
+    """Facture annulée ou supprimée après « Facturée », et son objet est de nouveau à facturer : la
+    ligne ne retient plus la place, une autre facture se prépare (D-888)."""
+    if draft.state != DraftState.INVOICED or draft.problem not in GONE:
+        return False
+    if draft.intervention_id:
+        return draft.intervention.status == Status.TERMINEE
+    return not draft.worksite.invoice_reference and draft.worksite.cancelled_at is None
+
+
+@transaction.atomic
+def mark_seen(obj, kind: str, *, actor) -> bool:
+    """Le bureau a vu ce que la relecture signale d'une facture passée « Facturée » (D-840, D-888) ;
+    vrai si c'était encore à voir. Une facture qui n'existe plus n'est plus relue."""
+    lookup = {"intervention": obj} if kind == "i" else {"worksite": obj}
+    rows = Draft.objects.select_for_update().filter(state=DraftState.INVOICED, **lookup)
+    seen = False
+    for draft in rows.exclude(problem=""):
+        if draft.problem in GONE:
+            draft.state = GONE[draft.problem]
+        else:
+            draft.problem = ""
+        draft.save(update_fields=["state", "problem"])
+        seen = True
     if seen:
         record(
             "bexio.seen",
             actor=actor,
-            object_type="intervention",
-            object_id=intervention.pk,
+            object_type="intervention" if kind == "i" else "worksite",
+            object_id=obj.pk,
         )
-    return bool(seen)
+    return seen
 
 
 def contact_for(plan: Plan, connection) -> ContactLink:
@@ -303,6 +330,9 @@ def _claim(plan: Plan, connection, actor) -> Draft:
         # Préparé dans une autre entreprise bexio : jamais repris ici, sinon la ligne garderait
         # la première entreprise et la relecture ne la lirait plus (revue GStack du lot F13).
         raise DraftRefused(OTHER_COMPANY)
+    if existing is not None and freed(existing):
+        Draft.objects.filter(pk=existing.pk).update(state=GONE[existing.problem])
+        existing = None
     if existing is None:
         attempt = (Draft.objects.filter(**lookup).aggregate(top=Max("attempt"))["top"] or 0) + 1
         try:
@@ -325,7 +355,7 @@ def _claim(plan: Plan, connection, actor) -> Draft:
     taken = (
         Draft.objects.filter(pk=existing.pk, state=DraftState.PENDING)
         .filter(Q(claimed_until__isnull=True) | Q(claimed_until__lt=now))
-        .update(claimed_until=now + CLAIM, prepared_by=actor, prepared_at=now, sent=plan.sent)
+        .update(claimed_until=now + CLAIM, prepared_by=actor, prepared_at=now)
     )
     if not taken:
         raise DraftRefused(BUSY)
@@ -380,17 +410,23 @@ def prepare(plan: Plan, *, connection, actor) -> Draft:
                             "en choisit un autre dans Paramètres, onglet « bexio »."
                         ) from None
                     raise
-            invoice = api.post(
-                "/2.0/kb_invoice",
-                {
-                    "contact_id": link.contact_id,
-                    "user_id": connection.bexio_user_id,
-                    "title": plan.title,
-                    "api_reference": draft.api_reference,
-                    "positions": positions(plan, article),
-                },
-                expect=dict,
-            )
+            # Le résumé suit ce qui part vraiment : une facture retrouvée garde le sien, et ce qui a
+            # changé depuis se signale (D-887).
+            lines = positions(plan, article)
+            Draft.objects.filter(pk=draft.pk).update(sent=plan.sent)
+            with creating():
+                invoice = api.post(
+                    "/2.0/kb_invoice",
+                    {
+                        "contact_id": link.contact_id,
+                        "user_id": connection.bexio_user_id,
+                        "title": plan.title,
+                        "api_reference": draft.api_reference,
+                        "positions": lines,
+                    },
+                    expect=dict,
+                )
+                bexio_id(invoice)
             problem = ""
         invoice_id = bexio_id(invoice)
     except BexioError, DraftRefused:

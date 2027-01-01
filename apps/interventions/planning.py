@@ -26,6 +26,7 @@ from .appointments import (
     NOON,
     SHORT,
     WEEKDAYS,
+    YEARS,
     Appointment,
     AppointmentSlot,
     long_date,
@@ -54,8 +55,6 @@ __all__ = ["Appointment", "overlapping_days"]
 BUSY = (Status.PLANIFIEE, Status.EN_COURS)
 # Urgentes qui restent à traiter : ni terminées, ni facturées, ni annulées (D-034).
 OPEN = (Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE)
-# Semaines demandées dans l'adresse : hors de ces années, la semaine en cours.
-YEARS = range(2000, 2101)
 # « Mon planning » : les prochaines interventions montrées (D-035).
 UPCOMING = 20
 
@@ -135,13 +134,9 @@ def open_weekdays() -> frozenset[int]:
 def working_days(first: date, last: date, opened, closed) -> frozenset[date]:
     """Jours ouvrés entre ``first`` et ``last`` : jours de la semaine ouverts (``opened``) moins
     les jours fériés observés et les fermetures (``closed``)."""
-    found = []
-    day = first
-    while day <= last:
-        if day.weekday() in opened and day not in closed:
-            found.append(day)
-        day += timedelta(days=1)
-    return frozenset(found)
+    # Par nombre de jours : le 31.12.9999 n'a pas de lendemain (D-897).
+    days = (first + timedelta(days=after) for after in range((last - first).days + 1))
+    return frozenset(day for day in days if day.weekday() in opened and day not in closed)
 
 
 @dataclass(frozen=True)

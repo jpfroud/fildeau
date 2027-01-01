@@ -13,6 +13,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e.shell import chat_link
 from tests.e2e.test_planning import _accessible, _login, _logout, _no_horizontal_scroll
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
@@ -67,7 +68,7 @@ def test_each_role_has_its_phone_home_and_the_office_keeps_its_dashboard(new_con
     expect(phone.get_by_role("heading", name="Mes interventions du jour")).to_be_visible()
     quick = phone.get_by_role("region", name="Accès rapide")
     expect(quick.get_by_role("link")).to_have_text(
-        ["Chantiers", "Mon planning", "Documents", "Dépôt", "Groupes"]
+        ["Chantiers", "Mon planning", "Documents", "Dépôt", chat_link("Groupes")]
     )
     # Cinq tuiles, une seule rangée, leurs icônes à la même hauteur (R-104, D-409).
     assert len({round(tile.bounding_box()["y"]) for tile in quick.get_by_role("link").all()}) == 1

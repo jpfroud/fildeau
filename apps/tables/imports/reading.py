@@ -97,10 +97,15 @@ def _xlsx(content: bytes) -> Iterator[tuple]:
     book = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     try:
         sheet = book.worksheets[0]
-        # Largeur de la feuille annoncée par le fichier, bornée : chaque ligne lue a
-        # autant de cellules (au-delà, openpyxl ne garde rien).
-        width = min(sheet.max_column or MAX_COLUMNS, MAX_COLUMNS)
-        yield from sheet.iter_rows(max_col=width, values_only=True)
+        # La taille que le fichier annonce peut être fausse : trop courte, des lignes et des
+        # colonnes se perdaient sans un mot (D-890). Lu tel quel, borné ici et par ``_sheet``.
+        width = min(sheet.max_column or 0, MAX_COLUMNS)
+        sheet.reset_dimensions()
+        for cells in sheet.iter_rows(max_col=MAX_COLUMNS, values_only=True):
+            filled = len(cells)
+            while filled > width and cells[filled - 1] is None:
+                filled -= 1
+            yield cells[:filled]
     finally:
         book.close()
 

@@ -293,9 +293,9 @@ def _said(field: str, was: date | None) -> str:
 @require_http_methods(["GET", "POST"])
 def deadline_done(request, pk, field):
     """« Service fait » ou « Expertise passée » : seulement la prochaine date (G4)."""
-    found = get_object_or_404(Vehicle, pk=pk, retired_at__isnull=True)
+    found = locked(request, Vehicle.objects.all(), pk=pk, retired_at__isnull=True)
     title, label = DONE[field]
-    form = NextDueForm(request.POST or None, label=label)
+    form = NextDueForm(request.POST or None, label=label, current=getattr(found, field))
     if request.method == "POST" and form.is_valid():
         due = form.cleaned_data["due"]
         services.update(found.pk, {field: due}, actor=request.user)

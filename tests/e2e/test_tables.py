@@ -97,7 +97,9 @@ CUT_FIGURES = """async () => {
   const figures = '.tbl-money, .tbl-profit, .tbl-int, .tbl-minutes, .tbl-days';
   const paint = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
   const bad = [];
-  for (let left = 0; left < frame.scrollWidth - frame.clientWidth; left += 40) {
+  // À un pixel du bout, comme pour la page (frame.js), plus rien n'est caché.
+  const end = frame.scrollWidth - frame.clientWidth - 1;
+  for (let left = 0; left < end; left += 40) {
     frame.scrollLeft = left;
     await paint(); await paint();
     if (!view.classList.contains('tbl-view--more')) { bad.push(`ombre ${left}`); continue; }

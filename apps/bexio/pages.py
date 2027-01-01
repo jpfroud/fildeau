@@ -46,6 +46,13 @@ HEADER_PROBLEMS = (
     DraftProblem.REFERENCE_DUPLICATE,
     DraftProblem.MODIFIED,
 )
+# Après « Facturée » seulement (D-888) : avant, la ligne d'« À facturer » les dit.
+INVOICED_PROBLEMS = (
+    DraftProblem.CANCELLED,
+    DraftProblem.DELETED,
+    DraftProblem.REVERTED,
+    DraftProblem.REFERENCE_DIFFERS,
+)
 
 
 @dataclass
@@ -72,13 +79,18 @@ def _board(request) -> Board:
                 Q(intervention__status=Status.TERMINEE)
                 | pending_site
                 | Q(problem__in=HEADER_PROBLEMS)
+                | Q(problem__in=INVOICED_PROBLEMS, state=DraftState.INVOICED)
             )
             .select_related("prepared_by", "intervention", "worksite")
             .annotate(**drafts.site_now())
             .order_by("attempt", "pk")
         )
         for draft in rows:
-            if draft.problem in HEADER_PROBLEMS:
+            if drafts.freed(draft):
+                draft.state = drafts.GONE[draft.problem]  # de nouveau à facturer : sa ligne le dit
+            elif draft.problem in HEADER_PROBLEMS or (
+                draft.state == DraftState.INVOICED and draft.problem in INVOICED_PROBLEMS
+            ):
                 problems.append(draft)
             if draft.intervention_id and draft.intervention.status == Status.TERMINEE:
                 latest[draft.intervention_id] = draft
@@ -115,7 +127,10 @@ def _hours_gap(draft: Draft, now: dict) -> str:
 def _sheet_note(request, intervention, connection):
     """La fiche et « Facturer » connaissent bexio comme la liste (R21-1) : « Préparer », le
     brouillon et ce qui a changé ; une fois facturée, l'écart que le bureau n'a pas vu."""
-    draft = Draft.objects.filter(intervention=intervention).select_related("prepared_by").last()
+    rows = Draft.objects.filter(intervention=intervention)
+    draft = rows.select_related("prepared_by", "intervention").last()
+    if draft is not None and drafts.freed(draft):
+        draft.state = drafts.GONE[draft.problem]
     finished = intervention.status == Status.TERMINEE
     gap = draft is not None and draft.problem == DraftProblem.MODIFIED
     if not finished and not gap:

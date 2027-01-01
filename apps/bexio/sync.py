@@ -3,8 +3,9 @@
 Une passe bornée commune : les brouillons ouverts et les factures passées « Facturée » depuis
 moins de 60 jours, les plus anciennement lus d'abord ; une transaction courte par ligne ; une
 ligne « en préparation » abandonnée est cherchée par sa référence (revue RV3). Une panne de
-bexio arrête la passe sans rien changer à la ligne en cours (FR-054) ; un 429 pose la pause
-commune et arrête la passe. Seul module qui appelle les passages « système » à « Facturée ».
+bexio arrête la passe sans rien changer à la ligne en cours (FR-054) ; une seule facture que bexio
+ne sait pas rendre est laissée pour la fois suivante et la passe continue (D-887) ; un 429 pose la
+pause commune et arrête la passe. Seul module qui appelle les passages « système » à « Facturée ».
 """
 
 import time
@@ -24,7 +25,7 @@ from apps.worksites.models import Deposit, Worksite
 
 from . import connection as bexio_connection
 from .client import BexioError, Deadline, bexio_id, bexio_status, read_amount, read_id
-from .drafts import CLAIM, changes, intervention_plan
+from .drafts import CLAIM, EXTRAS, changes, intervention_plan, worksite_plan
 from .models import (
     ConnectionState,
     DepositCheck,
@@ -40,6 +41,9 @@ DRAFT_STATUS = 7
 CANCELLED_STATUS = 19
 RECENT = timedelta(days=60)
 STALE_SYNC = timedelta(days=1)
+# Erreurs qui peuvent ne tenir qu'à une facture ; à la cinquième de suite, c'est bexio (D-887).
+OWN_ERRORS = frozenset({Problem.ERROR, Problem.UNREADABLE, Problem.REFUSED})
+MAX_FAILED = 5
 
 
 @dataclass(frozen=True)
@@ -59,6 +63,7 @@ class Result:
     drafts: int = 0  # brouillons et factures relus (R21-9)
     invoiced: int = 0
     problems: int = 0
+    unread: int = 0  # factures que bexio n'a pas su rendre, relues à la prochaine passe
     stopped_by: str = ""
     message: str = ""  # message en français d'une passe arrêtée (pause, panne, à renouveler)
 
@@ -66,7 +71,8 @@ class Result:
         """Seule sortie lue par le serveur (contracts/routes.md, « Commande et serveur »)."""
         if self.state in ("off", "renew", "paused"):
             return f"RESULT bexio {self.state}"
-        return f"RESULT bexio read={self.read} invoiced={self.invoiced} problems={self.problems}"
+        problems = self.problems + self.unread
+        return f"RESULT bexio read={self.read} invoiced={self.invoiced} problems={problems}"
 
 
 def candidates(connection, now):
@@ -119,6 +125,7 @@ def run(limits: Limits, *, clock=time.monotonic) -> Result:
     # puis ses paiements) dans ce qui reste du budget.
     jobs = [(_read, 1, pk) for pk in candidates(connection, now)[: limits.reads]]
     jobs += [(_check_deposit, 2, pk) for pk in deposit_candidates(now)[: limits.reads]]
+    failed: list = []  # échecs de suite : (est un brouillon, identifiant, erreur)
     for job, cost, pk in jobs:
         if result.read + cost > limits.reads or clock() - start >= limits.seconds - 1:
             break
@@ -127,6 +134,11 @@ def run(limits: Limits, *, clock=time.monotonic) -> Result:
         except BexioError as error:
             if error.kind == Problem.SLOW and clock() - start >= limits.seconds - 1:
                 break  # le temps de la passe est écoulé : arrêt propre, la suite au prochain tour
+            if error.kind in OWN_ERRORS:
+                failed.append((job is _read, pk, error))
+                if len(failed) < MAX_FAILED:
+                    continue
+                _put_last(failed)  # sinon les mêmes arrêteraient chaque passe
             result.message = error.message
             if error.kind == Problem.RATE_LIMITED:
                 result.state = "paused"
@@ -135,8 +147,26 @@ def run(limits: Limits, *, clock=time.monotonic) -> Result:
             else:
                 result.state, result.stopped_by = "stopped", error.kind
             return result
+        if failed:
+            # bexio répond : ces factures-là seules ne se lisent pas.
+            result.unread += len(failed)
+            _put_last(failed)
+            failed = []
+    if failed:
+        if not result.read:
+            _first, _pk, error = failed[0]
+            result.state, result.stopped_by, result.message = "stopped", error.kind, error.message
+            return result
+        result.unread += len(failed)
+        _put_last(failed)
     bexio_connection.mark_synced(connection)
     return result
+
+
+def _put_last(failed) -> None:
+    """Un essai compte comme une lecture pour l'ordre : la ligne passe après toutes les autres."""
+    drafts = [pk for is_draft, pk, _error in failed if is_draft]
+    Draft.objects.filter(pk__in=drafts).update(read_at=timezone.now())
 
 
 def _read(api, pk, result: Result) -> None:
@@ -261,7 +291,8 @@ def _settle(pk, invoice: dict | None, result: Result) -> None:
     if draft.state not in (DraftState.DRAFT, DraftState.INVOICED):
         return
     status = bexio_status(invoice.get("kb_item_status_id")) if invoice else None
-    draft.read_at, draft.bexio_status = timezone.now(), status
+    was, draft.bexio_status = draft.bexio_status, status
+    draft.read_at = timezone.now()
     before = draft.problem
     if invoice is None or status == CANCELLED_STATUS:
         draft.problem = DraftProblem.DELETED if invoice is None else DraftProblem.CANCELLED
@@ -269,15 +300,22 @@ def _settle(pk, invoice: dict | None, result: Result) -> None:
             draft.state = DraftState.DELETED if invoice is None else DraftState.CANCELLED
     elif draft.state == DraftState.INVOICED:
         if status == DRAFT_STATUS:
-            draft.problem = DraftProblem.REVERTED
-        elif status in INVOICED_STATUSES and draft.problem == DraftProblem.REVERTED:
+            if was != DRAFT_STATUS:  # dit une fois : « C'est vu » reste vu (D-888)
+                draft.problem = DraftProblem.REVERTED
+        elif status in INVOICED_STATUSES and draft.problem in (
+            DraftProblem.REVERTED,
+            DraftProblem.CANCELLED,
+        ):
             draft.problem = ""
     elif _closed(draft):
         draft.problem = DraftProblem.STATUS_DIFFERS
-    elif status in INVOICED_STATUSES:
-        number = str(invoice.get("document_nr") or draft.document_nr)
-        draft.document_nr = number[:50]
-        _invoice_object(draft, number, result)
+    else:
+        if draft.problem == DraftProblem.STATUS_DIFFERS:
+            draft.problem = ""  # l'objet est rouvert ; un écart qui dure est redit dessous
+        if status in INVOICED_STATUSES:
+            number = str(invoice.get("document_nr") or draft.document_nr)
+            draft.document_nr = number[:50]
+            _invoice_object(draft, number, result)
     draft.save(
         update_fields=["read_at", "bexio_status", "problem", "state", "document_nr", "invoiced_at"]
     )
@@ -287,12 +325,20 @@ def _settle(pk, invoice: dict | None, result: Result) -> None:
 
 def _invoice_object(draft: Draft, number: str, result: Result) -> None:
     """« Facturée » par les règles de la saisie à la main ; jamais une saisie écrasée. Ce qui a
-    changé depuis le brouillon ne se perd pas avec lui : un point à vérifier (R21-3, D-840)."""
+    changé depuis le brouillon ne se perd pas avec lui : un point à vérifier (R21-3, D-840), pour
+    un chantier aussi (D-889), sauf ses travaux : un travail noté après le brouillon reste à
+    facturer (D-673)."""
     _pass_to_invoiced(draft, number, result)
-    if draft.intervention_id and draft.state == DraftState.INVOICED and not draft.problem:
-        item = Intervention.objects.get(pk=draft.intervention_id)
-        if changes(draft, intervention_plan(item).sent):
-            draft.problem = DraftProblem.MODIFIED
+    if draft.state != DraftState.INVOICED or draft.problem:
+        return
+    if draft.intervention_id:
+        now = intervention_plan(Intervention.objects.get(pk=draft.intervention_id)).sent
+        found = changes(draft, now)
+    else:
+        now = worksite_plan(Worksite.objects.get(pk=draft.worksite_id)).sent
+        found = [name for name in changes(draft, now) if name != EXTRAS]
+    if found:
+        draft.problem = DraftProblem.MODIFIED
 
 
 def _pass_to_invoiced(draft: Draft, number: str, result: Result) -> None:

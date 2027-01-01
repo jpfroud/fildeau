@@ -41,7 +41,6 @@ ABSENCE_LABELS = {
     AbsenceReason.AUTRE: "Absence",
 }
 OVERTIME_TEXT = "Heures supplémentaires"
-AFTER_LEAVING_LABEL = "Après le départ"
 
 
 def tracked(user) -> bool:
@@ -100,7 +99,7 @@ class Employment:
         if self.since is not None and monday + timedelta(days=6) < self.since:
             return rules.BEFORE_TRACKING_LABEL
         if self.last is not None and monday > self.last:
-            return AFTER_LEAVING_LABEL
+            return rules.AFTER_LEAVING_LABEL
         return ""
 
     def finished(self, monday: date, today: date) -> bool:
@@ -416,6 +415,7 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
                 absence_label=absence_label,
                 before_start=day < employed.first,
                 before_tracking=since is not None and day < since,
+                after_leaving=employed.last is not None and day > employed.last,
                 tracked=counts(user, employed, day),
                 entries=tuple(entries.get(key, ())),
                 overtime=overtime.get(key, 0),

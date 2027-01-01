@@ -244,3 +244,29 @@ def test_at_most_three_more_queries_with_worksites_and_interventions(
     monkeypatch.setattr(boxes, "_invoice_notes", [])
     _page, without = page_queries(office)
     assert with_bexio - without <= 3
+
+
+def test_a_deposit_added_after_the_draft_is_to_check_once_invoiced(
+    linked, bexio_fake, bureau, site, login_client
+):
+    """D-889 : comme pour une intervention ; un travail noté après reste à facturer (D-673)."""
+    relate(site.requester, bexio_fake, linked, bureau)
+    draft = drafts.prepare(drafts.worksite_plan(site), connection=linked, actor=bureau)
+    work(site, bureau, "Noté après", ExtraWorkState.BILLABLE)
+    bexio_fake.set_status(draft.bexio_id, 9)
+    sync.run(sync.NIGHT)
+    draft.refresh_from_db()
+    assert (draft.state, draft.problem) == (DraftState.INVOICED, "")
+
+    other = finished_site(bureau, name="Villa suivante")
+    relate(other.requester, bexio_fake, linked, bureau)
+    draft = drafts.prepare(drafts.worksite_plan(other), connection=linked, actor=bureau)
+    deposit(other, bureau, reference="AC-888")
+    bexio_fake.set_status(draft.bexio_id, 9)
+    sync.run(sync.NIGHT)
+    draft.refresh_from_db()
+    assert (draft.state, draft.problem) == (DraftState.INVOICED, DraftProblem.MODIFIED)
+    office, seen = login_client(bureau), reverse("bexio:worksite_seen", args=[other.number])
+    assert seen in text(office.get(TO_INVOICE))
+    assert office.post(seen).url == TO_INVOICE
+    assert seen not in text(office.get(TO_INVOICE))

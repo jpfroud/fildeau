@@ -19,6 +19,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core import dates
 from apps.core.audit import record
 from apps.core.templatetags.texts import period_text
 from apps.core.working_hours import company_hours
@@ -92,9 +93,12 @@ def is_field(user) -> bool:
 def check_dates(
     start_date: date, end_date: date, *, today: date | None = None, too_long: str = TOO_LONG
 ) -> None:
-    """Dates d'une demande, ou d'une fermeture (``too_long`` dit laquelle) ; ``today`` donné : le
-    premier jour ne doit pas être passé."""
-    errors = {}
+    """Dates d'une demande, ou d'une fermeture (``too_long`` dit laquelle), dans les années que
+    Fildeau connaît (D-885) ; ``today`` donné : le premier jour ne doit pas être passé."""
+    wrong = {"start_date": start_date, "end_date": end_date}
+    errors = {name: dates.OUT_OF_RANGE for name, day in wrong.items() if not dates.in_range(day)}
+    if errors:
+        raise ValidationError(errors)
     if end_date < start_date:
         errors["end_date"] = END_BEFORE_START
     elif (end_date - start_date).days + 1 > MAX_DAYS:
@@ -211,6 +215,35 @@ def _add_absence(leave: LeaveRequest, *, actor) -> list[str]:
     )
     leave.absence = added.absence
     return added.alerts
+
+
+def joined_field(account, *, actor) -> list[str]:
+    """« Intervient sur le terrain » vient d'être coché (D-886) : ses congés acceptés, en cours ou à
+    venir, n'avaient pas d'absence au planning, elles y entrent. Une absence déjà notée ces jours-là
+    n'empêche rien : elle se signale, et l'autre congé passe. Rend ce qu'il faut dire."""
+    if not is_field(account) or not account.still_here():
+        return []
+    found = []
+    leaves = (
+        LeaveRequest.objects.select_for_update(of=("self",))
+        .filter(
+            employee=account,
+            status=LeaveStatus.ACCEPTED,
+            absence__isnull=True,
+            end_date__gte=timezone.localdate(),
+        )
+        .select_related("employee")
+        .order_by("start_date", "pk")
+    )
+    for leave in leaves:
+        try:
+            found += _add_absence(leave, actor=actor)
+        except ValidationError as error:
+            reason = " ".join(error.messages)
+            found.append(f"Son congé {when(leave)} n'est pas au planning. {reason}")
+            continue
+        leave.save(update_fields=["absence"])
+    return found
 
 
 @transaction.atomic

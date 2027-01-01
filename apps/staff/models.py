@@ -12,6 +12,7 @@ from django.db.models.functions import Mod
 from django.db.models.lookups import Exact
 from django.utils import timezone
 
+from apps.core.dates import YEARS
 from apps.core.templatetags.texts import MONTHS
 from apps.core.uploads import EXTENSIONS, MEGABYTE, PDF
 from apps.interventions.models import ABSENCE_PERIODS
@@ -19,7 +20,6 @@ from apps.interventions.models import ABSENCE_PERIODS
 PERIODS = [value for value, _ in ABSENCE_PERIODS]
 ACTIVITY_RATES = list(range(5, 101, 5))
 RETENTION_YEARS = (2, 3, 5, 10)
-YEARS = (2000, 2100)
 
 
 class Employee(models.Model):

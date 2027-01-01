@@ -39,11 +39,12 @@ class PhoneField(forms.CharField):
 
 
 class NamedMixin:
-    """Un nom se retrouve par ses lettres et ses chiffres : « ? » n'en est pas un (D-901)."""
+    """Un nom se retrouve par ses lettres et ses chiffres : « ? » n'en est pas un (D-901) ;
+    dans tous les alphabets (D-893)."""
 
     def clean_name(self):
         name = self.cleaned_data["name"]
-        if not normalize.text(name):
+        if not normalize.name_key(name):
             raise forms.ValidationError("Indiquez le nom.")
         return name
 

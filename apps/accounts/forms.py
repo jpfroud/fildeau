@@ -17,6 +17,7 @@ from .models import (
     LAST_DIRECTION,
     REFUSED_CODE,
     STAFF_ROLES,
+    USERNAME_TAKEN,
     Role,
     User,
     is_last_direction,
@@ -286,7 +287,7 @@ class AccountCreateForm(forms.ModelForm):
     def clean_username(self):
         username = normalize_username(self.cleaned_data.get("username"))
         if User.objects.filter(username=username).exists():
-            raise forms.ValidationError("Cet identifiant existe déjà.")
+            raise forms.ValidationError(USERNAME_TAKEN)
         return username
 
     def clean(self):

@@ -58,6 +58,10 @@ def counted(number: int, noun: str) -> str:
     return f"{grouped(number)} {noun}{'s' if number > 1 else ''}"
 
 
+def lines_read(number: int) -> str:
+    return f"{counted(number, 'ligne')} lue{'s' if number > 1 else ''}"
+
+
 def summary(kind: Kind, created: int, present: int, filled: int = 0) -> str:
     """« 20 articles créés, 0 déjà présent » : des nombres, jamais une valeur du fichier ; au
     besoin, « 3 fiches complétées par leur adresse » (R56-1, D-731)."""
@@ -205,6 +209,11 @@ class Preview:
         if total > shown:
             lines = f"{shown} premières lignes sur {grouped(total)}"
         return f"Les {lines}, telles qu'elles seront enregistrées"
+
+    @property
+    def read_text(self) -> str:
+        """« 12 lignes lues » : un fichier lu en partie se voit tout de suite (D-890)."""
+        return lines_read(len(self.lines))
 
     @property
     def already(self) -> int:
@@ -357,6 +366,7 @@ class Done:
     created: int
     present: int
     filled: int = 0
+    lines: int = 0  # lignes lues dans le fichier
 
     @property
     def summary(self) -> str:
@@ -385,7 +395,9 @@ def run(kind: Kind, name: str, content: bytes, user, token: str) -> Preview | Do
                 except ValidationError as error:
                     line.problems.extend(kind.problems(error))
             if preview.ok:
-                done = Done(kind, len(preview.new), preview.already, preview.filled)
+                done = Done(
+                    kind, len(preview.new), preview.already, preview.filled, len(preview.lines)
+                )
                 record(
                     "import.done",
                     actor=user,

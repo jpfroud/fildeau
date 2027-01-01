@@ -15,10 +15,11 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.core.audit import record
+from apps.core.dates import YEARS
 from apps.interventions.closures import ClosedDays
 
 from .employees import check_direction
-from .models import YEARS, Closure, StaffSettings
+from .models import Closure, StaffSettings
 
 THURSDAY, SUNDAY = 3, 6
 CHOOSE_CANTON = "Choisissez un canton."

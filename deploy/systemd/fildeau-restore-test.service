@@ -11,6 +11,9 @@ User=deploy
 Group=deploy
 SyslogIdentifier=fildeau
 ExecStart=/srv/fildeau/bin/fildeau restore-test
+# Le premier dimanche du mois, aussi depuis le dépôt du serveur : le test ordinaire lit la copie
+# hors du serveur, et rien d'autre ne relirait les sauvegardes locales (D-876).
+ExecStart=/bin/sh -c 'if [ "$(date +%%d)" -le 7 ]; then exec /srv/fildeau/bin/fildeau restore-test --source local; fi'
 TimeoutStartSec=2h
 Nice=10
 IOSchedulingClass=best-effort

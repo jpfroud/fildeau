@@ -86,6 +86,9 @@ def account_detail(request, pk):
                 old_value=before[name],
                 new_value=getattr(account, name),
             )
+        if "is_field_worker" in form.changed_data and account.is_field_worker:
+            for text in roles.joined_field(account, actor=request.user):
+                messages.warning(request, text)
         saved = SAVED_AND_CLOSED if new_office_role else SAVED
         lost = "role" in form.changed_data and roles.changed(account, before["role"])
         if lost and account.is_active and any(group.reads for group in open_work.of(account)):

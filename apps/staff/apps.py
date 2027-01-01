@@ -10,7 +10,7 @@ class StaffConfig(AppConfig):
     def ready(self):
         # Le planning (002) lit les jours fermés et protège l'absence d'un congé accepté sans
         # importer cette app (tests/test_boundaries.py) : elle s'y inscrit au démarrage.
-        from apps.accounts import open_work
+        from apps.accounts import open_work, roles
         from apps.core import follow_up, search
         from apps.interventions import absences, closures, extensions, schedules
 
@@ -20,8 +20,8 @@ class StaffConfig(AppConfig):
             signals,  # noqa: F401  (une fiche pour chaque compte créé)
         )
         from .holidays import closed_days
-        from .leave import absence_labels, office_leaves, removal_guard
-        from .open_work import waiting_leaves
+        from .leave import absence_labels, joined_field, office_leaves, removal_guard
+        from .open_work import leaves_after, waiting_leaves
         from .presence import presences
         from .schedules import half_days
         from .search import EmployeeSearch
@@ -49,6 +49,9 @@ class StaffConfig(AppConfig):
         )
         # Demandes en attente d'une personne qui part (lot L6, D-540).
         open_work.register(open_work.LEAVES, waiting_leaves)
+        open_work.register(open_work.LEAVES_AFTER, leaves_after)
+        # Congés déjà acceptés d'une personne qui intervient maintenant sur le terrain (D-886).
+        roles.register_field(joined_field)
 
     def purge_expired(self) -> str:
         """Conservation (D-075, D-186) : appelée chaque nuit par la commande purge_expired.

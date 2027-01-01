@@ -23,6 +23,9 @@ from apps.core.templatetags.texts import WEEKDAYS as WEEKDAYS
 from apps.core.templatetags.texts import long_date as long_date
 
 MAX_DAYS = 31
+# Les années du planning : hors d'elles, une faute de frappe (« 27 » s'envoie 0027 ; D-897).
+YEARS = range(2000, 2101)
+YEAR_TYPO = f"Vérifiez l'année : entre {YEARS[0]} et {YEARS[-1]}."
 NOON = 12 * 60
 END_OF_DAY = 24 * 60
 
@@ -113,8 +116,14 @@ class Appointment:
             if errors:
                 raise ValidationError(errors)
             return
+        if self.start_date.year not in YEARS:
+            errors["start_date"] = YEAR_TYPO
         if self.end_date is None:
             errors["end_date"] = "Indiquez le dernier jour du rendez-vous."
+        elif self.end_date.year not in YEARS:
+            # Une fois : « Dernier jour » vide reprend le premier, déjà signalé.
+            if self.end_date != self.start_date:
+                errors["end_date"] = YEAR_TYPO
         elif self.end_date < self.start_date:
             errors["end_date"] = "Le dernier jour ne peut pas précéder le premier."
         elif (self.end_date - self.start_date).days >= MAX_DAYS:

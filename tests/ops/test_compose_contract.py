@@ -19,7 +19,7 @@ import yaml
 from django.test import Client
 
 from apps.core.unread_body import ANONYMOUS_FORM
-from tests.ops.fakes import PREPROD_ENV, PREPROD_SECRETS
+from tests.ops.fakes import PREPROD_ENV, PREPROD_SECRETS, fildeau
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 PINNED = re.compile(r"@sha256:[0-9a-f]{64}$")
@@ -293,7 +293,7 @@ def test_caddy_switches_without_interruption():
 
 
 def test_timers_and_services():
-    assert "OnCalendar=*-*-* 02:30:00" in text("systemd", "fildeau-backup.timer")
+    assert "OnCalendar=*-*-* 01:30:00" in text("systemd", "fildeau-backup.timer")
     assert "OnCalendar=Sun *-*-* 03:30:00" in text("systemd", "fildeau-restore-test.timer")
     for name in ("fildeau-backup.service", "fildeau-restore-test.service"):
         unit = text("systemd", name)
@@ -534,10 +534,11 @@ def test_deploy_runs_on_main_only_with_minimal_rights(workflow):
     deploy = workflow["jobs"]["deploy"]
     assert deploy["environment"] == "dev-partage"
     assert set(deploy["permissions"].values()) == {"read"}
-    # Un seul déploiement à la fois, bouton et automatique, celui en cours jamais annulé ; au
-    # niveau du job, pour qu'un run écarté (CI planifiée ou en échec) n'y entre pas.
+    # D-874 : aucun groupe, sinon une version qui attend l'accord de JP bloque la suivante et le
+    # retour arrière. Une opération à la fois : le verrou du serveur (HOST_LOCKED, code 3).
     assert "concurrency" not in workflow
-    assert deploy["concurrency"] == {"group": "deploy-dev-partage", "cancel-in-progress": False}
+    assert "concurrency" not in deploy
+    assert {"deploy", "rollback", "check"} <= fildeau.HOST_LOCKED
 
 
 def test_automatic_deploy_only_after_the_green_ci_of_a_push_to_main(workflow):
@@ -680,8 +681,8 @@ def test_preprod_runs_first_in_its_own_environment(workflow):
     assert preprod["needs"] == "route"
     assert preprod["environment"] == "preprod"
     assert set(preprod["permissions"].values()) == {"read"}
-    # Même groupe que la production : jamais deux remplacements à la fois (FR-007).
-    assert preprod["concurrency"] == workflow["jobs"]["deploy"]["concurrency"]
+    # Son propre groupe (D-874) ; jamais deux remplacements à la fois : verrou du serveur (FR-007).
+    assert preprod["concurrency"] == {"group": "deploy-preprod", "cancel-in-progress": False}
     assert preprod["outputs"] == {
         "digest": "${{ steps.server.outputs.digest }}",
         "passed": "${{ steps.check.outputs.passed }}",

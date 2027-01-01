@@ -6,7 +6,7 @@ et horaires habituels saisis une seule fois, autres horaires pour un jour donné
 """
 
 import re
-from datetime import date, time
+from datetime import date, time, timedelta
 
 import pytest
 from django.urls import reverse
@@ -22,6 +22,7 @@ from apps.core.working_hours import (
     absences_tracked,
     compact,
     company_hours,
+    hours_since,
     initial_values,
     total_text,
 )
@@ -458,3 +459,17 @@ def test_the_tracking_start_is_proposed_saved_and_journalled(boss):
     boss.post(URL, STANDARD)
     assert SiteSettings.objects.get().hours_since is None
     assert journal()[1:] == [("hours_since", "", "01.11.2026"), ("hours_since", "01.11.2026", "")]
+
+
+def test_a_start_in_the_future_is_asked_first(boss):
+    """D-902 : d'ici là, aucune heure ne serait attendue de personne."""
+    day = timezone.localdate() + timedelta(days=40)
+    data = STANDARD | {"hours_since": day.isoformat()}
+    page = boss.post(URL, data).content.decode()
+    assert "est dans le futur" in page and hours_since() is None
+    boss.post(URL, data | {"future_start": (day + timedelta(1)).isoformat()})
+    assert hours_since() is None
+    assert boss.post(URL, data | {"future_start": day.isoformat()}).status_code == 302
+    assert hours_since() == day
+    # Enregistrée, elle ne se redemande pas.
+    assert boss.post(URL, data | {"absences_tracked": "on"}).status_code == 302

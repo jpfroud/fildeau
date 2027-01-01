@@ -91,6 +91,10 @@ class TakeForm(FieldForm):
     def show(self, unit: str) -> None:
         """La page affiche et renvoie l'unité actuelle de l'article : changée pendant la saisie,
         le refus le dit une fois, et l'envoi suivant porte la nouvelle (revue R3)."""
+        changed = self.is_bound and self.data.get("unit") not in ("", None, unit)
+        if changed and services.UNIT_CHANGED not in self.errors.get("quantity", ()):
+            # Même à côté d'une autre erreur, sinon l'envoi suivant passerait sans le dire (D-891).
+            self.add_error("quantity", services.UNIT_CHANGED)
         self["quantity"].label = f"Quantité ({display.unit_text(2, unit)})"
         _suit(self.fields["quantity"], unit)
         if self.is_bound:

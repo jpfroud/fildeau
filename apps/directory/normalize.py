@@ -17,7 +17,8 @@ _ADDRESS_WORDS = {**STREET_TYPES, "st": "saint", "ste": "sainte"}
 _GROUND_FLOOR = {"rez", "rdc", "rez de chaussee"}
 _BASEMENT = {"ss", "sous sol", "sous sols"}
 _ORDINAL_FLOOR = re.compile(r"(?:etage )?0*(\d+)(?: ?(?:e|eme|er|ere|nd|nde))?(?: etage)?")
-_NEGATIVE_FLOOR = re.compile(r"-\s*0*(\d+)")
+# Un signe moins devant le chiffre : « -1 », « étage -1 », « − 1 » (D-896) ; jamais « 1-2 ».
+_BELOW_GROUND = re.compile(r"(?:^|\s)[-\u2010-\u2013\u2212]\s*\d")
 _DESIGNATION_PREFIXES = {
     "app",
     "appart",
@@ -52,8 +53,9 @@ def address_tokens(value) -> list[str]:
 
 
 def house_number(value) -> str:
-    """« 12 A » et « 12a » donnent « 12a »."""
-    return text(value).replace(" ", "")
+    """« 12 A » et « 12a » donnent « 12a ». Les deux numéros d'une plage restent séparés (D-895) :
+    « 1-3 » donne « 1 3 », jamais « 13 », qui est un autre immeuble."""
+    return re.sub(r"(?<!\d) | (?!\d)", "", text(value))
 
 
 def building_key(street, number, postal_code, city) -> str:
@@ -66,19 +68,28 @@ def building_key(street, number, postal_code, city) -> str:
     if len(street_words) > 1 and _HOUSE_NUMBER.fullmatch(street_words[-1]):
         if not number:
             number = street_words.pop()
-        elif street_words[-1] == number:
-            street_words.pop()
+        elif len(street_words) > len(ends := number.split()) and street_words[-len(ends) :] == ends:
+            del street_words[-len(ends) :]
     postal = re.sub(r"\D", "", str(postal_code or ""))
     parts = (*street_words, number, postal, *address_tokens(city))
     return " ".join(part for part in parts if part)[:BUILDING_KEY_LENGTH]
 
 
+def joined_key(street, number, postal_code, city) -> str:
+    """La clé d'avant D-895, aux numéros d'une plage collés (« 1-3 » : « 13 »), pour reconnaître
+    un immeuble enregistré avant que sa clé soit recalculée."""
+    return building_key(street, re.sub(r"[\W_]+", "", str(number or "")), postal_code, city)
+
+
 def floor_key(value) -> str:
-    """« 2e », « 2ème étage » et « 2 » donnent « 2 » ; « Rez », « RDC » donnent « rez »."""
+    """« 2e », « 2ème étage » et « 2 » donnent « 2 » ; « Rez », « RDC » donnent « rez » ;
+    « -1 », « étage -1 » et « -1er étage » donnent « -1 »."""
     raw = str(value or "").strip()
-    if negative := _NEGATIVE_FLOOR.fullmatch(raw):
-        return f"-{negative.group(1)}"
     words = text(raw)
+    if _BELOW_GROUND.search(raw) and (
+        below := _ORDINAL_FLOOR.fullmatch(words.removeprefix("niveau "))
+    ):
+        return f"-{below.group(1)}"
     if words in _GROUND_FLOOR:
         return "rez"
     if words in _BASEMENT:

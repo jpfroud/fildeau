@@ -18,6 +18,7 @@ from datetime import date
 from django.urls import reverse
 from django.utils.html import format_html
 
+from apps.core.dates import in_range
 from apps.core.templatetags.texts import de, long_date, unbroken
 from apps.interventions import absences, closures, planning, schedules
 from apps.interventions.appointments import (
@@ -30,9 +31,8 @@ from apps.interventions.appointments import (
 from apps.interventions.availability import NOTHING_PLANNED
 from apps.interventions.planned import INTERVENTION, MEETING, STEP, planned_work
 
-# Hors de ces bornes, une date tapée de travers (« 0026 ») : aucune journée à lire sous les noms.
+# Période plus longue, ou date implausible (D-885) : aucune journée à lire sous les noms.
 MAX_DAYS = 366
-YEARS = range(2000, 2101)
 # Plusieurs travaux de la même sorte : leur nombre, pas leur liste.
 LISTED = 2
 COUNTED = {
@@ -275,8 +275,8 @@ def readable(start, end) -> bool:
     return (
         isinstance(start, date)
         and isinstance(end, date)
-        and start.year in YEARS
-        and end.year in YEARS
+        and in_range(start)
+        and in_range(end)
         and 0 <= (end - start).days < MAX_DAYS
     )
 

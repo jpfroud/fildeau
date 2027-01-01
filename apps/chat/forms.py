@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Case, IntegerField, Value, When
 
 from apps.core.seen import SeenMixin
+from apps.core.submissions import OnceForm
 from apps.core.video import EXTENSIONS as VIDEO_TYPES
 from apps.core.video import size_attrs
 from apps.interventions.forms import ACCEPTED_FILES, MultipleFileField, MultipleFileInput
@@ -49,7 +50,7 @@ class MembersField(forms.ModelMultipleChoiceField):
         return f"{user.display_name} · {user.get_role_display()}"
 
 
-class GroupForm(forms.Form):
+class GroupForm(OnceForm):
     """Nouveau groupe (FR-001) : son auteur en est toujours membre, sans case à cocher."""
 
     name = forms.CharField(

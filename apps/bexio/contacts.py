@@ -15,7 +15,7 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.directory.services import complete_requester
 
-from .client import bexio_id
+from .client import bexio_id, creating
 from .connection import Api
 from .models import ContactLink
 
@@ -147,9 +147,11 @@ def create(requester, data: dict, *, connection, actor) -> ContactLink:
         "mail": data.get("mail", ""),
         "phone_fixed": data.get("phone", ""),
     }
-    answer = Api(connection).post("/2.0/contact", body, expect=dict)
+    with creating():
+        answer = Api(connection).post("/2.0/contact", body, expect=dict)
+        contact_id = bexio_id(answer)
     contact = Contact(
-        id=bexio_id(answer),
+        id=contact_id,
         nr=str(answer.get("nr") or ""),
         name=data["name"],
         address="",

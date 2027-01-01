@@ -21,14 +21,21 @@ SWISS_DATE = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{4})")
 DIGITS = re.compile(r"\d+")
 GROUPING = str.maketrans("", "", "' ’\u00a0\u202f")
 QUOTED = 40  # lettres au plus d'un texte du fichier cité à l'écran
+AS_DATE = (
+    "Excel a changé cette cellule en date : mettez la colonne au format « Texte », puis écrivez la "
+    "valeur de nouveau."
+)
+MAX_DIGITS = 9  # au-delà, aucun nombre entier d'un fichier n'a de sens
 BAD_DATE = "Écrivez une date comme 05.12.2026."
 BAD_WHOLE = "Écrivez un nombre entier, par exemple 40."
 NOT_POSITIVE = "Le nombre doit être plus grand que 0."
 
 
 def _number_text(value) -> str:
-    """Un nombre d'une cellule de tableur (« 1250.5 ») écrit comme on le taperait."""
-    return format(Decimal(str(value)), "f")
+    """Un nombre d'une cellule de tableur (« 1250.5 ») écrit comme on le taperait : Excel garde 15
+    chiffres, le reste est le bruit d'un calcul (1250.5000000000002, D-890)."""
+    written = f"{value:.15g}" if isinstance(value, float) else str(value)
+    return format(Decimal(written), "f")
 
 
 def text(value) -> str:
@@ -87,7 +94,7 @@ def whole(value) -> int | None:
     cleaned = text(value).translate(GROUPING)
     if not cleaned:
         return None
-    if not DIGITS.fullmatch(cleaned):
+    if not DIGITS.fullmatch(cleaned) or len(cleaned) > MAX_DIGITS:
         raise ValidationError(BAD_WHOLE)
     if int(cleaned) <= 0:
         raise ValidationError(NOT_POSITIVE)

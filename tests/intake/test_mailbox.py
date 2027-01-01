@@ -664,3 +664,11 @@ def test_variable_names_match_the_server_script():
     from tests.ops.fakes import load
 
     assert load("fildeau_ops", "fildeau.py").INTAKE_ENVIRONMENT == mailbox.ENVIRONMENT
+
+
+def test_a_photo_pasted_in_the_text_is_kept(connect, box):
+    """D-898 : collée dans le texte, la photo d'une fuite disparaissait sans un mot ; un petit logo
+    de signature reste écarté (``test_attachment_rules``)."""
+    box.add(samples.message(inline=("image/jpeg", samples.photo((800, 600)))))
+    run(connect)
+    assert ReceivedOrder.objects.get().has_file

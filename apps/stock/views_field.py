@@ -6,6 +6,7 @@ un chantier hors des listes de la personne ne se préchoisit pas (GET) et se ref
 message (POST), sans dire s'il existe : jamais une page 404 (contracts/routes.md).
 """
 
+import re
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
@@ -20,6 +21,7 @@ from django_htmx.http import HttpResponseClientRedirect, push_url
 from apps.core.policies import access_policy
 from apps.interventions import fieldwork
 from apps.interventions.access import interventions_assigned_to
+from apps.interventions.converters import NumberConverter
 from apps.interventions.forms_field import TOO_LARGE
 from apps.interventions.models import Intervention
 from apps.worksites.access import worksites_visible_to
@@ -229,6 +231,8 @@ def take(request):
     actor = request.user
     if request.method == "GET" and request.htmx and request.htmx.target == RESULTS_TARGET:
         keep = {kind: request.GET.get(kind, "") for kind in (FOR_INTERVENTION, FOR_WORKSITE)}
+        if not re.fullmatch(NumberConverter.regex, keep[FOR_INTERVENTION]):
+            keep[FOR_INTERVENTION] = ""  # adresse altérée : elle ne mène à aucune intervention
         return render(request, "stock/_results.html", _results(request, keep))
     choices = _choices(actor)
     article = None

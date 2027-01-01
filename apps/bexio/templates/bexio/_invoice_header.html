@@ -21,7 +21,11 @@
     <h3 class="ws-sub">À vérifier dans bexio</h3>
     <ul class="dash-rows bx-problems">
       {% for draft in problems %}
-        <li><a class="dash-row" href="{% if draft.intervention %}{% url 'interventions:detail' draft.intervention.number %}{% else %}{% url 'worksites:detail' draft.worksite.number %}{% endif %}"><span class="dash-row-text"><span class="dash-row-title">{% if draft.intervention %}Intervention {{ draft.intervention.number }}{% else %}Chantier {{ draft.worksite.number }}{% endif %}</span> <span class="dash-row-sub">{{ draft.get_problem_display }}{% dot %}<span class="bx-whole">facture bexio n° {{ draft.document_nr|default:"—" }}</span></span></span></a></li>
+        <li><a class="dash-row" href="{% if draft.intervention %}{% url 'interventions:detail' draft.intervention.number %}{% else %}{% url 'worksites:detail' draft.worksite.number %}{% endif %}"><span class="dash-row-text"><span class="dash-row-title">{% if draft.intervention %}Intervention {{ draft.intervention.number }}{% else %}Chantier {{ draft.worksite.number }}{% endif %}</span> <span class="dash-row-sub">{{ draft.get_problem_display }}{% dot %}<span class="bx-whole">facture bexio n° {{ draft.document_nr|default:"—" }}</span></span></span></a>{% if draft.state == "invoiced" %}
+          <form method="post" action="{% if draft.intervention %}{% url 'bexio:intervention_seen' draft.intervention.number %}{% else %}{% url 'bexio:worksite_seen' draft.worksite.number %}{% endif %}">
+            <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}"><input type="hidden" name="liste" value="1">
+            <button type="submit" class="secondary">C'est vu<span class="visually-hidden"> : {% if draft.intervention %}intervention {{ draft.intervention.number }}{% else %}chantier {{ draft.worksite.number }}{% endif %}</span></button>
+          </form>{% endif %}</li>
       {% endfor %}
     </ul>
   {% endif %}

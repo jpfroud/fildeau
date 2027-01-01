@@ -1,8 +1,9 @@
 [Unit]
-Description=Fildeau : sauvegarde chaque nuit à 02:30
+Description=Fildeau : sauvegarde chaque nuit à 01:30
 
 [Timer]
-OnCalendar=*-*-* 02:30:00
+# Jamais entre 02:00 et 03:00 : cette heure n'existe pas la nuit du passage à l'heure d'été.
+OnCalendar=*-*-* 01:30:00
 # Serveur arrêté à l'heure prévue : sauvegarde au démarrage suivant.
 Persistent=true
 

@@ -26,6 +26,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .audit import record
+from .confirm import confirmed
 from .durations import duration_label
 from .models import SiteSettings, WorkingDay
 from .seen import SeenMixin
@@ -345,7 +346,22 @@ class WorkingHoursForm(SeenMixin, forms.Form):
                 for weekday in range(7)
             ]
             self._refuse_long_days(cleaned["week"], own_hours)
+        if not self.errors:
+            self._ask_future_start(cleaned.get("hours_since"))
         return cleaned
+
+    def _ask_future_start(self, day: date | None) -> None:
+        """Jusqu'à un jour futur, aucune heure n'est attendue : à confirmer avant (D-902)."""
+        if day is None or day <= timezone.localdate() or day == hours_since():
+            return
+        shown = f"{day:%d.%m.}{day.year:04}"
+        confirmed(
+            self,
+            "future_start",
+            why=f"Le {shown} est dans le futur : d'ici là, aucune heure n'est attendue.",
+            label=f"Oui, suivre les heures seulement dès le {shown}",
+            subject=day.isoformat(),
+        )
 
 
 @transaction.atomic

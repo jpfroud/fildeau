@@ -29,6 +29,7 @@ from apps.interventions.models import (
     Intervention,
 )
 from tests import factories, files, pages
+from tests.files import image_bytes
 from tests.interventions.test_create import PHONE_CALL
 
 from . import samples
@@ -751,3 +752,15 @@ def test_the_raw_text_of_an_email_never_fills_the_description(office):
     field = page[page.index('name="description"') :]
     assert "Budget" not in field and "Budget CHF 450.-" in page
     assert "Le technicien lit ce texte." in field
+
+
+def test_a_jfif_photo_is_received_as_a_jpeg(office):
+    """Windows nomme ainsi des photos du web (D-902) ; un autre contenu reste refusé."""
+    url = reverse("intake:upload")
+    assert ".jfif" in office.get(url).content.decode()
+    wrong = upload(image_bytes("PNG", (60, 40)), "fuite.jfif", "image/jpeg")
+    assert office.post(url, {"bons": wrong}).status_code == 200
+    assert not ReceivedOrder.objects.exists()
+    right = upload(image_bytes("JPEG", (60, 40)), "fuite.jfif", "image/jpeg")
+    assert office.post(url, {"bons": right}).status_code == 302
+    assert ReceivedOrder.objects.get().original_name == "fuite.jpg"

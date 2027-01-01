@@ -28,6 +28,25 @@ def register(listener: Listener) -> Listener:
     return listener
 
 
+# « Intervient sur le terrain » vient d'être coché (D-886) : chaque app inscrite fait sa part et
+# rend ce qu'il faut dire à la Direction.
+FieldListener = Callable[..., list[str]]
+
+_field_listeners: list[FieldListener] = []
+
+
+def register_field(listener: FieldListener) -> FieldListener:
+    """Appelée au démarrage par l'app des employés (une seule fois par fonction)."""
+    if listener not in _field_listeners:
+        _field_listeners.append(listener)
+    return listener
+
+
+def joined_field(account: User, *, actor) -> list[str]:
+    """Dans la transaction de l'enregistrement du compte."""
+    return [text for listener in _field_listeners for text in listener(account, actor=actor)]
+
+
 def loses_rights(before: str, after: str) -> bool:
     """De la Direction au Bureau, ou de l'un des deux au terrain."""
     return RANKS.get(after, 0) < RANKS.get(before, 0)

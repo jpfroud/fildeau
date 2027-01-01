@@ -342,6 +342,9 @@ def contact_unlink(request, pk):
     return redirect("directory:requester", pk=requester.pk)
 
 
+CONTACT_UNSURE = "Le contact a peut-être été créé : cherchez-le dans bexio avant de recommencer."
+
+
 @bexio_view("office")
 @require_http_methods(["GET", "POST"])
 def contact_create(request, pk):
@@ -370,7 +373,8 @@ def contact_create(request, pk):
                 )
                 return redirect(after)
         except BexioError as error:
-            form.add_error(None, f"Rien n'a été créé. {error.message}")
+            unsure = f"{error.cause} {CONTACT_UNSURE}"
+            form.add_error(None, unsure if error.unsure else f"Rien n'a été créé. {error.message}")
     form.offer_confirm(homonyms)
     context |= {"form": form, "homonyms": homonyms}
     return render(request, "bexio/contact_create.html", context)
@@ -423,9 +427,23 @@ def intervention_draft(request, number):
 def intervention_seen(request, number):
     """« C'est vu » : l'écart entre le brouillon et la facture est réglé ou voulu (R21-3)."""
     item = get_object_or_404(interventions_visible_to(request.user), number=number)
-    if drafts.mark_seen(item, actor=request.user):
-        messages.success(request, "C'est noté : plus rien à vérifier pour cette facture.")
+    _seen(request, item, "i")
+    if "liste" in request.POST:
+        return redirect("billing:to_invoice")
     return redirect("interventions:detail", number=item.number)
+
+
+@bexio_view("office")
+@require_POST
+def worksite_seen(request, number):
+    """« C'est vu » pour la facture d'un chantier, depuis « À vérifier dans bexio » (D-888)."""
+    _seen(request, get_object_or_404(Worksite, number=number), "c")
+    return redirect("billing:to_invoice")
+
+
+def _seen(request, obj, kind: str) -> None:
+    if drafts.mark_seen(obj, kind, actor=request.user):
+        messages.success(request, "C'est noté : plus rien à vérifier pour cette facture.")
 
 
 @bexio_view("office")
@@ -442,6 +460,10 @@ def worksite_draft(request, number):
     return _prepare(request, plan, connection, f"#c-{site.number}", "bexio:worksite_draft")
 
 
+DRAFT_UNSURE = (
+    "Le brouillon a peut-être été créé : recommencez dans quelques minutes, Fildeau le cherche "
+    "d'abord et ne le crée pas deux fois."
+)
 EMPTY = {
     "i": "sans heure ni matériel saisis",
     "c": "aucun travail supplémentaire à facturer ni acompte",
@@ -462,7 +484,12 @@ def _prepare(request, plan, connection, anchor: str, page: str):
             return redirect(page, number=plan.obj.number)
         return back
     except BexioError as error:
-        messages.error(request, f"Rien n'a été créé dans bexio. {error.message}")
+        said = (
+            f"{error.cause} {DRAFT_UNSURE}"
+            if error.unsure
+            else f"Rien n'a été créé dans bexio. {error.message}"
+        )
+        messages.error(request, said)
         return back
     text = f"Brouillon n° {draft.document_nr} préparé dans bexio pour {plan.title}."
     if plan.empty:
@@ -519,6 +546,11 @@ def refresh(request):
             ),
             _count(
                 result.problems, "point à vérifier", "points à vérifier", "aucun point à vérifier"
+            ),
+            *(
+                [_count(result.unread, "facture illisible", "factures illisibles", "")]
+                if result.unread
+                else []
             ),
         )
         messages.success(request, f"Relecture de bexio faite : {', '.join(parts)}.")

@@ -18,7 +18,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -27,8 +27,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.accounts import open_work
-from apps.accounts.models import lock_departures, provisional_change
+from apps.accounts.models import USERNAME_TAKEN, lock_departures, provisional_change
 from apps.core.audit import record
+from apps.core.dates import in_range
 from apps.core.policies import access_policy
 from apps.core.seen import locked, locked_row
 from apps.core.templatetags.texts import de
@@ -71,7 +72,6 @@ from .forms import (
     year_from,
 )
 from .models import (
-    YEARS,
     Closure,
     LeaveEntitlement,
     LeaveKind,
@@ -249,7 +249,15 @@ def employee_new(request):
     est remplie avec son compte."""
     form = NewEmployeeForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        account = form.save()
+        try:
+            with transaction.atomic():
+                account = form.save()
+        except IntegrityError:
+            # Créé au même moment par un autre envoi, ou par un double appui (D-892).
+            if not User.objects.filter(username=form.cleaned_data["username"]).exists():
+                raise
+            form.add_error("username", USERNAME_TAKEN)
+            return render(request, "staff/employee_new.html", {"form": form})
         record(
             "account.create",
             actor=request.user,
@@ -743,7 +751,7 @@ def _leave_aid(person, data) -> LeaveAid:
     years = {this_year, this_year + 1}
     start, end = values.get("start_date"), values.get("end_date")
     chosen = None
-    if start and end and YEARS[0] <= start.year and end.year <= YEARS[1]:
+    if start and end and in_range(start) and in_range(end):
         years |= {start.year, end.year}
         chosen = LeaveRequest(
             employee_id=person.pk,

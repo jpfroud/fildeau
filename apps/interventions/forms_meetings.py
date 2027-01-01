@@ -15,7 +15,7 @@ from apps.core.submissions import OnceForm
 
 from . import agenda, meetings
 from .access import worker_note
-from .appointments import Appointment, AppointmentSlot, slot_errors
+from .appointments import YEAR_TYPO, YEARS, Appointment, AppointmentSlot, slot_errors
 from .models import MAX_MEETING_NOTE, MAX_MEETING_PLACE, MAX_MEETING_TITLE, MeetingKind
 
 # Moments proposés (FR-001) : ceux de « Planifier », « Heures précises » compris.
@@ -125,6 +125,8 @@ class MeetingForm(OnceForm):
         if data.get("kind") == MeetingKind.OFFRE:
             if "start_date" in self.errors and not self.data.get("start_date"):
                 self.errors["start_date"] = self.error_class([OFFER_DAY])
+            elif (day := data.get("start_date")) and day.year not in YEARS:
+                self.add_error("start_date", YEAR_TYPO)
             return data
         if not data.get("people") and "people" not in self.errors:
             self.add_error("people", meetings.NO_PEOPLE)

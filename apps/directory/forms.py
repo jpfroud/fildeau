@@ -1,11 +1,15 @@
 """Formulaires des fiches du répertoire (FR-023, FR-053, D-024)."""
 
 import re
+from datetime import timedelta
 
 from django import forms
+from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import format_html
 
+from apps.core.confirm import confirmed
 from apps.core.seen import SeenMixin
 from apps.core.templatetags.texts import de
 
@@ -19,7 +23,7 @@ GONE_PERSON = "Cette personne n'est plus dans le répertoire : recherchez-la à 
 
 def clean_postal_code(value: str) -> str:
     value = re.sub(r"\s", "", value or "")
-    if not re.fullmatch(r"\d{4,5}", value):
+    if not re.fullmatch(r"[0-9]{4,5}", value):
         raise forms.ValidationError(POSTAL_CODE)
     return value
 
@@ -34,7 +38,17 @@ class PhoneField(forms.CharField):
         return normalize.phone(super().to_python(value))
 
 
-class RequesterForm(SeenMixin, forms.ModelForm):
+class NamedMixin:
+    """Un nom se retrouve par ses lettres et ses chiffres : « ? » n'en est pas un (D-901)."""
+
+    def clean_name(self):
+        name = self.cleaned_data["name"]
+        if not normalize.text(name):
+            raise forms.ValidationError("Indiquez le nom.")
+        return name
+
+
+class RequesterForm(NamedMixin, SeenMixin, forms.ModelForm):
     optional_fields = ("phone", "email", "address", "notes")
 
     class Meta:
@@ -87,7 +101,9 @@ class BuildingForm(SeenMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         agency = self.fields["managing_agency"]
-        agency.queryset = Requester.objects.filter(kind=RequesterKind.REGIE).order_by("name_key")
+        # La régie enregistrée reste proposée, même si sa fiche a changé de type depuis (D-901).
+        kept = Q(kind=RequesterKind.REGIE) | Q(pk=self.instance.managing_agency_id)
+        agency.queryset = Requester.objects.filter(kept).order_by("name_key")
         agency.empty_label = "Aucune"
         # Le concierge enregistré entre dans l'empreinte (D-661) : deux personnes qui le changent,
         # la deuxième est avertie et rien d'elle n'est écrit.
@@ -100,7 +116,7 @@ class BuildingForm(SeenMixin, forms.ModelForm):
         cleaned = super().clean()
         parts = [cleaned.get(name, "") for name in ("street", "number", "postal_code", "city")]
         if all(parts[i] for i in (0, 2, 3)):
-            key = normalize.building_key(*parts)
+            key = services.settle_address(*parts)
             known = Building.objects.filter(normalized_key=key).exclude(pk=self.instance.pk)
             if same := known.first():
                 raise forms.ValidationError(
@@ -162,10 +178,12 @@ class LocationForm(SeenMixin, forms.ModelForm):
             self.add_error("floor", "Indiquez l'étage ou le logement (n° ou désignation).")
         elif (
             same := Location.objects.filter(
-                building=self.instance.building_id,
-                kind=self.instance.kind,
-                floor_key=floor_key,
-                designation_key=designation_key,
+                **services.settle_floor(
+                    self.instance.building_id,
+                    self.instance.kind,
+                    cleaned.get("floor", ""),
+                    cleaned.get("designation", ""),
+                )
             )
             .exclude(pk=self.instance.pk)
             .first()
@@ -176,7 +194,7 @@ class LocationForm(SeenMixin, forms.ModelForm):
         return cleaned
 
 
-class PersonForm(SeenMixin, forms.ModelForm):
+class PersonForm(NamedMixin, SeenMixin, forms.ModelForm):
     optional_fields = ("phone", "email", "notes")
 
     class Meta:
@@ -189,6 +207,26 @@ class PersonForm(SeenMixin, forms.ModelForm):
 
 def _date_input() -> forms.DateInput:
     return forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+
+
+# Au-delà, une date d'occupant est sans doute une faute de frappe (« 0026 », « 2072 »).
+LONG_AGO, FAR_AHEAD = timedelta(days=100 * 365), timedelta(days=2 * 365)
+
+
+def _ask_far_dates(form, *names: str) -> None:
+    """Une entrée ou une sortie très éloignée se confirme avant d'être enregistrée (D-902)."""
+    today = timezone.localdate()
+    days = [form.cleaned_data.get(name) for name in names]
+    far = [day for day in days if day and not today - LONG_AGO <= day <= today + FAR_AHEAD]
+    if far and not form.errors:
+        shown = " et ".join(f"{day:%d.%m.}{day.year:04}" for day in far)
+        confirmed(
+            form,
+            "far_date",
+            why=f"Date très éloignée : {shown}. Vérifiez l'année.",
+            label=f"Oui, c'est bien le {shown}",
+            subject=" ".join(day.isoformat() for day in far),
+        )
 
 
 class OccupantForm(forms.Form):
@@ -231,6 +269,7 @@ class OccupantForm(forms.Form):
             self.add_error("contact_name", "Indiquez le nom du nouvel occupant.")
         if start_date := cleaned.get("start_date"):
             self._clean_order(cleaned, start_date)
+        _ask_far_dates(self, "start_date", "previous_start")
         return cleaned
 
     def _clean_order(self, cleaned, start_date) -> None:
@@ -284,6 +323,16 @@ def _dates_link(occupancy):
     """« Corriger ses dates » : la page des dates de cet occupant."""
     url = reverse("directory:occupancy_update", args=[occupancy.pk])
     return format_html('<a href="{}">Corriger ses dates</a>', url)
+
+
+def leaving_already(occupancy):
+    """Refus d'une entrée de qui habite déjà là, son départ noté : ce départ se corrige (D-901)."""
+    return format_html(
+        "{}, avec un départ noté le {}. {}",
+        _since(occupancy),
+        f"{occupancy.end_date:%d.%m.%Y}",
+        _dates_link(occupancy),
+    )
 
 
 def entered_before(occupancy):
@@ -340,6 +389,8 @@ class OccupancyForm(SeenMixin, forms.Form):
             errors = occupancy_errors(self.occupancy, start_date, cleaned.get("end_date"))
             for name, text in errors.items():
                 self.add_error(name, text)
+        # Une date déjà enregistrée ne se redemande pas.
+        _ask_far_dates(self, *(n for n in ("start_date", "end_date") if n in self.changed_data))
         return cleaned
 
 

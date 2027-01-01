@@ -36,6 +36,8 @@
       <p class="hint">Une date et au moins un intervenant : l'intervention devient « Planifiée ». Sinon, elle reste « À planifier ».</p>
     {% endif %}
       {% include "interventions/planning/_away_notice.html" %}
+      {# Retirer une personne dont le chronomètre tourne se confirme (D-900). #}
+      {% if form.drop_timer %}<div class="field has-error">{{ form.drop_timer.as_field_group }}</div>{% endif %}
       <div class="actions"><button type="submit" class="cta i-check">Enregistrer le rendez-vous</button> <a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a></div>
   </form>
 {% endblock %}

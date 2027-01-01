@@ -7,7 +7,7 @@ journalisée en même temps qu'elle est enregistrée.
 from datetime import date
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -42,12 +42,17 @@ def snapshot(obj, fields) -> dict:
     return {name: getattr(obj, name) for name in fields}
 
 
+def _one_line_end(value):
+    """Le navigateur envoie « CR LF » pour chaque fin de ligne : ce n'est pas un changement."""
+    return value.replace("\r\n", "\n") if isinstance(value, str) else value
+
+
 def journal_changes(obj, before: dict, *, actor, object_type: str) -> list[str]:
     """Une entrée par élément modifié ; sans valeurs pour les coordonnées (D-027)."""
     changed = []
     for name, old in before.items():
         new = getattr(obj, name)
-        if old == new:
+        if _one_line_end(old) == _one_line_end(new):
             continue
         hidden = name in CONTACT_DETAILS
         record(
@@ -119,9 +124,68 @@ def find_or_create_requester(*, kind, name, actor, phone="", email="", address="
     return requester, True
 
 
+# Clés enregistrées avant un changement de règle (D-895, D-896) ------------------------------
+
+
+def _renew(row, **values) -> bool | None:
+    """La clé d'une ligne remise à la règle d'aujourd'hui, sans toucher à rien d'autre : vrai si
+    elle a changé, ``None`` si une autre ligne porte déjà la nouvelle (elle garde l'ancienne)."""
+    if all(getattr(row, name) == value for name, value in values.items()):
+        return False
+    try:
+        with transaction.atomic():
+            type(row).objects.filter(pk=row.pk).update(**values)
+    except IntegrityError:
+        return None
+    return True
+
+
+def _address_key(building) -> str:
+    return normalize.building_key(
+        building.street, building.number, building.postal_code, building.city
+    )
+
+
+def settle_address(street, number, postal_code, city) -> str:
+    """La clé de cette adresse, une fois remis à la règle l'immeuble qui la portait avant elle ou
+    qui porte encore sa forme d'avant : « 1-3 » et « 13 » ne se confondent plus (D-895), même
+    avant le passage de la nuit."""
+    parts = street, number, postal_code, city
+    key = normalize.building_key(*parts)
+    for known in Building.objects.filter(normalized_key__in={key, normalize.joined_key(*parts)}):
+        _renew(known, normalized_key=_address_key(known))
+    return key
+
+
+def settle_floor(building_id, kind, floor, designation) -> dict:
+    """Ce qui distingue ce lieu dans son immeuble, une fois remis à la règle les lieux de la même
+    désignation : « étage -1 » et « étage 1 » ne se confondent plus (D-896)."""
+    same = {
+        "building_id": building_id,
+        "kind": kind,
+        "designation_key": normalize.designation_key(designation),
+    }
+    for known in Location.objects.filter(**same):
+        _renew(known, floor_key=normalize.floor_key(known.floor))
+    return same | {"floor_key": normalize.floor_key(floor)}
+
+
+def renew_keys() -> str:
+    """Chaque nuit : les clés d'immeubles et de lieux enregistrées avec une règle d'avant sont
+    recalculées (D-895, D-896). Rien n'est fusionné ni supprimé ; sans adresse au compte rendu."""
+    addresses = Building.objects.only("street", "number", "postal_code", "city", "normalized_key")
+    places = Location.objects.only("floor", "floor_key")
+    done = [_renew(row, normalized_key=_address_key(row)) for row in addresses.iterator()]
+    done += [_renew(row, floor_key=normalize.floor_key(row.floor)) for row in places.iterator()]
+    renewed, kept = done.count(True), done.count(None)
+    if not (renewed or kept):
+        return ""
+    return f"Répertoire : {renewed} clé(s) recalculée(s) ; {kept} gardée(s), déjà prise(s)."
+
+
 def find_or_create_building(*, street, number, postal_code, city, actor, managing_agency=None):
     """Immeuble repris s'il a la même adresse normalisée ; jamais modifié par une saisie (D-025)."""
-    key = normalize.building_key(street, number, postal_code, city)
+    key = settle_address(street, number, postal_code, city)
     building, created = Building.objects.get_or_create(
         normalized_key=key,
         defaults={
@@ -150,10 +214,7 @@ def find_or_create_location(*, building, kind, floor, designation, actor):
     if kind == LocationKind.LOGEMENT and not named:
         kind, floor, designation = LocationKind.PARTIE_COMMUNE, "", UNSPECIFIED
     location, created = Location.objects.get_or_create(
-        building=building,
-        kind=kind,
-        floor_key=normalize.floor_key(floor),
-        designation_key=normalize.designation_key(designation),
+        **settle_floor(building.pk, kind, floor, designation),
         defaults={"floor": floor.strip(), "designation": designation.strip()},
     )
     if created:

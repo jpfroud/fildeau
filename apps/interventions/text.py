@@ -9,6 +9,7 @@ import re
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 TITLE_CHARS = 80
 
@@ -72,6 +73,13 @@ def used_label(label: str, quantity: str, unit: str) -> str:
     pièce : « Tube × 3 m ». ``quantity`` est déjà écrite (« 1,5 »)."""
     shown_unit = "" if unit == "pce" else f" {unit_text(quantity, unit)}"
     return f"{label} × {quantity}{shown_unit}"
+
+
+def moment_label(moment) -> str:
+    """« à 07:45 », ou « le 21.12.2026 à 07:45 » s'il date d'un autre jour."""
+    when = timezone.localtime(moment)
+    at = f"à {when:%H:%M}"
+    return at if when.date() == timezone.localdate() else f"le {when:%d.%m.%Y} {at}"
 
 
 def squeeze(value) -> str:

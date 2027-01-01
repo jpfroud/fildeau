@@ -35,7 +35,7 @@ class FileType:
 
 CONTENT_TYPES = {
     PDF: FileType((".pdf",), 20 * MEGABYTE, "PDF"),
-    JPEG: FileType((".jpg", ".jpeg", ".jfif"), 20 * MEGABYTE, "image"),
+    JPEG: FileType((".jpg", ".jpeg"), 20 * MEGABYTE, "image"),
     PNG: FileType((".png",), 20 * MEGABYTE, "image"),
     WEBP: FileType((".webp",), 20 * MEGABYTE, "image"),
     MP4: FileType(video.EXTENSIONS[MP4], VIDEO_MAX_SIZE, "vidéo"),

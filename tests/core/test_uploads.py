@@ -8,7 +8,6 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import Http404
 
 from apps.core.uploads import MEGABYTE, check_file, private_file
-from tests.files import image_bytes
 
 HEIF_BRANDS = ("heic", "heix", "hevc", "mif1", "msf1")
 
@@ -78,15 +77,3 @@ class _Gone:
 def test_private_file_missing_is_404():
     with pytest.raises(Http404):
         private_file(_Gone(), content_type="application/pdf", filename="parti.pdf")
-
-
-def test_a_jfif_photo_is_a_jpeg():
-    """Windows enregistre ainsi des photos du web (D-902) ; un autre contenu reste refusé."""
-    photo = check_file(
-        SimpleUploadedFile("fuite.jfif", image_bytes("JPEG", (60, 40))), max_size=MEGABYTE
-    )
-    assert (photo.content_type, photo.extension) == ("image/jpeg", ".jpg")
-    with pytest.raises(ValidationError):
-        check_file(
-            SimpleUploadedFile("fuite.jfif", image_bytes("PNG", (60, 40))), max_size=MEGABYTE
-        )

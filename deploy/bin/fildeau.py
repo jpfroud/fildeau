@@ -164,7 +164,7 @@ SCAN_REFRESH = 3600
 SCAN_RETRY = 600
 TRIALS = (
     "disque", "certificat", "erreurs", "scan", "notifications", "chantiers", "entretiens",
-    "effacement",
+    "effacement", "restauration", "redemarrages", "isolement",
 )  # fmt: skip
 TRIAL_HEADER = (
     "ESSAI (aucune panne) : alerte provoquée pour vérifier l'envoi ; "
@@ -248,6 +248,22 @@ BEXIO_UNKNOWN = "Unknown command: 'bexio_sync'"
 # à avoir avant l'activation des positions des véhicules (30 jours au plus).
 PURGE_STATE = "nightly-purge"
 PURGE_ALERT = 50 * 3600
+# Test de restauration du dimanche (D-876) : heure (secondes UTC) du dernier test réussi dans
+# state/restore-test ; motif « restauration » au-delà de 8 jours. La première surveillance sans
+# cette heure la note : une minuterie qui n'a jamais tourné alerte aussi.
+RESTORE_STATE = "restore-test"
+RESTORE_ALERT = 8 * 86400
+# Service relancé tout seul par Docker (plantage, mémoire épuisée) : motif « redemarrages »
+# pendant 15 minutes après le redémarrage (D-876). Un déploiement recrée, compteur à zéro.
+RESTARTED_WINDOW = 900
+RESTARTED = re.compile(r"(\d+) (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z")
+# Disque presque plein : un déploiement ne commence pas (sauvegarde, image et état à écrire).
+DISK_FULL = 95.0
+# Une migration n'attend pas un verrou de la base plus de 10 s (D-875) : au-delà, les requêtes des
+# utilisateurs s'empileraient derrière elle. Elle échoue (code 7), l'ancienne version sert encore.
+MIGRATE_OPTIONS = "PGOPTIONS=-c lock_timeout=10s"
+# Fichiers d'exploitation installés (bootstrap.sh files) : commit dans deploy/REVISION.
+COMMIT = re.compile(r"[0-9a-f]{40}")
 # Au journal : les lignes de la commande (une par application, des nombres seulement, comme avant
 # dans le journal du service) et, en échec, les applications en cause (étiquettes du code).
 PURGE_LINES = 20
@@ -336,6 +352,7 @@ RECURRING_FAILED = 13
 CHECK_FAILED = 14  # contrôle en échec : parcours essentiels, mode de la base (spec 013)
 PURGE_FAILED = 15  # effacement de la nuit en échec (un crochet au moins, code 3 de la commande)
 BEXIO_FAILED = 16  # relecture de bexio en échec (plantage, sans ligne RESULT)
+SYSTEM_FAILED = 17  # erreur du système (disque plein, fichier illisible)
 INTERRUPTED = 143
 
 # Interroge /healthz depuis le conteneur de l'application, avec le premier hôte qu'elle admet
@@ -494,6 +511,14 @@ class System:
 
     def is_root(self) -> bool:
         return getattr(os, "geteuid", lambda: -1)() == 0
+
+    def reaches(self, host: str, port: int) -> bool:
+        """Vrai si une connexion s'ouvre : un port censé être fermé de l'extérieur."""
+        try:
+            with socket.create_connection((host, port), timeout=3):
+                return True
+        except OSError:
+            return False
 
     def sleep(self, seconds: float) -> None:
         time.sleep(seconds)
@@ -1267,11 +1292,26 @@ class Ops:
         temporary.write_text(value + "\n", encoding="utf-8")
         os.replace(temporary, self.state_dir / name)
 
-    def write_state(self, current: str, previous: str | None) -> None:
-        """Seul propriétaire du digest en service ; écrit seulement après un succès."""
-        for name, value in (("previous", previous), ("current", current)):
-            if value is not None:
-                self.write_state_value(name, value)
+    def stage_state(
+        self, current: str, previous: str | None, blocked: str | None = None
+    ) -> Callable[[], None]:
+        """Seul propriétaire du digest en service : prépare l'état avant la bascule, et renvoie ce
+        qui le met en place après un succès (D-875).
+
+        Tout est écrit à côté d'abord. Disque plein : l'échec arrive ici, l'ancienne version
+        encore en service ; après la bascule, il ne reste que des renommages.
+        """
+        values = {"previous": previous, "rollback-blocked": blocked, "current": current}
+        names = [name for name, value in values.items() if value is not None]
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            (self.state_dir / f".{name}.next").write_text(f"{values[name]}\n", encoding="utf-8")
+
+        def commit() -> None:
+            for name in names:
+                os.replace(self.state_dir / f".{name}.next", self.state_dir / name)
+
+        return commit
 
     def switch_on(self, name: str) -> bool:
         return (self.switch_dir / name).is_file()
@@ -1327,6 +1367,60 @@ class Ops:
                         "(interface locale seulement)",
                     )
         check_db_mode(settings)
+
+    def check_space(self) -> None:
+        """Assez de place pour aller au bout d'un déploiement ; sinon rien ne commence."""
+        for path in (str(self.root), *DISK_PATHS):
+            usage = self.system.disk_usage(path)
+            if usage is not None and usage[1] >= DISK_FULL:
+                raise OpsError(
+                    REFUSED,
+                    f"disque de {path} rempli à {int(usage[1])} % : faire de la place d'abord "
+                    "(runbook, « Incidents »)",
+                )
+
+    def files_revision(self) -> str:
+        """Commit des fichiers d'exploitation du serveur (bootstrap.sh files), comparé à la version
+        déployée par le workflow ; « inconnue » s'il n'est pas noté."""
+        try:
+            text = (self.files_root / "deploy" / "REVISION").read_text(encoding="utf-8").strip()
+        except OSError:
+            return "inconnue"
+        return text if COMMIT.fullmatch(text) else "inconnue"
+
+    def remove_old_images(self) -> None:
+        """Images de Fildeau devenues inutiles retirées après un déploiement de la production
+        (D-877) : restent la version en service et la précédente de chaque instance. Jamais de
+        « prune », jamais l'image d'un autre logiciel, jamais de retrait forcé. Le verrou de
+        l'hôte est tenu : aucune autre opération ne tire une image. Un échec ne fait qu'une ligne
+        au journal."""
+        preprod = Path(os.environ.get("FILDEAU_PREPROD_ROOT", DEFAULT_PREPROD_ROOT))
+        kept = set()
+        try:
+            for root in (self.root, preprod):
+                for name in ("current", "previous"):
+                    path = root / "state" / name
+                    if not path.exists():
+                        continue
+                    digest = path.read_text(encoding="utf-8").strip()
+                    if not DIGEST.fullmatch(digest):
+                        raise ValueError("état illisible")
+                    kept.add(digest)
+        except (OSError, ValueError) as error:
+            self.log(f"anciennes images gardées : {error}")
+            return
+        listing = self.docker(
+            "image", "ls", "--digests", "--no-trunc", "--format", "{{.Digest}}",
+            IMAGE_REPOSITORY, code=UNHEALTHY, check=False,
+        )  # fmt: skip
+        if listing.returncode != 0:
+            self.log("anciennes images gardées : liste illisible")
+            return
+        found = {line for line in listing.stdout.split() if DIGEST.fullmatch(line)}
+        for digest in sorted(found - kept):
+            removed = self.docker("image", "rm", image_ref(digest), code=UNHEALTHY, check=False)
+            outcome = "retirée" if removed.returncode == 0 else "non retirée"
+            self.log(f"ancienne image {outcome} : {digest}")
 
     def db_mode(self) -> str:
         """Mode de la base de l'instance (config/.env, contrôlé par check_db_mode)."""
@@ -1816,6 +1910,9 @@ class Ops:
         """
         if tag is not None and not TAG.fullmatch(tag):
             raise OpsError(REFUSED, "étiquette non valide (lettres, chiffres, . _ -)")
+        # Verrou laissé dans le dépôt par une coupure de courant : retiré s'il est abandonné
+        # (processus disparu, ou plus de 30 minutes), sinon « forget » échouerait chaque nuit.
+        self.restic("unlock")
         self.staging.mkdir(mode=0o700, parents=True, exist_ok=True)
         dump = self.staging / "fildeau.dump"
         manifest_path = self.staging / "manifest.json"
@@ -1887,6 +1984,7 @@ class Ops:
 
     def offsite_copy(self, settings: dict[str, str], snapshot: str) -> int:
         """Copie les instantanés manquants, même rétention, puis vérifie la copie."""
+        self.offsite_restic(settings, "unlock")  # comme pour le dépôt local (backup)
         self.offsite_restic(
             settings, "copy", "--from-repo", str(self.local_repository),
             "--from-password-file", str(self.password_file), "--tag", PROJECT,
@@ -2233,6 +2331,88 @@ class Ops:
             "(journal du serveur : journalctl -t fildeau)."
         )
 
+    def check_restore(self, trial: bool) -> tuple[bool, str] | None:
+        """Test de restauration du dimanche (D-876) : alerte quand le dernier test réussi a plus de
+        8 jours (minuterie arrêtée, test jamais lancé). Un test en échec alerte déjà lui-même."""
+        try:
+            last = float((self.state_dir / RESTORE_STATE).read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            if trial:
+                return None
+            try:
+                self.write_state_value(RESTORE_STATE, str(int(self.system.epoch())))
+            except OSError:
+                return None
+            return False, ""
+        except (OSError, ValueError):
+            return None
+        days = plural(max(0, int((self.system.epoch() - last) // 86400)), "jour")
+        measure = f"Dernier test de restauration réussi il y a {days}"
+        if trial:
+            return True, f"{measure} (seuil d'essai : toujours)."
+        return self.system.epoch() - last > RESTORE_ALERT, (
+            f"{measure} (alerte après {RESTORE_ALERT // 86400} jours) : plus rien ne prouve que "
+            "les sauvegardes se restaurent (runbook, « Test de restauration »)."
+        )
+
+    def check_restarts(self, trial: bool) -> tuple[bool, str] | None:
+        """Services de la production relancés par Docker depuis moins de 15 minutes (plantage,
+        mémoire épuisée) : le site répond de nouveau, rien d'autre ne le dirait (D-876)."""
+        listing = self.docker(
+            "ps", "--quiet", "--filter", f"label=com.docker.compose.project={self.project}",
+            "--filter", "label=com.docker.compose.oneoff=False",
+            code=UNHEALTHY, check=False,
+        )  # fmt: skip
+        containers = listing.stdout.split()
+        if listing.returncode != 0 or not containers:
+            return None
+        recent = []
+        read = False
+        for container in containers:
+            shown = self.docker(
+                "inspect", "--format",
+                '{{.RestartCount}} {{.State.StartedAt}} '
+                '{{index .Config.Labels "com.docker.compose.service"}}',
+                container, code=UNHEALTHY, check=False,
+            )  # fmt: skip
+            count_and_start, _, service = shown.stdout.strip().rpartition(" ")
+            found = RESTARTED.fullmatch(count_and_start)
+            if shown.returncode != 0 or not found:
+                continue  # conteneur remplacé entre-temps (bascule d'un déploiement)
+            read = True
+            started = datetime.fromisoformat(found[2]).replace(tzinfo=UTC).timestamp()
+            if int(found[1]) and self.system.epoch() - started < RESTARTED_WINDOW:
+                recent.append(service)
+        if not read:
+            return None
+        names = ", ".join(sorted(recent)) or "aucun"
+        measure = f"Services relancés par Docker depuis 15 minutes : {names}"
+        if trial:
+            return True, f"{measure} (seuil d'essai : toujours)."
+        return bool(recent), f"{measure} (plantage ou mémoire épuisée ; runbook, « Incidents »)."
+
+    def check_isolation(self, domain: str, trial: bool) -> tuple[bool, str] | None:
+        """Préproduction jamais joignable par l'adresse du site (D-876) : ses ports ne s'ouvrent que
+        sur l'interface locale, à revérifier après chaque mise à jour de Docker, faite seule la
+        nuit. Sans préproduction sur ce serveur : rien à contrôler."""
+        preprod = Path(os.environ.get("FILDEAU_PREPROD_ROOT", DEFAULT_PREPROD_ROOT))
+        names = domain_names(domain)
+        if not (preprod / PREPROD_MARKER).is_file() or not names:
+            return None if trial else (False, "")
+        try:
+            settings = read_env(preprod / "config" / ".env")
+        except (OSError, ValueError):
+            return None
+        published = [settings.get(key, "") for key in PREPROD_PUBLISH_KEYS]
+        ports = [int(value.rpartition(":")[2]) for value in published if LOCAL_PUBLISH.match(value)]
+        opened = [str(port) for port in ports if self.system.reaches(names[0], port)]
+        measure = (
+            f"Ports de la préproduction ouverts à l'extérieur : {', '.join(opened) or 'aucun'}"
+        )
+        if trial:
+            return True, f"{measure} (seuil d'essai : toujours)."
+        return bool(opened), f"{measure} (runbook, « Après une mise à jour de Docker »)."
+
     def alert_lines(self, domain: str, trials: Collection[str] = ()) -> list[str]:
         """Motifs constatés (phrases) ; les mesures impossibles sont journalisées une fois."""
         checks: dict[str, Callable[[bool], tuple[bool, str] | None]] = {
@@ -2244,6 +2424,9 @@ class Ops:
             "chantiers": self.check_worksites,
             "entretiens": self.check_recurring,
             "effacement": self.check_purge,
+            "restauration": self.check_restore,
+            "redemarrages": self.check_restarts,
+            "isolement": functools.partial(self.check_isolation, domain),
         }
         lines: list[str] = []
         alerts: list[str] = []
@@ -2698,7 +2881,7 @@ class Ops:
         """Après un échec : remise en service, sans masquer l'erreur d'origine."""
         try:
             self.restore_service(current, fallback)
-        except OpsError as error:
+        except (OpsError, OSError) as error:
             self.log(f"ÉCHEC de la remise en service : {error} ; suivre le runbook")
             return False
         return True
@@ -2745,7 +2928,7 @@ class Ops:
         (owner_credentials). En single : appel d'aujourd'hui."""
         owner, extra = self.owner_credentials()
         self.compose(
-            "run", "--rm", "--no-deps", "-T", *owner, "app",
+            "run", "--rm", "--no-deps", "-T", *owner, "-e", MIGRATE_OPTIONS, "app",
             "python", "manage.py", "migrate", "--noinput",
             digest=digest, code=MIGRATION_FAILED, extra_env=extra,
         )  # fmt: skip
@@ -3024,7 +3207,7 @@ class Ops:
                             self.rollout(digest, self.pull(digest))
                     with self.step("controls"):
                         self.check_db_state(digest, previous, target, work)
-                except OpsError:
+                except (OpsError, OSError):
                     self.undo_db_mode(digest, previous, old_text, work, rollout)
                     raise
             self.log(f"base en mode {target}")
@@ -3105,6 +3288,7 @@ class Ops:
                 REFUSED, "digest non valide : sha256: suivi de 64 caractères hexadécimaux"
             )
         self.check_environment()
+        self.check_space()
         with self.locked():
             current = self.read_state("current")
             if digest != current and digest == self.read_state("rollback-blocked"):
@@ -3140,6 +3324,10 @@ class Ops:
                 with self.step("rehearsal"):
                     incompatible = self.rehearse(digest, database, work, maintenance=maintenance)
                 stack.close()
+                previous = current if current != digest else self.read_state("previous")
+                # La version remplacée ne lit plus la base migrée : pas de retour vers elle.
+                blocked = current if incompatible and current != digest else None
+                commit_state = self.stage_state(digest, previous, blocked)
                 if maintenance:
                     snapshot = self.deploy_in_maintenance(
                         digest, version, current, running, work, in_maintenance, light
@@ -3153,14 +3341,13 @@ class Ops:
                     with self.step("switch"):
                         try:
                             self.rollout(digest, version)
-                        except OpsError:
+                        except (OpsError, OSError):
                             self.recover(current, digest)
                             raise
-            previous = current if current != digest else self.read_state("previous")
-            self.write_state(current=digest, previous=previous)
-            if incompatible and current is not None and current != digest:
-                # La version remplacée ne lit plus la base migrée : pas de retour vers elle.
-                self.write_state_value("rollback-blocked", current)
+                # Dès la bascule faite : un nettoyage en échec ensuite ne fausse pas l'état.
+                commit_state()
+            if not self.preprod:
+                self.remove_old_images()
             return snapshot
 
     def deploy_in_maintenance(
@@ -3209,7 +3396,7 @@ class Ops:
                     digest=digest, code=UNHEALTHY,
                 )  # fmt: skip
                 self.wait_healthy(digest, version)
-        except OpsError:
+        except (OpsError, OSError):
             if migrating or in_maintenance or current is None:
                 self.log("page de maintenance gardée (base peut-être migrée) : suivre le runbook")
             elif self.recover(current, digest):
@@ -3244,13 +3431,14 @@ class Ops:
                 contextlib.ExitStack() as stack,
             ):
                 snapshot, _, _ = self.backup(current, None, stack=stack, work=work, light=light)
+            commit_state = self.stage_state(previous, current)
             with self.step("switch"):
                 try:
                     self.rollout(previous, version)
-                except OpsError:
+                except (OpsError, OSError):
                     self.recover(current, current)
                     raise
-            self.write_state(current=previous, previous=current)
+            commit_state()
             return previous, snapshot
 
     # --- Test de restauration ------------------------------------------------------------
@@ -3464,14 +3652,14 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
     command = args.command
     if command == "deploy":
         snapshot = ops.deploy(args.digest, maintenance=args.maintenance)
-        return f"RESULT deploy ok {args.digest} backup={snapshot}"
+        return f"RESULT deploy ok {args.digest} backup={snapshot} files={ops.files_revision()}"
     if command == "rollback":
         digest, snapshot = ops.rollback()
         return f"RESULT rollback ok {digest} backup={snapshot}"
     if command == "backup":
         try:
             snapshot, offsite = ops.backup_command(args.tag)
-        except OpsError:
+        except (OpsError, OSError):
             ops.signal_monitor(ok=False)
             raise
         ops.signal_monitor(ok=True)
@@ -3511,10 +3699,11 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
     try:
         with ops.step("restore-test"):
             snapshot, source, tables, files = ops.restore_test(args.source)
-    except OpsError as error:
+            ops.write_state_value(RESTORE_STATE, str(int(ops.system.epoch())))
+    except (OpsError, OSError) as error:
         # Un essai qui n'a pas pu tourner (verrou pris après l'attente) alerte aussi : sinon
         # rien ne le dirait avant la semaine suivante (revue de sécurité du lot T4).
-        if error.code != REFUSED:
+        if not isinstance(error, OpsError) or error.code != REFUSED:
             ops.signal_monitor(ok=False)
         raise
     return f"RESULT restore-test ok {snapshot} source={source} tables={tables} files={files}"
@@ -3567,7 +3756,11 @@ def main(argv: Sequence[str] | None = None, system: System | None = None) -> int
     host_lock = args.command in HOST_LOCKED
     try:
         with ops.host_locked(args.command) if host_lock else contextlib.nullcontext():
-            line = run_command(ops, args)
+            try:
+                line = run_command(ops, args)
+            except OSError as error:
+                # Disque plein, fichier illisible : un échec ordinaire, avec sa ligne RESULT.
+                raise OpsError(SYSTEM_FAILED, f"erreur du système : {error}") from error
     except OpsError as error:
         if args.command == "restore-test" and error.code == LOCKED and not ops.step_name:
             # Verrou de l'hôte encore pris après l'attente : l'essai de la semaine n'a pas eu

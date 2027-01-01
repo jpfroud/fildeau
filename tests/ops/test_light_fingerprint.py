@@ -66,7 +66,7 @@ def test_deploy_takes_the_light_fingerprint_after_a_slow_one(in_service, server_
     assert any("empreinte des fichiers légère" in message for message in in_service.logs)
     # La durée retenue reste celle de la dernière empreinte complète.
     assert state(server_root, fildeau.FINGERPRINT_STATE) == SLOW
-    assert result_line(capsys).startswith(f"RESULT deploy ok {DIGEST_B} backup=snap1 durations=")
+    assert result_line(capsys).startswith(f"RESULT deploy ok {DIGEST_B} backup=snap1 files=")
 
 
 def test_deploy_keeps_the_full_fingerprint_when_it_is_quick(in_service, server_root):

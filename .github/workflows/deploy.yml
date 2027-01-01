@@ -306,6 +306,16 @@ jobs:
           fi
           deployed="$(sed -nE 's/^RESULT (deploy|rollback) ok (sha256:[0-9a-f]{64}) .*/\2/p' <<<"$result")"
           echo "digest=$deployed" >> "$GITHUB_OUTPUT"
+          files="$(sed -nE 's/^RESULT deploy ok .* files=([0-9a-f]{40})( .*)?$/\1/p' <<<"$result")"
+          if [ -n "$files" ]; then echo "files=$files" >> "$GITHUB_OUTPUT"; fi
+      - name: Fichiers d'exploitation du serveur à jour ? (visible, non bloquant)
+        if: steps.server.outcome == 'success' && steps.plan.outputs.action != 'rollback'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.sha }}
+          INSTALLED: ${{ steps.server.outputs.files }}
+        run: bash scripts/deploy_files.sh
       - name: Parcours essentiels de chaque rôle (fildeau check)
         id: check
         if: steps.server.outcome == 'success'
@@ -550,6 +560,16 @@ jobs:
           fi
           deployed="$(sed -nE 's/^RESULT (deploy|rollback) ok (sha256:[0-9a-f]{64}) .*/\2/p' <<<"$result")"
           echo "digest=$deployed" >> "$GITHUB_OUTPUT"
+          files="$(sed -nE 's/^RESULT deploy ok .* files=([0-9a-f]{40})( .*)?$/\1/p' <<<"$result")"
+          if [ -n "$files" ]; then echo "files=$files" >> "$GITHUB_OUTPUT"; fi
+      - name: Fichiers d'exploitation du serveur à jour ? (visible, non bloquant)
+        if: steps.server.outcome == 'success' && steps.plan.outputs.action != 'rollback'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.sha }}
+          INSTALLED: ${{ steps.server.outputs.files }}
+        run: bash scripts/deploy_files.sh
       - name: Sonde extérieure, résumé
         id: probe-report
         if: ${{ !cancelled() && steps.probe.outcome == 'success' }}

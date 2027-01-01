@@ -31,6 +31,7 @@ JOBS = {
 STEPS = JOBS["deploy"]  # la production (dev partagé)
 PREPROD = JOBS["preprod"]
 PLAN_SCRIPT = ROOT / "scripts" / "deploy_plan.sh"
+FILES_SCRIPT = ROOT / "scripts" / "deploy_files.sh"
 COMMIT = "c" * 40
 NEWER = "d" * 40
 DIGEST = "sha256:" + "e" * 64
@@ -140,9 +141,11 @@ def step(tmp_path):
                 [BASH, "--noprofile", "--norc", "-eo", "pipefail", "-c", script], env, gh
             )
 
-        def script(self, args: list, env: dict, gh: dict | None = None) -> Result:
-            """scripts/deploy_plan.sh avec ces arguments."""
-            return execute([BASH, str(PLAN_SCRIPT), *args], env, gh)
+        def script(
+            self, args: list, env: dict, gh: dict | None = None, script: Path = PLAN_SCRIPT
+        ) -> Result:
+            """scripts/deploy_plan.sh (ou un autre) avec ces arguments."""
+            return execute([BASH, str(script), *args], env, gh)
 
     return Runner()
 
@@ -447,6 +450,40 @@ def test_a_rollback_never_waits_for_the_lock(step, tmp_path):
     assert result.ssh_calls == ["rollback"]
     assert waits(tmp_path) == []
     assert "(code 3) : rien n'a été fait" in result.summary
+
+
+# --- Fichiers d'exploitation du serveur (D-877) --------------------------------------------------
+
+
+def test_the_files_of_the_server_are_read_in_the_result(step):
+    output = f"RESULT deploy ok {DIGEST} backup=abc files={COMMIT} durations=pull=6\n"
+    result = step("server", server_env("deploy", output=output))
+    assert result.outputs == {"digest": DIGEST, "files": COMMIT}
+
+
+@pytest.mark.parametrize(
+    ("installed", "trees", "said"),
+    [
+        (COMMIT, {COMMIT: "arbre-1", NEWER: "arbre-1"}, "à jour."),
+        (COMMIT, {COMMIT: "arbre-1", NEWER: "arbre-2"}, "pas à jour (`cccccccc`)."),
+        (COMMIT, {NEWER: "arbre-2"}, "comparaison impossible."),
+        ("", {}, "version inconnue."),
+    ],
+)
+def test_old_files_on_the_server_are_said_never_blocking(step, installed, trees, said):
+    gh = {f"git/trees/{commit}": tree for commit, tree in trees.items()}
+    result = step.script([], {"INSTALLED": installed, "VERSION": NEWER}, gh, script=FILES_SCRIPT)
+    assert result.code == 0, result.log
+    assert said in result.summary
+    assert ("::warning::" in result.log) == (said != "à jour.")
+
+
+def test_both_jobs_compare_the_files_without_blocking():
+    for job in ("preprod", "deploy"):
+        steps = WORKFLOW["jobs"][job]["steps"]
+        (found,) = [s for s in steps if "deploy_files.sh" in s.get("run", "")]
+        assert found["continue-on-error"] is True
+        assert found["if"].startswith("steps.server.outcome == 'success'")
 
 
 # --- Que faire, avant la préproduction (spec 013, revue R3 et R7) -----------------------------

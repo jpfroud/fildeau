@@ -108,18 +108,14 @@
 
   document.addEventListener("htmx:responseError", function (event) {
     var status = event.detail.xhr ? event.detail.xhr.status : 0;
-    var text = MESSAGES.server;
-    if (status >= 500) {
-      unsure(event, text, "Le serveur a un problème");
-      return;
-    }
     if (status === 413) {
-      text = MESSAGES.tooLarge;
+      show(event, MESSAGES.tooLarge);
     } else if (status === 403 || status === 404) {
       var form = formOf(event);
-      text = (form && form.getAttribute("data-gone")) || MESSAGES.gone; // sa propre phrase (chantier)
+      show(event, (form && form.getAttribute("data-gone")) || MESSAGES.gone); // sa propre phrase (chantier)
+    } else {
+      unsure(event, MESSAGES.server, "Le serveur a un problème");
     }
-    show(event, text);
   });
 
   /* Photos : avancement de l'envoi, utile sur un réseau lent. Tout est parti : le formulaire qui a

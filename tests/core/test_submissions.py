@@ -297,6 +297,10 @@ def test_nothing_is_kept_when_the_entry_is_refused(technicien):
 # dépôt non plus : la base n'en garde qu'une annulation (``stock_movement_cancels_unique``).
 REMOVALS = {"_remove.html", "_remove_photo.html", "_today.html"}
 
+# Deux acomptes égaux sont permis, donc pas de jeton : la page n'écrit jamais la promesse, mais
+# « peut-être déjà enregistré », et où regarder (``data-retry``, D-911).
+OWN_WORDS = {"deposit_form.html"}
+
 
 def test_a_form_that_promises_it_carries_a_token():
     """« Votre saisie est gardée : réessayez. Rien ne sera enregistré deux fois. »
@@ -309,6 +313,10 @@ def test_a_form_that_promises_it_carries_a_token():
             if ("data-send-error" in form or "_send.html" in form) and (
                 template.name not in REMOVALS
             ):
+                if template.name in OWN_WORDS:  # pas la promesse : sa propre phrase
+                    retry = re.search(r'data-retry="([^"]+)"', form)
+                    assert retry and "deux fois" not in retry[1], template
+                    continue
                 promising.append(template.name)
                 assert re.search(r"form\.token \}\}|form\.hidden_fields", form), template
     assert {"photo_form.html", "observation_form.html", "extra_form.html"} <= set(promising)

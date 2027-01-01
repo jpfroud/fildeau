@@ -11,11 +11,11 @@ vulnerabilities:
   - id: CVE-2026-146838
     purls:
       - pkg:deb/debian/libc6
-    expired_at: 2027-01-17
+    expired_at: 2027-02-17
     statement: >-
       EXC-02 (D-135). Raison : aucun correctif pour Debian 13 (glibc 2.41, classée mineure par
       Debian, sans avis de sécurité ; corrigée seulement dans unstable). Faille atteinte
       seulement dans une locale en CP1255 (yi_US). Mitigation : l'image n'a que la locale
       C.UTF-8 ; modules gconv CP1255 et CP1258 retirés (Dockerfile, étape runtime), vérifié
-      par le test de fumée. Responsable : JP. Approuvée par JP le 18.12.2026. Expire le
-      17.01.2027, puis réexamen.
+      par le test de fumée. Responsable : JP. Approuvée par JP le 18.12.2026,
+      prolongée par JP le 02.01.2027 (D-915). Expire le 17.02.2027, puis réexamen.

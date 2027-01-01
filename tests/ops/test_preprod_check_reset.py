@@ -276,4 +276,4 @@ def test_reset_without_runtime_role_in_single_mode(preprod_in_service, preprod_r
     )
     assert preprod_run("reset", server=preprod_in_service) == 0
     assert "roles" not in preprod_in_service.ops
-    assert "-e" not in preprod_in_service.call_for("migrate")
+    assert not any("FILDEAU_DB" in word for word in preprod_in_service.call_for("migrate"))

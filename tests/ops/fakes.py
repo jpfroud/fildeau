@@ -226,6 +226,9 @@ class FakeServer:
         }  # fmt: skip
         self.compose_containers = "c1 app\nc2 db\nc3 caddy\n"
         self.container_logs: dict[str, str] = {"c1": ""}
+        # Redémarrages par Docker : nombre, heure de départ et service de chaque conteneur.
+        self.restarts = {"c1": "0 2026-12-18T09:55:00.123456789Z app"}
+        self.open_ports: set[tuple[str, int]] = set()
         self.github: dict[str, object] = {fildeau.SCAN_RUNS: {"workflow_runs": [SCAN_RUN]}}
         self.github_calls: list[str] = []
         # Relève des bons (spec 009) : réponses successives de intake_fetch (code, sortie).
@@ -314,6 +317,9 @@ class FakeServer:
     def probe(self, url: str) -> bool:
         self.probes.append(url)
         return self.app_up
+
+    def reaches(self, host: str, port: int) -> bool:
+        return (host, port) in self.open_ports
 
     def is_root(self) -> bool:
         return self.root_user
@@ -420,13 +426,17 @@ class FakeServer:
             return "health-next" if NEXT in services else "health"
         kind = args[1]
         if kind == "image":
-            return "image-inspect"
+            return "image-" + args[2]
         if kind == "ps" and any(arg.endswith("service=caddy") for arg in args):
             return "ps-caddy"
+        if kind == "ps" and "--quiet" in words and "label=com.docker.compose.oneoff=False" in words:
+            return "ps-restarts"
         if kind == "ps" and "label=com.docker.compose.oneoff=False" in words:
             return "ps-services"
         if kind == "inspect" and args[3].startswith("{{range .Mounts}}"):
             return "inspect-caddy"
+        if kind == "inspect" and "RestartCount" in args[3]:
+            return "inspect-restarts"
         if kind in {"network", "run", "exec"}:
             if kind == "network":
                 return "network-" + args[2]
@@ -476,6 +486,19 @@ class FakeServer:
         if digest not in self.local_images:
             return fildeau.Result(1, "", "No such image")
         return self.ok(REVISIONS[digest] + "\n")
+
+    def do_image_ls(self, args, **_):
+        return self.ok("".join(f"{digest}\n" for digest in sorted(self.local_images)) + "<none>\n")
+
+    def do_image_rm(self, args, **_):
+        self.local_images.remove(args[-1].split("@", 1)[1])
+        return self.ok()
+
+    def do_ps_restarts(self, args, **_):
+        return self.ok("".join(f"{name}\n" for name in self.restarts))
+
+    def do_inspect_restarts(self, args, **_):
+        return self.ok(self.restarts[args[-1]] + "\n")
 
     def do_pull(self, args, **_):
         digest = args[-1].split("@", 1)[1]

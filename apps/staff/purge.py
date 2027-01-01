@@ -29,7 +29,7 @@ from .employees import check_direction
 from .models import RETENTION_YEARS, LeaveEntitlement, LeaveRequest, StaffSettings
 
 # Passage de la tâche de nuit, heure suisse (deploy/systemd/fildeau-backup.timer).
-NIGHT = time(2, 30)
+NIGHT = time(1, 30)
 # Mots du journal (« limite=… demandes=1 absences=1 droits=0 documents=0 photos=0 »).
 JOURNAL_WORDS = {
     "demandes": "leaves",
@@ -118,7 +118,7 @@ def limit_for(today: date, years: int) -> date:
 
 
 def next_night() -> date:
-    """Jour du prochain passage : aujourd'hui avant 2 h 30, sinon demain."""
+    """Jour du prochain passage : aujourd'hui avant 1 h 30, sinon demain."""
     now = timezone.localtime()
     return now.date() if now.time() < NIGHT else now.date() + timedelta(days=1)
 

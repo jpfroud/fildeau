@@ -3,11 +3,22 @@
 import pytest
 from django.test import Client
 
+from tests import parts
+
 PASSWORD = "Robinet-Fuite-2026!"
 LOGIN_URL = "/connexion/"
 # Plages d'adresses réservées à la documentation (RFC 5737) : aucune adresse réelle.
 CADDY_PEER = "172.18.0.2"
 ORIGIN = "203.0.113.10"
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--part",
+        type=parts.parse,
+        metavar="N/TOTAL",
+        help="ne lancer qu'une partie des fichiers d'essais (CI, tests/parts.py)",
+    )
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -20,6 +31,39 @@ def pytest_collection_modifyitems(items):
     for item in items:
         if "tests/e2e/" in item.path.as_posix():
             item.add_marker(pytest.mark.e2e)
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_collection(session):
+    """``--part 2/3`` : les fichiers de cette partie seulement, chaque fichier entier, une fois les
+    marques (``-m``) appliquées. Sans l'option, tout se joue, comme avant."""
+    result = yield
+    part = session.config.getoption("--part")
+    if part:
+        number, total = part
+        chosen = parts.split({item.path for item in session.items}, total)[number - 1]
+        kept = [item for item in session.items if item.path in chosen]
+        skipped = [item for item in session.items if item.path not in chosen]
+        session.config.hook.pytest_deselected(items=skipped)
+        session.items[:] = kept
+    return result
+
+
+@pytest.fixture(autouse=True)
+def _fast_passwords(request, settings):
+    """Hachage rapide des mots de passe fictifs (D-873) : Argon2, réglé pour être lent, prenait plus
+    de la moitié du temps des essais. Argon2 reste reconnu ; ``real_password_hashing`` garde le
+    réglage de l'application là où c'est lui qu'on vérifie."""
+    if "real_password_hashing" not in request.fixturenames:
+        settings.PASSWORD_HASHERS = [
+            "django.contrib.auth.hashers.MD5PasswordHasher",
+            *settings.PASSWORD_HASHERS,
+        ]
+
+
+@pytest.fixture
+def real_password_hashing():
+    """Le hachage de l'application (Argon2), au lieu du hachage rapide des essais."""
 
 
 @pytest.fixture(autouse=True)

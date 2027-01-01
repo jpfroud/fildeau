@@ -24,6 +24,7 @@ from apps.interventions.models import Attachment, AttachmentKind, Intervention
 from apps.notifications.models import Notification
 from tests import factories, files
 from tests.interventions.test_create import PHONE_CALL
+from tests.pages import assert_absent
 
 from . import samples
 from .conftest import upload
@@ -243,7 +244,7 @@ def test_a_technician_reads_neither_the_text_nor_the_photos(login_client, techni
         for name in ("detail", "file", "create_request", "attach", "dismiss"):
             response = client.get(reverse(f"intake:{name}", args=[row.pk]))
             assert response.status_code == 403, name
-            assert b"Ugo" not in response.content
+            assert_absent(response.content.decode(), "Ugo", name)
 
 
 def test_the_photos_follow_their_bon_everywhere(bureau, media, django_capture_on_commit_callbacks):

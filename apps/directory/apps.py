@@ -19,3 +19,10 @@ class DirectoryConfig(AppConfig):
         search.register("personnes", PersonSearch())
         search.register("entreprises", CompanySearch())
         search.register_closest(closest)
+
+    def purge_expired(self) -> str:
+        """Crochet du passage de la nuit (apps/core/management/commands/purge_expired.py) : rien
+        n'est effacé ici, les clés d'avant D-895 sont recalculées."""
+        from .services import renew_keys
+
+        return renew_keys()

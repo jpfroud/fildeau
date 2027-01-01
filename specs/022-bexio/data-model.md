@@ -68,7 +68,7 @@ Changer de contact remplace la ligne ; défaire le lien l'efface ; chaque geste 
 
 Contraintes : une seule ligne ouverte (`pending`, `draft`, `invoiced`) par intervention et par chantier (unique partielle) ; `api_reference` unique.
 
-Transitions : `pending` → `draft` (créé ou retrouvé dans bexio) ; `draft` → `invoiced` (états 8, 9, 16, 31) ; `draft` → `cancelled` (19) ou `deleted` (404) ; `invoiced` reste `invoiced` (une remise en brouillon dans bexio met `problem = reverted`, D-382) ; `pending` dont la réservation a expiré : repris par le geste suivant, qui cherche d'abord (R7), ou par la relecture, qui cherche sa référence (revue RV3).
+Transitions : `pending` → `draft` (créé ou retrouvé dans bexio) ; `draft` → `invoiced` (états 8, 9, 16, 31) ; `draft` → `cancelled` (19) ou `deleted` (404) ; `invoiced` reste `invoiced` (une remise en brouillon dans bexio met `problem = reverted`, D-382) ; annulée ou supprimée dans bexio, elle passe à `cancelled` ou `deleted` avec « C'est vu » ou quand une autre facture se prépare (D-888) ; `pending` dont la réservation a expiré : repris par le geste suivant, qui cherche d'abord (R7), ou par la relecture, qui cherche sa référence (revue RV3).
 
 Problèmes (`problem`) :
 

@@ -11,6 +11,7 @@ langue de la base.
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import date, time
 
 from django.core.exceptions import ValidationError
 
@@ -151,8 +152,12 @@ class Kind:
         """Chaque colonne lue, obligatoire et longueur contrôlées, puis les règles de la sorte."""
         self.prepare(line)
         for column in self.columns:
+            cell = line.cells.get(column.title)
+            if isinstance(cell, date | time) and column.read is not values.day:
+                line.refuse(column.title, values.AS_DATE)  # « 3-5 » tapé dans Excel (D-890)
+                continue
             try:
-                value = column.read(line.cells.get(column.title))
+                value = column.read(cell)
             except ValidationError as error:
                 line.refuse(column.title, error.messages[0])
                 continue

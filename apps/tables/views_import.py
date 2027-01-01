@@ -178,7 +178,8 @@ def _done(result: flow.Done):
     kind = result.kind
     url = f"{reverse(kind.list_route)}{kind.list_filters}"
     label = kind.created_link if result.created else kind.completed_link
-    return format_html('{}. <a href="{}">{}</a>', result.summary, url, label)
+    read = flow.lines_read(result.lines)
+    return format_html('{} : {}. <a href="{}">{}</a>', read, result.summary, url, label)
 
 
 @direction

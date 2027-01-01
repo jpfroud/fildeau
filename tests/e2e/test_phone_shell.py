@@ -8,6 +8,7 @@ taille de son téléphone et à celle du plus petit, et au bureau pour ce qui n'
 """
 
 import os
+import re
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -296,7 +297,10 @@ def test_a_title_never_cuts_a_word_or_a_number(page: Page, width: int):
     page.set_viewport_size({"width": width, "height": 844})
     _login(page, "bureau.demo")
     page.goto(f"{BASE_URL}/suivi/")
-    page.locator("table.row-table .iv-title").first.click()
+    # Un titre de vrais mots : d'autres essais, joués avant sur la même base, créent des
+    # interventions au mot unique de 30 lettres, plus large que l'écran.
+    titles = page.locator("table.row-table .iv-title")
+    titles.filter(has_not_text=re.compile(r"\S{25}")).first.click()
     expect(page).to_have_url(NUMBER)
     page.evaluate(BOTH_PILLS)
     page.evaluate("document.fonts.ready")

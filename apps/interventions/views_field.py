@@ -55,6 +55,7 @@ from .models import (
     continue_reason_text,
     duration_label,
 )
+from .text import moment_label
 from .views import with_workers
 
 field = access_policy("field")
@@ -398,17 +399,17 @@ def start(request, number):
     if outcome.replayed:
         messages.info(request, ARRIVED)  # rien à saisir : rien n'a pu changer
     else:
-        at = f"{timezone.localtime(outcome.started_at):%H:%M}"
+        at = moment_label(outcome.started_at)
         if outcome.changed:
-            messages.success(request, f"Intervention {intervention.number} démarrée à {at}.")
+            messages.success(request, f"Intervention {intervention.number} démarrée {at}.")
         elif outcome.started_by:
             messages.info(
                 request,
-                f"L'intervention a déjà été démarrée par {outcome.started_by} à {at} : "
+                f"L'intervention a déjà été démarrée par {outcome.started_by} {at} : "
                 "rien n'est noté, « Terminer » vaut pour toute l'équipe.",
             )
         else:
-            messages.info(request, f"Vous l'aviez déjà démarrée à {at}.")
+            messages.info(request, f"Vous l'aviez déjà démarrée {at}.")
     return _back(request, intervention)
 
 

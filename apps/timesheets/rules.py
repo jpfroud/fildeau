@@ -47,6 +47,7 @@ KINDS = (BEFORE_START, HOLIDAY, CLOSURE, OFF, ABSENCE, WORK)
 WORK_LABEL = "Travail"
 OFF_LABEL = "Non travaillé"
 BEFORE_START_LABEL = "Avant l'entrée"
+AFTER_LEAVING_LABEL = "Après le départ"  # D-868, D-893
 # Recette P50-1 (D-788) : avant « Heures suivies depuis le » (« Horaires »), rien n'est attendu.
 BEFORE_TRACKING_LABEL = "Avant le suivi des heures"
 HALF_ABSENCE = {
@@ -103,6 +104,7 @@ class DayFacts:
     absence_label: str = ""  # « Congé », « Formation » ou « Absence »
     before_start: bool = False
     before_tracking: bool = False  # avant « Heures suivies depuis le » (recette P50-1)
+    after_leaving: bool = False  # après son dernier jour
     tracked: bool = True  # faux : compte désactivé ou qui n'intervient plus
     entries: tuple[Entry, ...] = ()
     overtime: int = 0
@@ -257,6 +259,8 @@ def kind_of(facts: DayFacts) -> tuple[str, str]:
         return BEFORE_START, BEFORE_START_LABEL
     if facts.before_tracking:
         return BEFORE_START, BEFORE_TRACKING_LABEL
+    if facts.after_leaving:
+        return BEFORE_START, AFTER_LEAVING_LABEL
     if facts.holiday:
         return HOLIDAY, f"Férié · {facts.holiday}"
     if facts.closure:

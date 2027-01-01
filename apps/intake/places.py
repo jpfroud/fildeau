@@ -29,12 +29,12 @@ _STREET = re.compile(rf"({_WAY}),? ?(?=\d)(?!{_DATE})")
 _GRAND_RUE = re.compile(r"\b(grand[ '-]?rue),? (?=\d)")
 # « 14, chemin du Modèle – 1090 … », « au 42 rue du Courriel à … » : le numéro d'abord.
 _NUMBER_FIRST = re.compile(
-    rf"(?<![\d.,/'-])(?<!\d )(\d{{1,3}}(?:[a-z]| bis| ter)?),? ({_WAY})"
+    rf"(?<![\d.,/'-])(?<!\d )(\d{{1,3}}(?:[a-z]| ?(?:bis|ter|quater))?),? ({_WAY})"
     r"(?=$|[,;(]| -|\. |\.$| a (?=[a-z])| [1-9]\d{3} )"
 )
 # « 12 », « 12bis », « 24 A », puis « 12-14 », « 16/18 », « 12 et 14 ».
 _FIRST_NUMBER = re.compile(
-    r"(\d{1,4})(?:[a-z](?![a-z0-9'])| (?:bis|ter|quater)(?![a-z])|"
+    r"(\d{1,4})(?:[a-z](?![a-z0-9'])| ?(?:bis|ter|quater)(?![a-z])|"
     r" [a-f](?=$|[,;)]| -| \d{4} |\. |\.$))?(?![a-z0-9])"
 )
 _NEXT_NUMBER = re.compile(r"(?: ?[-/] ?| et )(\d{1,3})[a-z]?(?![a-z0-9'.])")

@@ -183,7 +183,7 @@ def test_a_deactivated_subcontractor_asks_the_office(bureau):
 
 
 @pytest.fixture
-def checks(monkeypatch):
+def checks(real_password_hashing, monkeypatch):
     """Vérifications du mot de passe faites par le serveur : chacune prend du temps, donc un compte
     qui en demanderait une de plus ou de moins se reconnaîtrait à la durée."""
     done = []

@@ -226,13 +226,13 @@ def test_the_last_line_of_the_journal_is_read_whatever_its_age(boss, clock, valu
 
 
 def test_the_next_night_is_the_one_of_the_server(clock):
-    """La tâche passe à 2 h 30, heure suisse : la limite annoncée est celle de ce jour-là."""
+    """La tâche passe à 1 h 30, heure suisse : la limite annoncée est celle de ce jour-là."""
     timer = Path(django_settings.BASE_DIR) / "deploy" / "systemd" / "fildeau-backup.timer"
     assert f"OnCalendar=*-*-* {purge.NIGHT:%H:%M}:00" in timer.read_text(encoding="utf-8")
     for moment, day in (
         (_at(2026, 12, 17, 0, 10), date(2026, 12, 17)),
-        (_at(2026, 12, 17, 2, 29), date(2026, 12, 17)),
-        (_at(2026, 12, 17, 2, 30), date(2026, 12, 18)),
+        (_at(2026, 12, 17, 1, 29), date(2026, 12, 17)),
+        (_at(2026, 12, 17, 1, 30), date(2026, 12, 18)),
         (_at(2026, 12, 31, 23, 50), date(2027, 1, 1)),
     ):
         clock(moment)

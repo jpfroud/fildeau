@@ -22,7 +22,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.models import here_q
-from apps.core.seen import SeenMixin
+from apps.core.dates import plausible
+from apps.core.seen import SeenMixin, reopen
 from apps.interventions.text import squeeze
 
 from .models import CANTONS, NAME_LENGTH, TRACKER_LENGTH, TRACKER_PATTERN, Vehicle
@@ -39,6 +40,10 @@ TRACKER_FORMAT = (
 )
 TRACKER_TAKEN = "Un véhicule du parc porte déjà ce traceur."
 INACTIVE = "compte désactivé"
+ALREADY_NOTED = (
+    "Une autre personne vient de noter cette échéance. Rien n'est enregistré, pour ne pas effacer "
+    "sa date."
+)
 # Champs du formulaire, dans l'ordre de la page ; le dernier, pour la Direction seulement.
 FIELDS = ("name", "plate", "driver", "service_due", "inspection_due", "tracker_id")
 
@@ -60,6 +65,7 @@ class NextDueForm(forms.Form):
     aujourd'hui."""
 
     due = forms.DateField(
+        validators=[plausible],
         widget=_date_input(),
         error_messages={
             "required": "Indiquez la prochaine date.",
@@ -67,8 +73,12 @@ class NextDueForm(forms.Form):
         },
     )
 
-    def __init__(self, *args, label: str, **kwargs):
-        super().__init__(*args, **kwargs)
+    # L'échéance que montrait la page : une autre depuis, et celle-ci l'effacerait (D-661, D-892).
+    was = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, label: str, current=None, **kwargs):
+        self.current = current.isoformat() if current else ""
+        super().__init__(*args, initial={"was": self.current}, **kwargs)
         self.fields["due"].label = label
 
     def clean_due(self):
@@ -76,6 +86,16 @@ class NextDueForm(forms.Form):
         if due <= timezone.localdate():
             raise ValidationError("Indiquez une date après aujourd'hui.")
         return due
+
+    def clean(self):
+        """Une page ouverte avant la mise à jour n'a pas ce champ : elle passe (D-071). Un second
+        appui écrit la même date : il passe aussi."""
+        cleaned = super().clean()
+        due = cleaned.get("due")
+        opened = "was" in self.data and cleaned.get("was") != self.current
+        if due and opened and due.isoformat() != self.current:
+            raise ValidationError(reopen(ALREADY_NOTED), code="stale")
+        return cleaned
 
 
 class DriverField(forms.ModelChoiceField):
@@ -110,12 +130,14 @@ class VehicleForm(SeenMixin, forms.Form):
         error_messages={"invalid_choice": "Choisissez un compte actif."},
     )
     service_due = forms.DateField(
+        validators=[plausible],
         label="Prochain service",
         required=False,
         widget=_date_input(),
         error_messages={"invalid": "Indiquez une date valide."},
     )
     inspection_due = forms.DateField(
+        validators=[plausible],
         label="Prochaine expertise",
         required=False,
         widget=_date_input(),
@@ -195,6 +217,7 @@ class ReceptionForm(forms.Form):
     l'information écrite des employés et la confirmation du règlement, exigées."""
 
     informed_on = forms.DateField(
+        validators=[plausible],
         label="Employés informés par écrit le",
         widget=_date_input(),
         help_text="Date à laquelle chaque employé a reçu l'information écrite.",

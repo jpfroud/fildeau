@@ -113,7 +113,7 @@ Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
 Unattended-Upgrade::Automatic-Reboot-Time "04:30";
 Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
 EOF
-    # Fenêtre nocturne, après la sauvegarde (02:30) et le test de restauration (dimanche 03:30).
+    # Fenêtre nocturne, après la sauvegarde (01:30) et le test de restauration (dimanche 03:30).
     if write_file 0644 /etc/systemd/system/apt-daily-upgrade.timer.d/10-fildeau.conf <<'EOF'; then
 [Timer]
 OnCalendar=

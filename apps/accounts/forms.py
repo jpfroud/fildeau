@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.formats import time_format
 
 from apps.core.audit import record
+from apps.core.normalize import _LIGATURES
 from apps.core.seen import SeenMixin
 
 from . import limits, two_factor, waiting
@@ -16,6 +17,7 @@ from .models import (
     LAST_DIRECTION,
     REFUSED_CODE,
     STAFF_ROLES,
+    USERNAME_TAKEN,
     Role,
     User,
     is_last_direction,
@@ -201,10 +203,10 @@ def is_username(last_name, username) -> bool:
 
 
 def _plain(name: str) -> str:
-    """« Élodie Müller » en lettres d'identifiant : « elodie-muller »."""
+    """« Élodie Müller » en lettres d'identifiant : « elodie-muller » ; « œ » devient « oe »."""
     letters = (
         letter
-        for letter in unicodedata.normalize("NFD", name).lower()
+        for letter in unicodedata.normalize("NFD", name.translate(_LIGATURES)).lower()
         if not unicodedata.combining(letter)
     )
     return re.sub(r"[^a-z0-9]+", "-", "".join(letters)).strip("-")
@@ -285,7 +287,7 @@ class AccountCreateForm(forms.ModelForm):
     def clean_username(self):
         username = normalize_username(self.cleaned_data.get("username"))
         if User.objects.filter(username=username).exists():
-            raise forms.ValidationError("Cet identifiant existe déjà.")
+            raise forms.ValidationError(USERNAME_TAKEN)
         return username
 
     def clean(self):

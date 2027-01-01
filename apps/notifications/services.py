@@ -783,16 +783,17 @@ def subscribe(user, *, endpoint: str, p256dh: str, auth: str, user_agent: str) -
     10 appareils par compte, le plus ancien est retiré."""
     if not webpush.check_endpoint(endpoint) or not webpush.check_subscription(p256dh, auth):
         raise RefusedSubscription
-    device = Device.objects.select_for_update().filter(endpoint=endpoint).first()
-    now = timezone.now()
-    if device is None:
-        device = Device(endpoint=endpoint)
-    device.user = user
-    device.p256dh, device.auth = p256dh, auth
-    device.name = device_name(user_agent)[:60]
-    device.activated_at = now
-    device.last_success_at = device.last_failure_at = None
-    device.save()
+    values = {
+        "user": user,
+        "p256dh": p256dh,
+        "auth": auth,
+        "name": device_name(user_agent)[:60],
+        "activated_at": timezone.now(),
+        "last_success_at": None,
+        "last_failure_at": None,
+    }
+    # Deux envois du même appareil au même instant : le second reprend la ligne du premier.
+    device, _ = Device.objects.update_or_create(endpoint=endpoint, defaults=values)
     extra = Device.objects.filter(user=user).order_by("-activated_at", "-pk")[MAX_DEVICES:]
     Device.objects.filter(pk__in=list(extra.values_list("pk", flat=True))).delete()
     return device

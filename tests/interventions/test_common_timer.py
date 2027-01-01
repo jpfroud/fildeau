@@ -669,22 +669,24 @@ def test_starts_from_before_the_lot_finish_one_by_one(
     assert _started(planned, technicien) is None
 
 
-def test_a_removed_starter_takes_the_timer_away(clock, bureau, tom, lou, planned, technicien):
+def test_a_removed_starter_leaves_the_timer_to_the_team(clock, bureau, tom, lou, planned):
     _start(tom, planned)
     planned.refresh_from_db()
-    services.plan_intervention(
-        planned,
-        appointment=Appointment(DAY, DAY, "matin", None, None),
-        workers=[planned.assignments.get(worker__last_name="Lavabo").worker],
-        version=planned.version,
-        actor=bureau,
-    )
-    assert fieldwork.running_timer(planned) is None
+    began = fieldwork.running_timer(planned).started_at
+    change = {
+        "appointment": Appointment(DAY, DAY, "matin", None, None),
+        "workers": [planned.assignments.get(worker__last_name="Lavabo").worker],
+        "version": planned.version,
+        "actor": bureau,
+    }
+    # Rien ne se perd sans l'accord du bureau (D-900) ; puis le temps continue avec qui reste.
+    with pytest.raises(services.RunningTimerError) as asked:
+        services.plan_intervention(planned, **change)
+    assert fieldwork.running_timer(planned).started_at == began
+    services.plan_intervention(planned, **change, timer_agreed=asked.value.subject)
+    assert fieldwork.running_timer(planned).started_at == began
     page = _page(lou.get(_url("detail", planned)))
-    # Commencée, sans temps qui tourne : le rapport d'abord, « Reprendre le travail » ensuite
-    # (constats R10-1, R10-2).
-    assert "Reprendre le travail" in page
-    assert "Démarrée par" not in page
+    assert "Terminer" in page and "Reprendre le travail" not in page
 
 
 def test_a_deactivated_starter_is_not_offered_but_the_timer_finishes(
@@ -819,3 +821,15 @@ def test_the_same_day_only_hours_noted_since_the_start_count(
     assert _checked(page, technicien) and "déjà notées" not in page
     _entry(planned, technicien, bureau, duration_minutes=480)
     assert not _checked(_finish_page(tom, planned), technicien)
+
+
+def test_already_started_yesterday_says_the_day(login_client, bureau, technicien):
+    """D-901 : « à 07:40 » sans dire que c'était la veille."""
+    yesterday = timezone.localdate() - timedelta(1)
+    job = factories.planned(bureau, [technicien], yesterday, "journee", end=timezone.localdate())
+    began = timezone.now() - timedelta(days=1)
+    job.status = Status.EN_COURS
+    job.save(update_fields=["status"])
+    Assignment.objects.filter(intervention=job).update(started_at=began)
+    page = _after(client := login_client(technicien), _start(client, job))
+    assert f"déjà démarrée le {timezone.localtime(began):%d.%m.%Y à %H:%M}" in page

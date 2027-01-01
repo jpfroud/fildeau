@@ -10,6 +10,7 @@ import fcntl
 import os
 import signal
 from datetime import datetime
+from itertools import pairwise
 
 import pytest
 
@@ -89,7 +90,7 @@ def test_deploy_replaces_the_version_without_interruption(in_service, server_roo
     assert in_service.running == {"app": NEW, NEXT: None}
     assert not list((server_root / "state" / "switch").iterdir())
     line = result_line(capsys)
-    assert line.startswith(f"RESULT deploy ok {DIGEST_B} backup=snap1 durations=")
+    assert line.startswith(f"RESULT deploy ok {DIGEST_B} backup=snap1 files=inconnue durations=")
     for step in ("pull", "services", "backup", "rehearsal", "migrate", "switch"):
         assert f"{step}=" in line
     assert state(server_root, "current") == DIGEST_B
@@ -427,7 +428,7 @@ def test_maintenance_deploy_stops_the_service_after_a_final_backup(in_service, s
     assert in_service.running == {"app": NEW, NEXT: None}
     line = result_line(capsys)
     # Instantané de référence : la sauvegarde finale, prise application arrêtée.
-    assert line.startswith(f"RESULT deploy ok {DIGEST_B} backup=snap2 durations=")
+    assert line.startswith(f"RESULT deploy ok {DIGEST_B} backup=snap2 files=inconnue durations=")
     for step in ("rehearsal", "maintenance", "final-backup", "migrate", "start"):
         assert f"{step}=" in line
     assert state(server_root, "current") == DIGEST_B
@@ -659,7 +660,9 @@ def test_production_of_today_is_unchanged(in_service, server_root, scenario, cap
         assert env["FILDEAU_DATA_PROTECTED"] == "1"
         added = {key for key, value in env.items() if os.environ.get(key) != value}
         assert added <= {"FILDEAU_IMAGE", "FILDEAU_ROOT", "FILDEAU_DATA_PROTECTED"}
-        assert "-e" not in call
+        # Aucune autre variable passée à un conteneur que l'attente maximale d'un verrou (D-875).
+        passed = [value for option, value in pairwise(call) if option == "-e"]
+        assert passed == ([fildeau.MIGRATE_OPTIONS] if "migrate" in call else [])
     for call in in_service.calls:
         for argument in call:
             if argument.startswith("label=com.docker.compose.project="):

@@ -11,6 +11,7 @@ Même serveur et mêmes comptes fictifs que tests/e2e/test_access.py.
 import pytest
 from playwright.sync_api import Browser, expect
 
+from tests.e2e.shell import chat_link
 from tests.e2e.test_chat import (
     DESK_FIELD,
     TECHNICIAN,
@@ -61,14 +62,13 @@ def test_a_conversation_uses_the_whole_column_beside_the_top_bar(browser: Browse
                 assert boxes["compose"] >= boxes["expected"] - 1, f"saisie rétrécie — {note}"
                 assert boxes["head"] < boxes["topbar"], f"en-tête sous la barre du haut — {note}"
 
-    # Le technicien lit le message : aucun « non lu » ne reste aux essais suivants (son menu et son
-    # accueil, test_shell et test_home_phone).
+    # Le technicien lit le message : aucun « non lu » de ce groupe ne reste aux essais suivants.
     with _browser(browser, "technicien.demo") as phone:
         phone.goto(url)
         expect(phone.get_by_text(f"Premier message {token}")).to_be_visible()
         phone.reload()
         menu = phone.locator("#site-nav")
-        expect(menu.get_by_role("link", name="Groupes de discussion", exact=True)).to_be_visible()
+        expect(menu.get_by_role("link", name=chat_link("Groupes de discussion"))).to_be_visible()
 
 
 # Place de l'en-tête de la conversation et de la barre du haut (TAB-G16, D-587).

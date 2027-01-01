@@ -48,6 +48,7 @@
         <p>Le dernier jour est inclus ; le lendemain à 0 h, il ne peut plus se connecter.</p>
         {% if person.provisional_until %}<p>Mot de passe provisoire{% if person.provisional_ended %} :{% else %},{% endif %} {% include "accounts/_provisional.html" with person=person only %}</p>{% endif %}
         <p>{{ two_factor }}</p>
+        {% if vehicles %}<p>{{ vehicles|pluralize:"Véhicule,Véhicules" }} à son nom : {% for item in vehicles %}<a href="{{ item.url }}">{{ item.text }} ({{ item.detail }})</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
       </div>
     </section>
 
@@ -90,6 +91,7 @@
         <form method="post" action="{% url 'subcontractors:end_access' person.pk %}">
           {% csrf_token %}
           <p>Mettre fin à l'accès {{ person.display_name|de }} ? Ses sessions sont fermées tout de suite et la connexion lui est refusée ; une nouvelle date de fin, dans «&nbsp;Modifier&nbsp;», la rétablit.</p>
+          {% if vehicles %}<p>{{ vehicles|pluralize:"Un véhicule reste,Des véhicules restent" }} à son nom : changez le conducteur depuis la fiche du véhicule.</p>{% endif %}
           <div class="actions"><button type="submit" class="danger">Mettre fin à l'accès</button>{% include "core/_cancel.html" %}</div>
         </form>
       </details>

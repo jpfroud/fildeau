@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -335,23 +336,25 @@ def edit(request, pk):
         if form.is_valid():
             data = form.cleaned_data
             try:
-                requester = form.requester(actor=request.user)
-                changed = services.update_rule(
-                    rule.pk,
-                    actor=request.user,
-                    version=data["version"] or 0,
-                    location=form.place(actor=request.user, requester=requester),
-                    requester=requester,
-                    subject=data["subject"],
-                    description=data["description"],
-                    every=data["every"],
-                    unit=data["unit"],
-                    next_due=data["next_due"],
-                    ends_on=data["ends_on"],
-                    lead_days=data["lead_days"],
-                    usual_workers=form.chosen_workers(),
-                    today=today,
-                )
+                # Refusée, la modification ne laisse ni demandeur, ni adresse créés pour elle.
+                with transaction.atomic():
+                    requester = form.requester(actor=request.user)
+                    changed = services.update_rule(
+                        rule.pk,
+                        actor=request.user,
+                        version=data["version"] or 0,
+                        location=form.place(actor=request.user, requester=requester),
+                        requester=requester,
+                        subject=data["subject"],
+                        description=data["description"],
+                        every=data["every"],
+                        unit=data["unit"],
+                        next_due=data["next_due"],
+                        ends_on=data["ends_on"],
+                        lead_days=data["lead_days"],
+                        usual_workers=form.chosen_workers(),
+                        today=today,
+                    )
             except services.StoppedRuleError as error:
                 messages.error(request, error.message)
                 return redirect("maintenance:detail", pk=rule.pk)

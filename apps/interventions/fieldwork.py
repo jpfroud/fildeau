@@ -59,7 +59,7 @@ from .models import (
     VisitSignature,
 )
 from .planning import name_order, next_planned_day, today
-from .text import squeeze
+from .text import moment_label, squeeze
 
 MAX_QUANTITY = Decimal("9999999.99")
 CENTS = Decimal("0.01")
@@ -288,9 +288,7 @@ class Timer:
 
     def label(self) -> str:
         """« à 07:45 », ou « le 21.12.2026 à 07:45 » s'il date d'un autre jour."""
-        when = timezone.localtime(self.started_at)
-        at = f"à {when:%H:%M}"
-        return at if when.date() == timezone.localdate() else f"le {when:%d.%m.%Y} {at}"
+        return moment_label(self.started_at)
 
 
 def timer_among(assignments, user=None) -> Timer | None:

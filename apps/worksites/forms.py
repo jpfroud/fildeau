@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.core import office_files, video
+from apps.core.dates import plausible
 from apps.core.search import containing, full_text, matching, words
 from apps.core.seen import SeenMixin
 from apps.core.submissions import OnceForm
@@ -463,6 +464,7 @@ class StepForm(SeenMixin, forms.Form):
     )
     start_date = forms.DateField(
         label="Début",
+        validators=[plausible],
         widget=DATE_INPUT,
         error_messages={
             "required": "Indiquez la date de début.",
@@ -471,6 +473,7 @@ class StepForm(SeenMixin, forms.Form):
     )
     end_date = forms.DateField(
         label="Fin",
+        validators=[plausible],
         widget=DATE_INPUT,
         error_messages={"required": "Indiquez la date de fin.", "invalid": "Date de fin invalide."},
     )
@@ -607,6 +610,7 @@ class ShiftForm(forms.Form):
     )
     debut = forms.DateField(
         label="Nouveau début",
+        validators=[plausible],
         widget=DATE_INPUT,
         error_messages={"required": "Indiquez le nouveau début.", "invalid": "Date invalide."},
     )
@@ -644,12 +648,14 @@ class PlannedStepForm(forms.Form):
     label = forms.CharField(label="Nom de l'étape", required=False, max_length=MAX_LABEL)
     start_date = forms.DateField(
         label="Début",
+        validators=[plausible],
         required=False,
         widget=DATE_INPUT,
         error_messages={"invalid": "Date de début invalide."},
     )
     end_date = forms.DateField(
         label="Fin",
+        validators=[plausible],
         required=False,
         widget=DATE_INPUT,
         error_messages={"invalid": "Date de fin invalide."},

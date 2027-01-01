@@ -21,7 +21,8 @@ from tests.bexio.test_access import ROUTES
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
-CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+# Les deux jetons d'une page changent à chaque ouverture : sécurité, et envoi (D-906).
+TOKENS = re.compile(r'name="(?:csrfmiddlewaretoken|token)" value="[^"]+"')
 REGISTRIES = (
     (extensions, "_invoice_notes"),
     (extensions, "_invoice_headers"),
@@ -67,7 +68,7 @@ def render(login_client, pages):
         for user, path in pages:
             response = login_client(user).get(path)
             assert response.status_code == 200, path
-            found.append(" ".join(CSRF.sub("", response.content.decode()).split()))
+            found.append(" ".join(TOKENS.sub("", response.content.decode()).split()))
     return found, len(queries)
 
 

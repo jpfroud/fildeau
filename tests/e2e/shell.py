@@ -34,6 +34,12 @@ def menu(page: Page) -> Locator:
     return nav
 
 
+def chat_link(label: str) -> re.Pattern:
+    """« Groupes », avec ou sans messages non lus : un autre parcours a pu en laisser ; leur compte
+    se vérifie dans ``test_chat``."""
+    return re.compile(rf"^\s*{re.escape(label)}\s*(\(\s*\d+\+?\s+non lus?\s*\)\s*)?$")
+
+
 def requests_list(page: Page) -> None:
     """La liste des interventions à planifier : rubrique « Bons régie / Demandes » du menu au
     bureau, qui ouvre « Bons reçus », puis son onglet « À planifier » (D-144, décision 27) ;

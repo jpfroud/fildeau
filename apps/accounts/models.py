@@ -358,6 +358,7 @@ class User(AbstractUser):
         return self.get_full_name() or self.username
 
 
+USERNAME_TAKEN = "Cet identifiant existe déjà."
 # Il reste toujours une personne de la Direction (D-868) : sans elle, plus personne ne gère les
 # comptes. Une personne dont le départ est déjà noté ne compte pas.
 LAST_DIRECTION = (

@@ -216,9 +216,12 @@ def receive(request) -> Answer:
     if vehicle is None:
         return NOT_FOUND
     now = timezone.now()
+    # Avant tout calcul : une date au bout du calendrier ne se convertit pas en heure suisse.
+    if not now - timedelta(days=KEPT_DAYS + 2) < reading.measured_at <= now + FUTURE:
+        return IGNORED
     day = timezone.localtime(reading.measured_at).date()
     oldest = timezone.localtime(now).date() - timedelta(days=KEPT_DAYS)
-    if reading.measured_at > now + FUTURE or day < oldest:
+    if day < oldest:
         return IGNORED
     if not at_work(reading.measured_at):
         return IGNORED

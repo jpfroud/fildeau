@@ -17,7 +17,13 @@ from apps.accounts.forms import (
     follow_names,
     is_username,
 )
-from apps.accounts.models import COMPANY_NAME_EMPTY, Company, User, normalize_username
+from apps.accounts.models import (
+    COMPANY_NAME_EMPTY,
+    USERNAME_TAKEN,
+    Company,
+    User,
+    normalize_username,
+)
 from apps.core.normalize import name_key
 from apps.core.seen import SeenMixin
 from apps.directory.forms import PhoneField
@@ -207,7 +213,7 @@ class SubcontractorCreateForm(SubcontractorForm):
     def clean_identifiant(self):
         username = normalize_username(self.cleaned_data.get("identifiant"))
         if User.objects.filter(username=username).exists():
-            raise forms.ValidationError("Cet identifiant existe déjà.")
+            raise forms.ValidationError(USERNAME_TAKEN)
         return username
 
     def clean(self):

@@ -14,6 +14,7 @@ import io
 import json
 import ssl
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
@@ -76,6 +77,7 @@ class BexioError(Exception):
         self.status = status
         self.pause = pause  # secondes d'attente demandées par bexio (429)
         self.until = None  # fin de la pause commune, posée par connection.py
+        self.unsure = False  # une création a pu aboutir sans que la réponse revienne (D-889)
 
     @property
     def message(self) -> str:
@@ -84,6 +86,26 @@ class BexioError(Exception):
             until = self.until or timezone.now()
             text = text.format(until=date_format(timezone.localtime(until), "H:i"))
         return text
+
+    @property
+    def cause(self) -> str:
+        """La première phrase du message, sans « Rien n'a été changé »."""
+        return f"{self.message.partition('.')[0]}."
+
+
+# Ces réponses ne disent pas si bexio a fait ce qu'on lui demandait.
+NO_ANSWER = frozenset({Problem.UNREACHABLE, Problem.SLOW, Problem.UNREADABLE, Problem.ERROR})
+
+
+@contextmanager
+def creating():
+    """Autour d'une création : sans vraie réponse, l'erreur porte ``unsure`` et l'écran ne promet
+    pas que rien n'a été créé (D-889)."""
+    try:
+        yield
+    except BexioError as error:
+        error.unsure = error.kind in NO_ANSWER
+        raise
 
 
 @dataclass(frozen=True)

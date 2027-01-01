@@ -45,5 +45,8 @@ def text(value) -> str:
 
 
 def name_key(value) -> str:
-    """Clé d'un nom : demandeur, personne, entreprise."""
-    return text(value)[:NAME_KEY_LENGTH]
+    """Clé d'un nom : demandeur, personne, entreprise. Un nom écrit sans aucune lettre latine garde
+    ses propres lettres (D-893) : sans clé, deux de ces noms passeraient pour le même. Vide
+    seulement pour un texte sans lettre ni chiffre."""
+    key = text(value) or " ".join(re.findall(r"[^\W_]+", str(value or "").casefold()))
+    return key[:NAME_KEY_LENGTH]

@@ -229,7 +229,7 @@ bexio peut être en panne, lent, en maintenance, refuser l'accès (jeton expiré
 - **FR-051**: Quand bexio demande d'attendre (trop de requêtes), le système NE DOIT envoyer aucune nouvelle requête avant le délai indiqué, et DOIT le dire.
 - **FR-052**: Un accès refusé par bexio DOIT mettre la connexion à l'état « Connexion à renouveler », visible par la Direction, et expliqué au Bureau.
 - **FR-053**: Aucun message montré, journal ou erreur NE DOIT contenir de secret, de jeton, ni la réponse brute de bexio ; les messages sont en français simple et disent quoi faire.
-- **FR-054**: Une panne pendant la relecture de nuit NE DOIT rien changer dans Fildeau ; la relecture suivante reprend tout.
+- **FR-054**: Une panne pendant la relecture de nuit NE DOIT rien changer dans Fildeau ; la relecture suivante reprend tout. Une facture que bexio ne sait pas rendre, seule, NE DOIT PAS empêcher de relire les autres (D-887).
 
 **Droits**
 

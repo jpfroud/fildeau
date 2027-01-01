@@ -31,6 +31,11 @@ urlpatterns = [
         name="intervention_seen",
     ),
     path(f"bexio/chantiers/<{SITE}:number>/facture/", views.worksite_draft, name="worksite_draft"),
+    path(
+        f"bexio/chantiers/<{SITE}:number>/facture/vu/",
+        views.worksite_seen,
+        name="worksite_seen",
+    ),
     path("bexio/devis/", views.quotes, name="quotes"),
     path("bexio/relire/", views.refresh, name="refresh"),
 ]

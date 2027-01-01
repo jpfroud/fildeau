@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from apps.accounts.forms import AccountCreateForm, fill_username, follow_names, require_names
+from apps.core.dates import YEARS, plausible
 from apps.core.seen import SeenMixin
 from apps.core.uploads import size_attrs
 from apps.core.working_hours import SHORT_DAYS, company_hours
@@ -30,7 +31,6 @@ from .models import (
     KIND_LABELS,
     PAPER_KINDS,
     RETENTION_YEARS,
-    YEARS,
     LeaveKind,
     month_name,
 )
@@ -654,10 +654,8 @@ class WorkScheduleForm(SeenMixin, forms.Form):
             self.fields[name] = forms.BooleanField(label=f"{label} {moment}", required=False)
 
     def clean_valid_from(self):
-        day = self.cleaned_data["valid_from"]
-        if not YEARS[0] <= day.year <= YEARS[1]:
-            raise ValidationError(f"Choisissez une date entre {YEARS[0]} et {YEARS[1]}.")
-        return day
+        plausible(self.cleaned_data["valid_from"])
+        return self.cleaned_data["valid_from"]
 
     def clean(self):
         """Aucune demi-journée cochée parmi celles où l'entreprise ouvre : refusé (R44-5) ; une

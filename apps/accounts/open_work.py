@@ -32,10 +32,11 @@ from apps.core import back
     TEAMS,
     VEHICLES,
     LEAVES,
+    LEAVES_AFTER,
     WEEKS,
     CORRECTIONS,
     DISCUSSIONS,
-) = range(10)
+) = range(11)
 
 
 @dataclass(frozen=True)
@@ -105,6 +106,12 @@ def of(account) -> tuple[Group, ...]:
     """Les groupes non vides de ce compte, actif ou non."""
     found = (_providers[place](account) for place in sorted(_providers))
     return tuple(group for group in found if group is not None and group.count)
+
+
+def one(place: int, account) -> Group | None:
+    """Une seule sorte de choses encore à son nom."""
+    provider = _providers.get(place)
+    return provider(account) if provider else None
 
 
 # La liste d'où l'on règle les choses (constat R48-4, D-843) : retenue une heure, pour y revenir

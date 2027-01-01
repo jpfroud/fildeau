@@ -2,6 +2,7 @@
 
 import io
 import logging
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -15,6 +16,9 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.core.fingerprint import table_counts
 from apps.core.management.commands.purge_expired import HOOK_FAILED
+from apps.core.models import FormSubmission
+from apps.interventions.models import FieldSubmission
+from tests import factories
 
 pytestmark = pytest.mark.django_db
 
@@ -84,3 +88,25 @@ def test_without_failure_every_hook_reports_and_the_command_succeeds(monkeypatch
     out = io.StringIO()
     call_command("purge_expired", stdout=out)
     assert "Bons : 0 supprimé(s)." in out.getvalue()
+
+
+def test_send_tokens_are_forgotten_after_ninety_days(bureau):
+    """Jetons d'envoi (D-908) : au-delà de 90 jours ils partent, les saisies restent."""
+    job = factories.intervention(bureau)
+    now = timezone.now()
+    for model, extra in (
+        (FormSubmission, {"path": "/essai/"}),
+        (FieldSubmission, {"intervention": job}),
+    ):
+        for days in (91, 89):
+            model.objects.create(
+                token=uuid.uuid4(), actor=bureau, created_at=now - timedelta(days=days), **extra
+            )
+    out = io.StringIO()
+    call_command("purge_expired", stdout=out)
+    for model in (FormSubmission, FieldSubmission):
+        (kept,) = model.objects.all()
+        assert now - kept.created_at == timedelta(days=89)
+    assert "Jetons d'envoi anciens effacés : 1." in out.getvalue()
+    assert "Jetons d'envoi du terrain anciens effacés : 1." in out.getvalue()
+    assert type(job).objects.filter(pk=job.pk).exists()

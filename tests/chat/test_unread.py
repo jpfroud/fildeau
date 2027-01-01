@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.chat import services, unread
 from apps.chat.models import Message
+from apps.notifications.services import shell_counts
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -149,3 +150,26 @@ def test_each_group_of_the_list_shows_its_count_and_last_message(
     assert page.count("chat-badge") == 1
     assert "Groupes archivés (1)" in page
     assert page.index("Groupes archivés") < page.index("Ancien")
+
+
+def test_the_menu_adds_up_every_active_group(direction, bureau, technicien, technicien_b):
+    """La pastille additionne ses groupes (D-905) : les mêmes messages que la liste, sans les
+    siens, les retirés, les déjà lus, ni ceux d'un groupe archivé ou d'un groupe des autres."""
+    groups = [
+        factories.chat_group(bureau, technicien, technicien_b, name=f"Groupe {rank}")
+        for rank in range(3)
+    ]
+    foreign = factories.chat_group(bureau, technicien_b, name="Sans lui")
+    for group in (*groups, foreign):
+        for author in (bureau, bureau, technicien_b):
+            factories.chat_message(group, author)
+    factories.chat_message(groups[0], technicien)
+    gone = factories.chat_message(groups[0], bureau)
+    services.retract(groups[0], gone.pk, actor=bureau)
+    first = groups[1].messages.order_by("pk").first()
+    groups[1].memberships.filter(user=technicien).update(last_read_id=first.pk)
+    services.archive(groups[2], actor=direction)
+    listed = unread.per_group(technicien, [groups[0].pk, groups[1].pk])
+    assert listed == {groups[0].pk: 3, groups[1].pk: 2}
+    assert unread.total(technicien) == shell_counts(technicien)[1] == 5
+    assert shell_counts(direction)[1] == 0

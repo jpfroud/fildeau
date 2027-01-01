@@ -13,7 +13,7 @@ de bord. Une personne qui ne peut pas ouvrir un document reçoit 404.
 - Compte désactivé, ou ni bureau ni terrain : rien.
 """
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Q
 
 from apps.core.office_files import SPREADSHEETS
 from apps.interventions.access import interventions_assigned_to
@@ -30,20 +30,13 @@ def documents_visible_to(user):
         return alive
     if not user.allows("field"):
         return Document.objects.none()
-    mine = interventions_assigned_to(user)
-    sites = worksites_visible_to(user)
+    mine = interventions_assigned_to(user).order_by()
+    sites = worksites_visible_to(user).order_by().values("building")
     company = Q(building__isnull=True, location__isnull=True, intervention__isnull=True)
-    on_intervention = Q(intervention__isnull=False) & Exists(
-        mine.filter(pk=OuterRef("intervention_id"))
-    )
-    on_building = Q(building__isnull=False) & (
-        Exists(mine.filter(location__building_id=OuterRef("building_id")))
-        | Exists(sites.filter(building_id=OuterRef("building_id")))
-    )
-    on_location = Q(location__isnull=False) & (
-        Exists(mine.filter(location_id=OuterRef("location_id")))
-        | Exists(sites.filter(building_id=OuterRef("location__building_id")))
-    )
+    # Des listes lues une fois, pas une question par document (D-905).
+    on_intervention = Q(intervention__in=mine.values("pk"))
+    on_building = Q(building__in=mine.values("location__building")) | Q(building__in=sites)
+    on_location = Q(location__in=mine.values("location")) | Q(location__building__in=sites)
     # Un tableur n'est jamais montré à l'équipe (contrainte de la base) ; écarté ici aussi
     # (lot L5, rang 18, D-489, TM-103).
     return (

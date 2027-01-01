@@ -408,6 +408,18 @@ def _ensure_company_hours(page: Page) -> None:
     expect(page.get_by_text(re.compile("^Horaires enregistrés\\s: .+\\.$"))).to_be_visible()
 
 
+def _ensure_tracked(page: Page, monday: date) -> None:
+    """« Heures suivies depuis le » : au plus tard ce lundi. Proposé au premier du mois, il
+    tombait après la semaine passée dans les premiers jours de chaque mois."""
+    section_tab(page, "Paramètres", "Horaires", "Paramètres")
+    since = page.get_by_label(_label("Heures suivies depuis le"))
+    if date.fromisoformat(since.input_value()) <= monday:
+        return
+    since.fill(monday.isoformat())
+    page.get_by_role("button", name="Enregistrer").click()
+    expect(page.get_by_text(re.compile("^Horaires enregistrés\\s: .+\\.$"))).to_be_visible()
+
+
 def _ensure_canton(page: Page) -> None:
     """Un canton, s'il manque : il ne s'effacera plus (I-11). Ses jours fériés, tous décochés,
     restent donc des jours de travail au planning des autres parcours."""
@@ -443,9 +455,10 @@ def _set_start(page: Page, pk: int, value: str) -> str:
 
 @contextmanager
 def _ready_to_validate(page: Page, pk: int, monday: date):
-    """Horaires, canton et date d'entrée de l'intervenant que la validation demande ; la date
+    """Horaires, début du suivi, canton et date d'entrée de l'intervenant que la validation demande ; la date
     d'entrée revient ensuite comme avant, même après un échec."""
     _ensure_company_hours(page)
+    _ensure_tracked(page, monday)
     _ensure_canton(page)
     start = ""
     try:

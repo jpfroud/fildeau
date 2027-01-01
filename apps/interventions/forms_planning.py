@@ -138,7 +138,11 @@ class AppointmentFields(forms.Form):
         """Chaque case d'intervenant avec sa journée du premier jour (vide : le nom seul) ; une
         lecture par source, quel que soit le nombre d'intervenants (spéc. 023, US2)."""
         day = self.shown_day()
-        lines = agenda.worker_lines(day, leaving=self.moved) if day else {}
+        lines = (
+            agenda.worker_lines(day, leaving=self.moved)
+            if day and day.year in planning.YEARS
+            else {}
+        )
         return [
             (choice, lines.get(int(str(choice.data["value"])), [])) for choice in self["workers"]
         ]

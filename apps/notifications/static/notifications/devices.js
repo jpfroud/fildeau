@@ -97,9 +97,17 @@
         })
         .then(function (registration) {
           return registration.pushManager.getSubscription().then(function (existing) {
-            return existing || registration.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: decode(zone.getAttribute("data-key"))
+            var key = zone.getAttribute("data-key");
+            var used = existing && existing.options && existing.options.applicationServerKey;
+            if (existing && (!used || encode(used) === key)) {
+              return existing;
+            }
+            // Abonné avec une ancienne clé du serveur : rien n'arriverait plus (D-903).
+            return Promise.resolve(existing && existing.unsubscribe()).then(function () {
+              return registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: decode(key)
+              });
             });
           });
         })

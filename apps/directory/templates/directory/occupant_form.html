@@ -20,6 +20,7 @@
     {% include picker.template with picker=picker %}
     <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
     {% if form.previous %}<div class="field{% if form.previous_start.errors %} has-error{% endif %}">{{ form.previous_start.as_field_group }}</div>{% endif %}
+    {% if form.far_date %}<div class="field has-error">{{ form.far_date.as_field_group }}</div>{% endif %}
     <div class="actions">
       <button type="submit" class="cta i-check">Enregistrer le nouvel occupant</button>
       <a class="button secondary" href="{% url 'directory:location' location.pk %}">Annuler</a>

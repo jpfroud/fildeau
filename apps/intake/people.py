@@ -153,11 +153,11 @@ _ORDINALS = {
     "huitieme": "8e", "neuvieme": "9e", "dixieme": "10e",
 }  # fmt: skip
 _SIDE = r"(?:gauche|droite|milieu|centre|face|fond)"
-_NTH = r"\d{1,2} ?(?:eme|ere|nde|er|nd|e)"
+_NTH = r"(?:(?<![a-z0-9.)])(?<![a-z0-9] )-)?\b\d{1,2} ?(?:eme|ere|nde|er|nd|e)"
 _FLOORS = (
     re.compile(r"\b(?:etage|niveau) ?:? ?" + _FLOOR_VALUE),
-    re.compile(rf"\b({_NTH})\.? etage(?![a-z])"),
-    re.compile(rf"\b({_NTH})\.? {_SIDE}(?![a-z])"),
+    re.compile(rf"({_NTH})\.? etage(?![a-z])"),
+    re.compile(rf"({_NTH})\.? {_SIDE}(?![a-z])"),
     re.compile(r"\b(" + "|".join(_ORDINALS) + r") etage(?![a-z])"),
     re.compile(r"\b(rez-de-chaussee|rez de chaussee)(?![a-z])"),
 )

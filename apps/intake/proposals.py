@@ -56,6 +56,10 @@ _REFERENCE = re.compile(
 # « BT-2026-0304 » seul : la référence, préfixe compris ; une date n'en est pas une.
 _BON_NUMBER = re.compile(r"\b(bt[-_]?\d[a-z0-9/._-]{1,28}[a-z0-9])(?![a-z0-9/-])", re.IGNORECASE)
 _A_DATE = re.compile(r"\d{1,2}[./-]\d{1,2}[./-](?:\d{2}|\d{4})")
+# Une année n'est pas un numéro (D-899) ; « 2026 - 118 » et « 4500 123 456 » se lisent entiers.
+_A_YEAR = re.compile(r"(?:19|20)\d{2}")
+_AFTER_A_YEAR = re.compile(r" ?[-/] ?\d{1,6}(?![\w./-])")
+_GROUPS = re.compile(r"(?: (?!0\d\d \d{3} \d\d \d\d)\d{2,3})+(?! ?[a-z\d./-])", re.IGNORECASE)
 
 
 @dataclass
@@ -131,6 +135,16 @@ class Proposal:
 # Référence -------------------------------------------------------------------------------
 
 
+def _whole(token: str, rest: str) -> str:
+    """Le numéro entier, lu avec ce qui le suit ; vide pour une année seule ou un téléphone."""
+    if _A_YEAR.fullmatch(token):
+        number = _AFTER_A_YEAR.match(rest)
+        return token + number.group().replace(" ", "") if number else ""
+    if token.isdigit() and (groups := _GROUPS.match(rest)):
+        return "" if token.startswith("0") else token + groups.group()
+    return token
+
+
 def reference_in(lines: list[str]) -> str:
     """Numéro du bon : derrière « Bon de travail », « Ordre de travaux n° », « Référence »…, sinon
     « BT-2026-0304 » seul. Une date n'en est pas un."""
@@ -138,8 +152,10 @@ def reference_in(lines: list[str]) -> str:
         for line in lines:
             for match in pattern.finditer(line):
                 token = match.group(1)
-                if any(char.isdigit() for char in token) and not _A_DATE.fullmatch(token):
-                    return token
+                if not any(char.isdigit() for char in token) or _A_DATE.fullmatch(token):
+                    continue
+                if whole := _whole(token, line[match.end() :]):
+                    return whole
     return ""
 
 

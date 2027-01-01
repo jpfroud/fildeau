@@ -32,7 +32,7 @@ from .models import (
     Priority,
     Status,
 )
-from .text import clean_reference, squeeze
+from .text import clean_reference, moment_label, squeeze
 
 # Après un refus, un lien rouvre la page dans sa dernière version (liste C2, D-665).
 STALE = reopen(
@@ -73,6 +73,15 @@ RESCHEDULE_NEEDS = (
 
 class StaleVersionError(ValidationError):
     """La demande a changé depuis l'ouverture de l'écran (FR-047)."""
+
+
+class RunningTimerError(ValidationError):
+    """Le chronomètre d'un intervenant retiré tourne encore (D-900) : rien n'est enregistré avant
+    l'accord du bureau, donné pour ``subject``, ce chronomètre et ce qu'il devient."""
+
+    def __init__(self, text: str, *, label: str, subject: str):
+        super().__init__(text)
+        self.label, self.subject = label, subject
 
 
 class NotPlannableError(ValidationError):
@@ -541,7 +550,7 @@ def _check_new_workers(workers) -> None:
 
 @transaction.atomic
 def plan_intervention(
-    intervention, *, appointment, workers, version, actor, cause: str = ""
+    intervention, *, appointment, workers, version, actor, cause: str = "", timer_agreed: str = ""
 ) -> PlanningResult:
     """Rendez-vous et intervenants d'une demande, journalisés (FR-031, FR-034, D-032, D-033).
 
@@ -553,14 +562,53 @@ def plan_intervention(
     enregistré ; son motif reste (D-035, D-044). Les chevauchements sont rendus comme des
     alertes : ils ne bloquent pas (FR-033) ; de même pour un intervenant absent (FR-013, R3).
     ``cause`` est transmise aux auditeurs du planning : vide pour « Planifier », ``ALREADY_DONE``
-    pour un travail déjà fait noté en une fois (spéc. 023).
+    pour un travail déjà fait noté en une fois (spéc. 023). ``timer_agreed`` : l'accord du bureau
+    pour retirer une personne dont le chronomètre tourne (``RunningTimerError``, D-900).
     """
     check_office(actor)
     appointment.validate()
     current = Intervention.objects.select_for_update().get(pk=intervention.pk)
     if current.version != version:
         raise StaleVersionError(STALE_PLANNING)
+    _check_timers(current, {worker.pk for worker in workers}, timer_agreed)
     return _plan_locked(current, appointment=appointment, workers=workers, actor=actor, cause=cause)
+
+
+def _running(assignments) -> list[Assignment]:
+    """Celles dont le chronomètre tourne, la plus ancienne d'abord."""
+    return sorted((a for a in assignments if a.started_at), key=lambda a: (a.started_at, a.pk))
+
+
+def _heir(assignments, wanted) -> Assignment | None:
+    """Qui reprend le chronomètre commun d'une personne retirée : la première qui reste ; personne
+    si l'une d'elles en a déjà un (démarrages d'avant le chronomètre commun)."""
+    staying = [a for a in assignments if a.worker_id in wanted]
+    if _running(staying):
+        return None
+    return min(staying, key=lambda a: planning.name_order(a.worker), default=None)
+
+
+def _check_timers(current, wanted, agreed: str) -> None:
+    """Retirer une personne dont le chronomètre tourne se confirme, l'heure sous les yeux."""
+    assignments = list(current.assignments.select_related("worker"))
+    lost = _running(a for a in assignments if a.worker_id not in wanted)
+    if not lost or (current.status == Status.EN_COURS and not wanted):
+        return  # « En cours » sans personne est refusé ensuite : rien à confirmer
+    heir = _heir(assignments, wanted)
+    subject = " ".join(f"{a.pk}|{a.started_at.isoformat()}" for a in lost)
+    subject = f"{subject} {heir.pk if heir else ''}".strip()
+    if agreed == subject:
+        return
+    started = " ; ".join(
+        f"{a.worker.display_name} a démarré {moment_label(a.started_at)}" for a in lost
+    )
+    if heir:
+        label = f"Retirer quand même : le chronomètre continue avec {heir.worker.display_name}"
+    else:
+        label = "Retirer quand même : le chronomètre s'arrête, sans heures notées"
+    raise RunningTimerError(
+        f"{started}. Ses heures ne sont pas encore enregistrées.", label=label, subject=subject
+    )
 
 
 def plan_urgent(current, *, appointment, workers, actor) -> PlanningResult:
@@ -665,6 +713,11 @@ def _plan_locked(current, *, appointment, workers, actor, cause="") -> PlanningR
             "updated_at",
         ]
     )
+    stopped = _running(removed)
+    heir = _heir(assigned.values(), wanted) if stopped else None
+    if heir:  # le chronomètre commun continue avec l'équipe qui reste (D-900)
+        heir.started_at = stopped[0].started_at
+        heir.save(update_fields=["started_at"])
     Assignment.objects.filter(pk__in=[a.pk for a in removed]).delete()
     Assignment.objects.bulk_create(
         Assignment(intervention=current, worker=worker, assigned_by=actor) for worker in added
@@ -683,6 +736,12 @@ def _plan_locked(current, *, appointment, workers, actor, cause="") -> PlanningR
 
     if appointment != before:
         journal("intervention.appointment", "appointment", before.label(), appointment.label())
+    for assignment in stopped:  # l'heure du démarrage reste au journal (D-900)
+        started = f"{timezone.localtime(assignment.started_at):%d.%m.%Y %H:%M}"
+        journal("assignment.stop", assignment.worker.display_name, old=started)
+    if heir:
+        started = f"{timezone.localtime(heir.started_at):%d.%m.%Y %H:%M}"
+        journal("assignment.start", heir.worker.display_name, new=started)
     for assignment in removed:
         journal("assignment.remove", "worker", old=assignment.worker.display_name)
     for worker in added:

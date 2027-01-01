@@ -15,7 +15,7 @@ que personne n'en a écrit une autre (``next_due``) ; changée à la main, elle 
 Chaque erreur est écrite en français simple, à côté de son champ, jamais une erreur de la base.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from django import forms
@@ -164,6 +164,9 @@ class RuleForm(DirectoryChoices, forms.Form):
         super().__init__(*args, **kwargs)
         # Adresse saisie : demandée par la page (``?nouvelle=1``), puis envoyée avec le formulaire.
         self.new_place = bool(self.data.get(NEW_PLACE)) if self.is_bound else new_place
+        # Terminé, il n'a plus d'échéance : son texte se corrige sans en inventer une (D-901).
+        self.ended = rule is not None and self.initial.get("next_due") is None
+        self.fields["next_due"].required = not self.ended
         workers = get_user_model().objects.reachable().filter(is_field_worker=True)
         # Le même ordre que la page « Employés » (R45-7, D-824).
         self.fields["usual_workers"].queryset = workers.order_by(
@@ -225,6 +228,8 @@ class RuleForm(DirectoryChoices, forms.Form):
             self.add_error("location", LOCATION_MISSING)
         next_due = cleaned.get("next_due")
         if next_due is None:
+            if self.ended and "next_due" not in self.errors:
+                self._clean_ended(cleaned)
             return cleaned
         changed = self._rhythm_changed(cleaned)
         if changed and next_due < self.today:
@@ -240,6 +245,17 @@ class RuleForm(DirectoryChoices, forms.Form):
                 f"La fin est le {next_due:%d.%m.%Y} ou plus tard (prochaine échéance).",
             )
         return cleaned
+
+    def _clean_ended(self, cleaned) -> None:
+        """Entretien terminé, sans nouvelle échéance : ni le rythme ne change, ni sa fin ne le fait
+        repartir (les échéances passées depuis deviendraient des demandes)."""
+        rhythm = replace(schedule.Rhythm.of(self.rule), ends_on=cleaned.get("ends_on"))
+        served = services.served_dates(self.rule)
+        again = schedule.next_due(rhythm, self.rule.counts_from, served) is not None
+        if again or self._rhythm_changed(cleaned):
+            self.add_error("next_due", self.fields["next_due"].error_messages["required"])
+        elif (ends_on := cleaned.get("ends_on")) and ends_on < self.rule.first_due:
+            self.add_error("ends_on", f"La fin est le {self.rule.first_due:%d.%m.%Y} ou plus tard.")
 
     # Même lieu que la saisie d'une demande (D-431) : mêmes contrôles, mêmes messages.
     _clean_place = RequestForm._clean_place
@@ -350,7 +366,7 @@ class RuleForm(DirectoryChoices, forms.Form):
 class NextDue:
     """« Prochaine échéance » de la page de modification."""
 
-    value: date | None  # ce que le champ doit montrer
+    value: date | None  # ce que le champ doit montrer ; vide : l'entretien est terminé
     proposed: date | None  # la dernière date écrite par Fildeau (``PROPOSED``)
     moved: bool = False  # le champ montre encore l'ancienne date : à remplacer
     note: str = ""  # « 3 mois après celle du 10.01.2027 »
@@ -385,7 +401,7 @@ def with_next_due(values, due: NextDue):
     if not due.moved:
         return values
     values = values.copy()
-    values["next_due"] = due.value.isoformat()
+    values["next_due"] = due.value.isoformat() if due.value else ""
     return values
 
 

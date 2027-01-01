@@ -220,16 +220,15 @@ class Attachment:
 
 
 def attachments_of(message) -> list[Attachment]:
-    """Fichiers joints ; le texte de l'e-mail (corps, texte ou HTML) n'est jamais repris."""
+    """Fichiers joints, et images posées dans le texte (D-898) : une photo collée y est aussi
+    utile que jointe, et ``_is_small_image`` écarte ensuite les logos. Le texte de l'e-mail
+    (corps, texte ou HTML) n'est jamais repris ici."""
     found = []
-    for part, related, _alternative in body.leaves(message):
+    for part, _related, _alternative in body.leaves(message):
         declared = part.get_content_type()
         name = body.filename(part)
-        disposition = part.get_content_disposition()
         if not body.is_file_part(part, name) and not declared.startswith("image/"):
             continue
-        if related and declared.startswith("image/") and disposition != "attachment":
-            continue  # image intégrée au texte (logo de signature, illustration)
         content = part.get_payload(decode=True)
         if isinstance(content, bytes) and content:
             found.append(Attachment(name or "piece-jointe", content, declared))

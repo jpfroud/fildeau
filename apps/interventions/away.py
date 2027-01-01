@@ -84,12 +84,12 @@ def first_off(span: Appointment, absences=(), halves=None, worker_id=None) -> Of
         if first <= min(span.end_date, absence.end_date):
             found.append(Off(first, absence.period))
     if halves is not None:
-        day = span.start_date
-        while day <= span.end_date:
+        # Par nombre de jours : le 31.12.9999 n'a pas de lendemain (D-897).
+        for after in range((span.end_date - span.start_date).days + 1):
+            day = span.start_date + timedelta(days=after)
             for period in off_periods(halves.of(worker_id, day)):
                 if overlaps(period, start, end):
                     found.append(Off(day, period, working=True))
-            day += timedelta(days=1)
     if not found:
         return None
     return min(found, key=lambda off: (off.day, off.working, _ORDER.index(off.period)))

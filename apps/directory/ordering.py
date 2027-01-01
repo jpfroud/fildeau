@@ -29,8 +29,10 @@ _ACCENTED = "àáâãäåçèéêëìíîïñòóôõöøùúûüýÿœæ’"
 _PLAIN = "aaaaaaceeeeiiiinoooooouuuuyyoa'"
 
 # Ce qui suit la rue dans la clé d'un immeuble (``normalize.building_key``) : numéro, NPA, localité.
-_AFTER_STREET = "( [0-9]+[a-z0-9]*)? [0-9]{4,5}( [a-z0-9 ]*)?$"
-_NUMBER = " ([0-9]+[a-z0-9]*) [0-9]{4,5}( [a-z0-9 ]*)?$"
+# Une plage a deux numéros (« 12 14 », D-895).
+_HOUSE = "[0-9]+[a-z0-9]*( [0-9]+[a-z0-9]*)?"
+_AFTER_STREET = f"( {_HOUSE})? [0-9]{{4,5}}( [a-z0-9 ]*)?$"
+_NUMBER = f" ({_HOUSE}) [0-9]{{4,5}}( [a-z0-9 ]*)?$"
 
 
 def _replace(field, pattern: str, by: str, flags: str = "") -> Func:

@@ -225,7 +225,7 @@ def update_rule(
     description: str,
     every: int,
     unit: str,
-    next_due: date,
+    next_due: date | None,
     ends_on: date | None,
     lead_days: int,
     usual_workers=(),

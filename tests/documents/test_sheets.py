@@ -174,6 +174,7 @@ def test_the_sheet_leads_to_where_the_file_is_kept(office, field, bureau, mine, 
     for (client, url), place in places.items():
         target = re.search(r"<dt>Rattaché à</dt><dd>(.*?)</dd>", _page(client, url))[1]
         assert f'href="{place}"' in target, url
+        assert target.startswith(f'<a href="{place}"><span>'), url  # un seul bloc (D-914)
     # Jamais la page du bureau au terrain.
     assert reverse("interventions:detail", args=[mine.number]) not in _page(field, piece)
 

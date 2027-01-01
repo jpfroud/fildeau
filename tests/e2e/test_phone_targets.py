@@ -80,6 +80,9 @@ PAGES = {
         ("/suivi/", (REQUEST, BUILDING, r"/repertoire/lieux/\d+/"), ""),
         "/chantiers/nouveau/",
         "/documents/ajouter/",
+        # Les liens d'une cellule de tableau (D-914).
+        "/tableaux/chantiers/",
+        "/tableaux/sans-bon/",
         "/",
     ],
     # La Direction seule règle la réception des positions et reprend les fichiers Excel (lot L7).

@@ -56,6 +56,33 @@ def test_the_plural_of_a_list_follows_its_length():
     ]
 
 
+def _with_included(path: Path, text: str) -> str:
+    """Le texte d'un formulaire, avec celui des gabarits qu'il inclut."""
+    for name in re.findall(r'{% include "([^"]+)"', text):
+        [part] = APPS.glob(f"*/templates/{name}")
+        content = part.read_text(encoding="utf-8")
+        text += content if part == path else _with_included(part, content)
+    return text
+
+
+def test_each_form_sent_by_htmx_can_say_that_the_send_failed():
+    # D-911 : sans « data-send-error », core/field.js n'a pas où écrire : réseau coupé ou serveur
+    # en panne, l'envoi raté ne disait rien (l'acompte d'un chantier).
+    boosted = re.compile(r'hx-boost="true"|hx-post=|worksites/_boosted\.html')
+    checked, silent = 0, []
+    for path in sorted(APPS.rglob("templates/**/*.html")):
+        text = path.read_text(encoding="utf-8")
+        for form in re.finditer(r"<form\b.*?</form>", text, re.DOTALL):
+            head = form[0].split("\n", 1)[0]
+            if 'method="post"' not in head or not boosted.search(head):
+                continue
+            checked += 1
+            if "data-send-error" not in _with_included(path, form[0]):
+                silent.append(f"{path.relative_to(APPS.parent)}: {head[:80]}")
+    assert checked > 10
+    assert not silent, silent
+
+
 def test_a_file_size_is_written_the_same_way_everywhere():
     # R52-7, D-697 : « Kio » et « Mio » viennent du filtre de Django ; la seule écriture d'une
     # taille est « |file_size » dans les pages, et la même règle dans les scripts.

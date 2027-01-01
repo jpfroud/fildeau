@@ -163,12 +163,15 @@ def _already_said(request) -> bool:
     return any(SAYS_CLOSED in shown.tags.split() for shown in messages.get_messages(request))
 
 
-def _say_closed(request, text):
-    messages.info(request, text, extra_tags=SAYS_CLOSED)
+def _say_closed(request, text, tags=SAYS_CLOSED):
+    messages.info(request, text, extra_tags=tags)
 
 
 def _closed(request, intervention, text=""):
-    _say_closed(request, text or fieldwork.locked_message(intervention))
+    # Un envoi arrivé trop tard n'est pas enregistré : ``not-saved`` garde la saisie, qui revient si
+    # le bureau rouvre l'intervention (core/send_check.js, D-912).
+    tags = f"{SAYS_CLOSED} not-saved" if request.method == "POST" else SAYS_CLOSED
+    _say_closed(request, text or fieldwork.locked_message(intervention), tags)
     return _back(request, intervention, closed=True)
 
 

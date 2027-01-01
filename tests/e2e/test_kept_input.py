@@ -11,7 +11,8 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e.shell import new_request
 from tests.e2e.test_create_once import _appointment_open, _long_day
-from tests.e2e.test_field import _field_url, _message
+from tests.e2e.test_field import _field_url, _finish, _message
+from tests.e2e.test_meetings import _shell
 from tests.e2e.test_planning import BASE_URL, _label, _login, _new_request
 from tests.e2e.test_requests import _choose
 from tests.e2e.test_signed_report import _sign, _strokes, _touch_phone
@@ -477,3 +478,50 @@ def test_a_kept_count_says_the_stock_moved_meanwhile(page: Page):
     page.goto(f"{BASE_URL}{article}inventaire/")
     expect(counted).to_have_value("4")
     expect(page.get_by_role("status").filter(has_text=KEPT_BACK)).to_be_visible()
+
+
+def test_a_send_stopped_by_an_imposed_page_keeps_the_input(page: Page):
+    """D-912 : une redirection n'est pas un enregistrement. Le mot de passe devient à changer
+    pendant qu'on écrit : la page imposée le dit, et la saisie revient. (La double authentification
+    suit la même règle ; son délai est dans la session : voir accounts/test_two_factor_setup.py.)"""
+    token = _token()
+    username = f"essai.{token}"
+    account = f"get_user_model().objects.filter(username={username!r})"
+    model = "from django.contrib.auth import get_user_model\n"
+    _shell(
+        f"import os\n{model}"
+        f"get_user_model().objects.create_user(username={username!r}, role='bureau',"
+        f" first_name='Essai', last_name={token!r},"
+        " password=os.environ['FILDEAU_DEMO_PASSWORD'])"
+    )
+    _login(page, username)
+    new_request(page)
+    address = page.url
+    text = page.get_by_label(_label("Description de la demande"))
+    text.fill(f"Robinet {token} qui fuit.")
+    _shell(f"{model}{account}.update(must_change_password=True)")
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
+    expect(page).to_have_url(re.compile("/mot-de-passe/$"))
+    expect(page.get_by_text("Rien n'est enregistré")).to_be_visible()
+    assert _stored(page) == 1
+
+    _shell(f"{model}{account}.update(must_change_password=False)")
+    page.goto(address)
+    expect(_kept(page)).to_be_visible()
+    expect(text).to_have_value(f"Robinet {token} qui fuit.")
+    _shell(f"{model}{account}.update(is_active=False)")
+
+
+def test_a_report_refused_by_a_redirection_keeps_the_input(new_context):
+    """D-912 : au terrain, la réponse de HTMX mène ailleurs même quand rien n'est enregistré."""
+    number = _planned_today(new_context, _token())
+    phone = _touch_phone(new_context)
+    phone.goto(_field_url(number, "compte-rendu/"))
+    phone.get_by_label(_label("Compte rendu")).fill("Joint changé, plus de fuite.")
+    other = phone.context.new_page()  # terminée entre-temps, dans un autre onglet
+    other.goto(_field_url(number, "terminer/"))
+    _finish(other)
+    other.close()
+    phone.get_by_role("button", name="Enregistrer le compte rendu").click()
+    expect(phone.get_by_text("n'a pas été gardé")).to_be_visible()
+    assert _stored(phone) == 1

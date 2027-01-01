@@ -57,6 +57,7 @@ def test_seed_loads_each_state_once(monkeypatch):
         for summary in [states.summary(site, today)]
     }
     assert len(found) == 6
+    assert max(map(len, found)) >= 80  # un nom long, pour voir ce qu'il fait aux écrans
     assert found["Appartement des Cèdres"] == (states.INVOICED, False)
     assert found["Maison du Verger"] == (states.PREPARATION, False)
     assert found["Chalet des Essences"] == (states.FINISHED, False)

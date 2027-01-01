@@ -204,6 +204,20 @@ def test_after_the_deadline_an_open_session_only_reaches_the_activation(login_cl
     assert client.post("/deconnexion/").status_code == 302
 
 
+@pytest.mark.parametrize("htmx", [False, True])
+def test_a_send_stopped_by_the_deadline_says_nothing_is_saved(login_client, bureau, htmx):
+    """D-912 : la page imposée le dit, et ce message garde la saisie (core/send_check.js)."""
+    client = login_client(bureau)
+    _set_deadline(client, bureau, timezone.now() - timedelta(minutes=1))
+    headers = {"HX-Request": "true"} if htmx else {}
+    answer = client.post("/interventions/nouvelle/", headers=headers)
+    assert answer.headers["HX-Redirect" if htmx else "Location"] == TWO_FACTOR_URL
+    said = "Rien n'est enregistré : activez d'abord la double authentification"
+    assert said in _text(client.get(TWO_FACTOR_URL))
+    client.get("/")  # une page demandée n'est pas un envoi
+    assert said not in _text(client.get(TWO_FACTOR_URL))
+
+
 def test_activation_lifts_the_restriction(clock, login_client, bureau):
     client = login_client(bureau)
     _set_deadline(client, bureau, timezone.now() - timedelta(minutes=1))

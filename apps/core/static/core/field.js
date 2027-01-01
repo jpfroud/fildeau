@@ -6,6 +6,7 @@
   "use strict";
 
   var KEPT = " Votre saisie est gardée : réessayez. Rien ne sera enregistré deux fois.";
+  var UNSURE = " : l'enregistrement n'est pas confirmé. "; // suivi de « data-retry »
   var MESSAGES = {
     network: "Pas de réseau, ou réseau trop faible : l'enregistrement n'est pas confirmé." + KEPT,
     timeout: "Le réseau est trop lent : l'enregistrement n'est pas confirmé." + KEPT,
@@ -54,6 +55,14 @@
     }
   }
 
+  /* L'envoi est peut-être arrivé : un formulaire sans jeton dit lui-même, dans « data-retry », quoi
+     regarder avant de renvoyer (l'acompte, D-911). */
+  function unsure(event, text, why) {
+    var form = formOf(event);
+    var retry = form && form.getAttribute("data-retry");
+    show(event, retry ? why + UNSURE + retry : text);
+  }
+
   document.addEventListener("htmx:afterSwap", function (event) {
     var detail = event.detail || {};
     var verb = detail.requestConfig ? String(detail.requestConfig.verb || "").toLowerCase() : "";
@@ -89,23 +98,24 @@
 
   document.addEventListener("htmx:sendError", function (event) {
     var form = formOf(event);
-    show(event, (form && form.getAttribute("data-unsent")) || MESSAGES.network); // sa propre phrase (import)
+    var own = form && form.getAttribute("data-unsent"); // sa propre phrase (import)
+    unsure(event, own || MESSAGES.network, "Pas de réseau, ou réseau trop faible");
   });
 
   document.addEventListener("htmx:timeout", function (event) {
-    show(event, MESSAGES.timeout);
+    unsure(event, MESSAGES.timeout, "Le réseau est trop lent");
   });
 
   document.addEventListener("htmx:responseError", function (event) {
     var status = event.detail.xhr ? event.detail.xhr.status : 0;
-    var text = MESSAGES.server;
     if (status === 413) {
-      text = MESSAGES.tooLarge;
+      show(event, MESSAGES.tooLarge);
     } else if (status === 403 || status === 404) {
       var form = formOf(event);
-      text = (form && form.getAttribute("data-gone")) || MESSAGES.gone; // sa propre phrase (chantier)
+      show(event, (form && form.getAttribute("data-gone")) || MESSAGES.gone); // sa propre phrase (chantier)
+    } else {
+      unsure(event, MESSAGES.server, "Le serveur a un problème");
     }
-    show(event, text);
   });
 
   /* Photos : avancement de l'envoi, utile sur un réseau lent. Tout est parti : le formulaire qui a

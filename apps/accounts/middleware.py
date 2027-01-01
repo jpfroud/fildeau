@@ -22,6 +22,9 @@ from .hashers import MAX_WAIT_SECONDS, TooBusyError
 
 LOGIN_AT_KEY = "fildeau_login_at"
 SESSION_ENDED = "Votre session a expiré. Reconnectez-vous."
+# Un envoi arrêté par une page imposée le dit : rien n'est enregistré, et la saisie reste gardée
+# (core/send_check.js lit ce message d'erreur, D-912).
+NOT_SAVED = "Rien n'est enregistré : {first}, puis revenez à votre formulaire."
 MAX_SESSION_AGE = timedelta(days=30)
 # Avec le logo de l'en-tête : la page imposée le montre comme les autres (sinon, une image cassée).
 PASSWORD_CHANGE_ALLOWED_VIEWS = frozenset(
@@ -157,6 +160,12 @@ class AnonymousSubmissionMiddleware:
         return urlsplit(page)._replace(scheme="", netloc="", fragment="").geturl()
 
 
+def _say_not_saved(request, view_func, first: str) -> None:
+    """Ni pour une page demandée, ni pour un envoi que la personne n'a pas fait (vue passive)."""
+    if request.method == "POST" and not sessions.is_passive_view(view_func):
+        messages.error(request, NOT_SAVED.format(first=first))
+
+
 class PasswordChangeRequiredMiddleware:
     """Impose le changement du mot de passe provisoire avant toute autre page (le logo de
     l'en-tête s'ouvre : la page imposée le porte)."""
@@ -176,6 +185,7 @@ class PasswordChangeRequiredMiddleware:
         match = request.resolver_match
         if match is not None and match.view_name in PASSWORD_CHANGE_ALLOWED_VIEWS:
             return None
+        _say_not_saved(request, view_func, "changez d'abord votre mot de passe")
         return redirect("accounts:password_change")
 
 
@@ -221,6 +231,7 @@ class TwoFactorPolicyMiddleware:
             name in TWO_FACTOR_ALLOWED_VIEWS
         ):
             return None
+        _say_not_saved(request, view_func, "activez d'abord la double authentification")
         if htmx:
             return HttpResponseClientRedirect(reverse("accounts:two_factor"))
         return redirect("accounts:two_factor")

@@ -11,7 +11,7 @@ from django.utils.formats import time_format
 from apps.core.audit import record
 from apps.core.seen import SeenMixin
 
-from . import limits, two_factor, waiting
+from . import devices, limits, two_factor, waiting
 from .models import (
     LAST_DIRECTION,
     REFUSED_CODE,
@@ -112,6 +112,15 @@ class NewPasswordForm(PasswordChangeForm):
     error_messages = PasswordChangeForm.error_messages | {"password_mismatch": PASSWORDS_DIFFER}
     # Fin de l'attente après des essais faux du mot de passe actuel (D-555) : la page répond 429.
     retry_at = None
+    # Un téléphone perdu affiche encore le type et le numéro des urgences (D-884).
+    forget_devices = forms.BooleanField(
+        label="Retirer aussi mes appareils des notifications",
+        required=False,
+        help_text=(
+            "À cocher si vous avez perdu un téléphone : plus aucun de vos appareils ne recevra de "
+            "notification, jusqu'à ce que vous les activiez de nouveau dans « Profil »."
+        ),
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -119,6 +128,8 @@ class NewPasswordForm(PasswordChangeForm):
         # moitié du formulaire ; le « autofocus » vient de Django.
         self.fields["old_password"].widget.attrs.pop("autofocus", None)
         self.fields["new_password1"].help_text = RULES_IN_ONE_LINE
+        if not devices.with_alerts([self.user]):
+            del self.fields["forget_devices"]
         # A-F21 (D-394) : au lieu de « Saisissez le même mot de passe que précédemment… ».
         self.fields["new_password2"].help_text = "Retapez le nouveau mot de passe."
         # P43-7 : un oubli dit quoi faire, comme partout.

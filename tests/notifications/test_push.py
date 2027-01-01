@@ -281,6 +281,47 @@ def test_the_page_answers_before_the_service_and_the_thread_notes_the_result(
     assert phone.device.last_success_at is not None
 
 
+@pytest.mark.django_db(transaction=True)
+def test_two_trials_at_once_then_the_page_says_to_wait(
+    push_keys, technicien, login_client, monkeypatch
+):
+    """D-883 : deux essais à la fois au plus ; la place est rendue à la fin de l'envoi."""
+    monkeypatch.setattr(push._state, "inline", False)
+    phone = Phone(technicien)
+    release, calls = threading.Event(), []
+
+    def slow(url, headers, body, timeout):
+        calls.append(url)
+        release.wait(timeout=10)
+        return 201
+
+    url = reverse("notifications:test", args=[phone.device.pk])
+    client = login_client(technicien)
+    with push.use_transport(slow):
+        try:
+            said = [client.post(url, follow=True).content.decode() for _ in range(5)]
+            assert push.start_test(phone.device.pk) is None
+        finally:
+            release.set()
+            for thread in _push_threads():
+                thread.join(timeout=10)
+        assert ["Des essais sont déjà en cours" in page for page in said] == [False] * 2 + [
+            True
+        ] * 3
+        assert len(calls) == push.MAX_TESTS
+        assert not push.tests_busy()
+
+
+def test_a_failed_trial_gives_its_place_back(push_keys, technicien, monkeypatch):
+    def broken(device_id):
+        raise OSError
+
+    monkeypatch.setattr(push, "deliver_test", broken)
+    for _ in range(push.MAX_TESTS + 1):
+        push.start_test(1)
+    assert not push.tests_busy()
+
+
 # Une tâche du serveur (relève des bons, entretiens du matin) finit juste après avoir écrit ses
 # notifications : l'envoi ne commence qu'une fois le programme en train de s'arrêter.
 ENDING_TASK = """

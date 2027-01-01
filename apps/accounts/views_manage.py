@@ -224,7 +224,16 @@ def account_unlock(request, pk):
 @direction_only
 @require_http_methods(["GET", "POST"])
 def account_password_reset(request, pk):
+    """Mot de passe provisoire d'un autre compte ; le sien se change avec l'actuel (D-882)."""
     account = _account(pk)
+    if account.pk == request.user.pk:
+        messages.error(
+            request,
+            "Votre propre mot de passe se change ici, avec votre mot de passe actuel. Si vous "
+            "l'avez oublié, demandez un mot de passe provisoire à une autre personne de la "
+            "Direction.",
+        )
+        return redirect("accounts:password_change")
     form = ProvisionalPasswordForm(request.POST or None, user=account)
     if request.method == "POST" and form.is_valid():
         account.set_provisional_password(form.cleaned_data["password1"])

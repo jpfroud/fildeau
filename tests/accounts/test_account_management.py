@@ -306,6 +306,30 @@ def test_reactivation(direction, technicien, login_client):
     assert AuditEntry.objects.filter(action="account.reactivate").count() == 1
 
 
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_my_own_password_never_changes_without_the_current_one(direction, login_client, method):
+    """D-882 : la page du mot de passe provisoire renvoie à « Changer mon mot de passe »."""
+    client = login_client(direction)
+    before = direction.password
+    response = getattr(client, method)(
+        f"/comptes/{direction.pk}/mot-de-passe/",
+        {"password1": PROVISIONAL, "password2": PROVISIONAL},
+    )
+    assert response.status_code == 302 and response.url == "/mot-de-passe/"
+    assert "avec votre mot de passe actuel" in client.get(response.url).content.decode()
+    direction.refresh_from_db()
+    assert direction.password == before
+    assert not AuditEntry.objects.filter(action="account.password_reset").exists()
+
+
+def test_my_own_account_page_leads_to_my_password_change(direction, technicien, login_client):
+    client = login_client(direction)
+    mine = client.get(f"/comptes/{direction.pk}/").content.decode()
+    assert "Nouveau mot de passe provisoire" not in mine and 'href="/mot-de-passe/"' in mine
+    other = client.get(f"/comptes/{technicien.pk}/").content.decode()
+    assert f'href="/comptes/{technicien.pk}/mot-de-passe/"' in other
+
+
 def test_password_reset_forces_a_change_and_closes_sessions(direction, technicien, login_client):
     technician_client = login_client(technicien)
     client = login_client(direction)

@@ -26,7 +26,7 @@ IMAGES = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 # Extensions admises pour chaque type, et celle des fichiers enregistrés.
 EXTENSIONS = {
     PDF: (".pdf",),
-    "image/jpeg": (".jpg", ".jpeg", ".jfif"),  # « .jfif » : photo enregistrée par Windows
+    "image/jpeg": (".jpg", ".jpeg"),
     "image/png": (".png",),
     "image/webp": (".webp",),
 }

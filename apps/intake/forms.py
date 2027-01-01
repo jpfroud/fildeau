@@ -9,6 +9,7 @@ from apps.core.seen import SeenMixin
 from apps.core.uploads import check_file
 from apps.interventions.attachments import MAX_FILES
 from apps.interventions.forms import (
+    ACCEPTED_FILES,
     FILE_ATTRS,
     AttachmentForm,
     MultipleFileField,
@@ -18,6 +19,10 @@ from apps.interventions.models import MAX_ATTACHMENT_SIZE, Status
 
 # Une ligne, même au téléphone (R-63, D-409) ; le nombre et les types sont dits au refus.
 UPLOAD_HINT = "PDF ou photos, 20 Mo au plus par fichier."
+# Windows nomme ainsi des photos JPEG du web (D-902) : ici seulement, comme pour un e-mail, le nom
+# est corrigé ; les types des autres pages ne changent pas. Le contenu reste contrôlé.
+JFIF = ".jfif"
+ACCEPTED = f"{ACCEPTED_FILES},{JFIF}"
 
 
 class UploadForm(forms.Form):
@@ -27,7 +32,7 @@ class UploadForm(forms.Form):
         label="Choisir des fichiers",
         help_text=UPLOAD_HINT,
         error_messages={"required": "Choisissez au moins un fichier."},
-        widget=MultipleFileInput(attrs={**FILE_ATTRS, "data-reduce": ""}),
+        widget=MultipleFileInput(attrs={**FILE_ATTRS, "accept": ACCEPTED, "data-reduce": ""}),
     )
 
     def __init__(self, *args, **kwargs):
@@ -43,6 +48,8 @@ class UploadForm(forms.Form):
             raise ValidationError(f"Déposez {MAX_FILES} fichiers au plus à la fois.")
         errors = []
         for uploaded in files:
+            if uploaded.name.lower().endswith(JFIF):
+                uploaded.name = f"{uploaded.name[: -len(JFIF)]}.jpg"
             try:
                 check_file(uploaded, max_size=MAX_ATTACHMENT_SIZE)
             except ValidationError as error:

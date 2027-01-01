@@ -9,6 +9,7 @@ from decimal import Decimal
 import pytest
 
 from apps.directory import services
+from apps.directory.forms import RequesterForm
 from apps.tables.imports import reading, values, worksites
 from tests.tables import files
 from tests.tables.test_import_kinds import WORKSITE, _line, _reasons
@@ -58,3 +59,10 @@ def test_two_names_without_latin_letters_stay_two_clients(bureau):
         kind="particulier", name="ИВАН", actor=bureau
     )
     assert again == first and not created
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("name", "accepted"), [("Иван", True), ("?", False)])
+def test_a_name_without_latin_letters_is_a_name(name, accepted):
+    """D-893 et D-901 ensemble : des lettres de n'importe quel alphabet, jamais un signe seul."""
+    assert ("name" in RequesterForm({"name": name}).errors) is not accepted

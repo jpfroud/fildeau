@@ -1,0 +1,63 @@
+name: Images de la base et de Caddy
+
+# Chaque nuit (D-878) : failles connues des images que le serveur fait tourner à côté de
+# l'application, dont l'image est déjà contrôlée par la CI. Rien n'est bloqué : ces images viennent
+# de leurs éditeurs, et un correctif s'installe à la main (runbook, « Images de la base et de
+# Caddy »). Le résumé du run donne le tableau ; un avertissement, ce qui a déjà un correctif.
+
+on:
+  schedule:
+    - cron: "53 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  # Même version que ci.yml (essai : tests/ops/test_nightly_images.py).
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  images:
+    name: Failles des images de deploy/compose.yaml
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Failles élevées et critiques (visible, non bloquant)
+        run: |
+          images="$(sed -nE 's/^ +image: ([a-z][^ ]*@sha256:[0-9a-f]{64})$/\1/p' deploy/compose.yaml)"
+          if [ -z "$images" ]; then
+            echo "::error::Aucune image lue dans deploy/compose.yaml."
+            exit 1
+          fi
+          for image in $images; do
+            name="${image%%@*}"
+            rows="$RUNNER_TEMP/rows.md"
+            if ! docker run --rm -v "$RUNNER_TEMP/trivy-cache:/root/.cache" "$TRIVY_IMAGE" image \
+              --no-progress --quiet --scanners vuln --severity HIGH,CRITICAL \
+              --format template --template \
+              '{{ range . }}{{ range .Vulnerabilities }}| {{ .VulnerabilityID }} | {{ .Severity }} | {{ .PkgName }} {{ .InstalledVersion }} | {{ if .FixedVersion }}{{ .FixedVersion }}{{ else }}aucun{{ end }} |{{ "\n" }}{{ end }}{{ end }}' \
+              "$image" > "$rows.raw"; then
+              echo "::warning::$name : contrôle impossible cette nuit."
+              echo "### $name : contrôle impossible" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            grep '^|' "$rows.raw" | sort -u > "$rows" || true
+            total="$(wc -l < "$rows")"
+            fixed="$(grep -vc '| aucun |$' "$rows" || true)"
+            {
+              echo "### $name : $total ligne(s) paquet × faille, dont $fixed avec correctif"
+              echo
+              echo "| Faille | Gravité | Paquet | Correctif |"
+              echo "|---|---|---|---|"
+              cat "$rows"
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+            if [ "$fixed" != 0 ]; then
+              echo "::warning::$name : $fixed faille(s) élevée(s) ou critique(s) avec un correctif. Voir si une image plus récente existe."
+            fi
+          done

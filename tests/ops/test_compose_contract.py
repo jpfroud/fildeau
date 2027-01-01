@@ -293,7 +293,7 @@ def test_caddy_switches_without_interruption():
 
 
 def test_timers_and_services():
-    assert "OnCalendar=*-*-* 02:30:00" in text("systemd", "fildeau-backup.timer")
+    assert "OnCalendar=*-*-* 01:30:00" in text("systemd", "fildeau-backup.timer")
     assert "OnCalendar=Sun *-*-* 03:30:00" in text("systemd", "fildeau-restore-test.timer")
     for name in ("fildeau-backup.service", "fildeau-restore-test.service"):
         unit = text("systemd", name)

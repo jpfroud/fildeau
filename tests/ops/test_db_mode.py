@@ -67,7 +67,8 @@ def test_single_production_deploys_as_today(in_service, capsys):
     ]
     assert "roles" not in in_service.ops
     assert (
-        tail(in_service.call_for("migrate")) == ["run", "--rm", "--no-deps", "-T", "app"] + MIGRATE
+        tail(in_service.call_for("migrate"))
+        == ["run", "--rm", "--no-deps", "-T", "-e", fildeau.MIGRATE_OPTIONS, "app"] + MIGRATE
     )
     assert in_service.roles_scripts == []
 
@@ -115,7 +116,7 @@ def test_migrations_keep_the_owner_passed_by_name(in_service, server_root, mode)
     call = in_service.call_for("migrate")
     assert tail(call) == [
         "run", "--rm", "--no-deps", "-T",
-        "-e", "FILDEAU_DB_USER", "-e", "FILDEAU_DB_PASSWORD",
+        "-e", "FILDEAU_DB_USER", "-e", "FILDEAU_DB_PASSWORD", "-e", fildeau.MIGRATE_OPTIONS,
         "app", *MIGRATE,
     ]  # fmt: skip
     env = in_service.envs[in_service.ops.index("migrate")]

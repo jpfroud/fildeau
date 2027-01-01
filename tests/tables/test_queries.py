@@ -1,12 +1,15 @@
 """Requêtes des tableaux en nombre fixe (lot F15, research.md R2, plan « Performance ») : la
 même chose pour 3 et pour 30 lignes, à chaque rôle du bureau. Données fictives seulement."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from apps.interventions.models import TimeEntry
+from apps.tables.sources import hours as month_hours
+from apps.timesheets.models import Overtime
 from tests import factories
 from tests.tables import make
 from tests.worksites import make as worksite_make
@@ -84,3 +87,28 @@ def test_the_maintenance_table_reads_the_same_for_3_and_30(office, bureau):
     few = _reads(office, "/tableaux/entretiens/")
     _rules(bureau, 27)
     assert _reads(office, "/tableaux/entretiens/") == few
+
+
+def test_hours_and_overtime_are_never_multiplied(bureau, technicien):
+    """« Heures par mois » et « Statistiques » (D-905) : 30 saisies et 30 heures en plus font 60
+    lignes lues, jamais 900."""
+    job = factories.intervention(bureau)
+    first, last = date(2026, 12, 1), date(2026, 12, 31)
+    days = [first + timedelta(days=rank) for rank in range(30)]
+    shared = {"worker": technicien, "entered_by": bureau}
+    TimeEntry.objects.bulk_create(
+        TimeEntry(intervention=job, day=day, duration_minutes=30, **shared) for day in days
+    )
+    Overtime.objects.bulk_create(Overtime(day=day, minutes=30, **shared) for day in days)
+    with CaptureQueriesContext(connection) as captured:
+        assert month_hours.people(first, last) == [technicien]
+    (query,) = captured
+    with connection.cursor() as cursor:
+        cursor.execute(f"EXPLAIN (ANALYZE, FORMAT JSON) {query['sql']}")
+        plan = cursor.fetchone()[0][0]
+    assert _most_rows(plan["Plan"]) <= 60
+
+
+def _most_rows(node) -> float:
+    rows = node["Actual Rows"] * node["Actual Loops"]
+    return max([rows, *(_most_rows(child) for child in node.get("Plans", ()))])

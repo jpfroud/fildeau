@@ -200,6 +200,9 @@ DATABASES = {
         "ATOMIC_REQUESTS": True,
         "CONN_MAX_AGE": 60,
         "CONN_HEALTH_CHECKS": True,
+        # Pas de compilation des requêtes (JIT) : sur les listes filtrées par droit, PostgreSQL
+        # passait plus de temps à compiler qu'à lire (D-905).
+        "OPTIONS": {"options": "-c jit=off"},
     }
 }
 

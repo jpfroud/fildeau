@@ -13,3 +13,11 @@ class CoreConfig(AppConfig):
 
     def ready(self):
         EmailValidator.message = BAD_EMAIL
+
+    def purge_expired(self) -> str:
+        """Crochet de la purge de nuit : jetons d'envoi de plus de 90 jours (D-908)."""
+        from .models import FormSubmission
+        from .submissions import forget_old
+
+        count = forget_old(FormSubmission)
+        return f"Jetons d'envoi anciens effacés : {count}." if count else ""

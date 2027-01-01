@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -18,11 +19,16 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.submissions import AlreadyRecordedError, already, recorded_once
 from apps.directory import pickers, search
 from apps.directory.models import Building, Location
 
 from . import display, forms, schedule, services
 from .models import MaintenanceRule, Occurrence, State
+
+PAGE_SIZE = 50  # comme les autres listes
+# Renvoyé, « Nouvel entretien » mène à la liste, où le premier envoi se voit.
+ALREADY = already("ouvrez l'entretien et corrigez-le")
 
 office = access_policy("office")
 
@@ -66,10 +72,16 @@ def rule_list(request):
     shown = Q(state=FILTERS[key][0])
     shown = shown | ended if key == "arretes" else shown & ~ended
     rows = display.rows(_rules().filter(shown), today=today)
+    page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
     return render(
         request,
         "maintenance/list.html",
-        {"rows": rows, "filters": filters, "state": key},
+        {
+            "page": page,
+            "filters": filters,
+            "state": key,
+            "query": "" if key == DEFAULT_FILTER else urlencode({"etat": key}),
+        },
     )
 
 
@@ -147,31 +159,43 @@ def _initial(form) -> dict:
     }
 
 
+def _create(request, form, today):
+    data = form.cleaned_data
+    requester = form.requester(actor=request.user)
+    return services.create_rule(
+        actor=request.user,
+        location=form.place(actor=request.user, requester=requester),
+        requester=requester,
+        subject=data["subject"],
+        description=data["description"],
+        every=data["every"],
+        unit=data["unit"],
+        next_due=data["next_due"],
+        ends_on=data["ends_on"],
+        lead_days=data["lead_days"],
+        usual_workers=form.chosen_workers(),
+        today=today,
+    )
+
+
 @office
 @require_http_methods(["GET", "POST"])
 def create(request):
     today = timezone.localdate()
     if request.method == "POST":
-        form = forms.RuleForm(request.POST, today=today)
+        form = forms.NewRuleForm(request.POST, today=today)
         if form.is_valid():
-            data = form.cleaned_data
-            requester = form.requester(actor=request.user)
-            rule = services.create_rule(
-                actor=request.user,
-                location=form.place(actor=request.user, requester=requester),
-                requester=requester,
-                subject=data["subject"],
-                description=data["description"],
-                every=data["every"],
-                unit=data["unit"],
-                next_due=data["next_due"],
-                ends_on=data["ends_on"],
-                lead_days=data["lead_days"],
-                usual_workers=form.chosen_workers(),
-                today=today,
-            )
-            messages.success(request, "Entretien enregistré.")
-            return redirect("maintenance:detail", pk=rule.pk)
+            try:
+                with recorded_once(request, form):
+                    rule = _create(request, form, today)
+            except AlreadyRecordedError:
+                messages.info(request, ALREADY)
+                return redirect("maintenance:list")
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                messages.success(request, "Entretien enregistré.")
+                return redirect("maintenance:detail", pk=rule.pk)
         location = form.cleaned_data.get("location")
         return _page(request, form, location=location)
     if forms.NEW_PLACE in request.GET:
@@ -179,7 +203,7 @@ def create(request):
         building = _typed_building(request)
         if building is not None:
             initial["requester_id"] = building.managing_agency_id
-        form = forms.RuleForm(initial=initial, today=today, new_place=True)
+        form = forms.NewRuleForm(initial=initial, today=today, new_place=True)
         return _page(request, form)
     location = _place(request)
     initial = {}
@@ -187,7 +211,7 @@ def create(request):
         initial["location"] = location.pk
         # La régie de l'immeuble est proposée comme demandeur (T014) ; le bureau la change.
         initial["requester_id"] = location.building.managing_agency_id
-    form = forms.RuleForm(initial=initial, today=today)
+    form = forms.NewRuleForm(initial=initial, today=today)
     return _page(request, form, location=location)
 
 

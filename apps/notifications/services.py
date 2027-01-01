@@ -494,6 +494,13 @@ class _Counted(Subquery):
     output_field = IntegerField()
 
 
+class _Summed(Subquery):
+    """Somme de la colonne ``waiting`` d'une requête, lue à l'intérieur d'une autre."""
+
+    template = "(SELECT COALESCE(SUM(waiting), 0)::bigint FROM (%(subquery)s) AS summed)"
+    output_field = IntegerField()
+
+
 def shell_counts(user) -> tuple[int, int]:
     """Notifications non lues (cloche) et messages non lus des groupes (pastille du menu), en une
     seule lecture de la base : chaque écran garde son budget de requêtes (D-042, SC-008)."""
@@ -504,7 +511,7 @@ def shell_counts(user) -> tuple[int, int]:
         .objects.filter(pk=user.pk)
         .annotate(
             bell=_Counted(bell.order_by().values("pk")),
-            chat=_Counted(chat.order_by().values("pk")),
+            chat=_Summed(chat),
         )
         .values_list("bell", "chat")
         .first()

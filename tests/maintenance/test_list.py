@@ -190,3 +190,27 @@ def test_a_request_day_already_come_is_never_a_date_to_come(login_client, bureau
     row = _row(_list(login_client(bureau)), rule)
     assert "à faire pour le 20.07.2027 · demande au plus tard demain matin" in row
     assert "20.06.2027" not in row
+
+
+def test_fifty_rows_a_page_in_order(login_client, bureau, today):
+    """Cinquante par page, comme les autres listes ; l'ordre et l'état suivent (D-909)."""
+    place, requester = factories.location(), factories.requester()
+    rules = [
+        factories.maintenance_rule(
+            bureau,
+            place,
+            requester,
+            subject=f"Contrôle {rank:02d}",
+            first_due=D(2027, 9, 1) + datetime.timedelta(days=rank),
+        )
+        for rank in range(51)
+    ]
+    office = login_client(bureau)
+    first, second = _list(office), _list(office, page="2")
+    assert "Contrôle 00" in first and "Contrôle 49" in first and "Contrôle 50" not in first
+    assert "Contrôle 50" in second and "Contrôle 49" not in second
+    assert "Page 1 sur 2" in first and "Actifs (51)" in first and "Actifs (51)" in second
+    type(rules[0]).objects.update(state=State.SUSPENDED)
+    assert "?etat=suspendus&amp;page=2" in _list(office, etat="suspendus")
+    assert "Contrôle 50" in _list(office, etat="suspendus", page="2")
+    assert "Contrôle 50" in _list(office, etat="suspendus", page="99")  # la dernière

@@ -52,7 +52,7 @@ LOGIN_REDIRECT = re.compile(r"/connexion/\?next=[A-Za-z0-9%/._~-]*")
 END = json.dumps({"end": True})
 TIMEOUT = 10  # secondes par requête
 INTERVAL = 0.2  # secondes entre deux requêtes de la sonde
-MAX_SECONDS = 1800  # la sonde s'arrête d'elle-même après 30 minutes, la durée du job
+MAX_SECONDS = 2700  # la sonde s'arrête d'elle-même après 45 minutes, la durée du job
 ATTEMPTS = 3
 USER_AGENT = "fildeau-deploy-probe"
 

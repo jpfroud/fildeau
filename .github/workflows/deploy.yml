@@ -161,13 +161,15 @@ jobs:
       && github.event.workflow_run.head_branch == 'main'
       && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     # Ses propres secrets DEPLOY_* : la clé de la préproduction, dont la commande forcée est
     # deploy-entry --preprod (deploy, rollback et check seulement, fildeau --preprod).
     environment: preprod
-    # Même groupe que la production : jamais deux remplacements à la fois sur le serveur.
+    # Son propre groupe (D-874) : une production qui attend l'accord de JP ne la bloque plus.
+    # Jamais deux remplacements à la fois sur le serveur : c'est le verrou de la commande fildeau,
+    # commun aux deux instances, qui le garantit (code 3, rien n'est fait, puis nouvel essai).
     concurrency:
-      group: deploy-dev-partage
+      group: deploy-preprod
       cancel-in-progress: false
     permissions:
       contents: read
@@ -256,12 +258,22 @@ jobs:
           # Journal public : seule la ligne RESULT (étape, durées, digest) ou le motif de refus
           # de deploy-entry y figure, jamais le détail du serveur (chemins de fichiers,
           # adresses) : sudo journalctl -t fildeau -t deploy-entry.
-          printf '%s\n%s\n' "$GITHUB_ACTOR" "$REGISTRY_TOKEN" | ssh -T \
-            -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
-            -o LogLevel=ERROR -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
-            "deploy@$DEPLOY_HOST" "$command" > "$RUNNER_TEMP/server.log" 2>&1
-          code="${PIPESTATUS[1]}"
+          # Code 3 : une autre opération tient le verrou du serveur, rien n'est fait (D-874). Nouvel
+          # essai toutes les 30 s, 10 minutes au plus ; jamais pour un retour arrière : après
+          # l'attente, « la version précédente » pourrait en être une autre.
+          attempts=20
+          if [ "$ACTION" = rollback ]; then attempts=1; fi
+          for attempt in $(seq 1 "$attempts"); do
+            printf '%s\n%s\n' "$GITHUB_ACTOR" "$REGISTRY_TOKEN" | ssh -T \
+              -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+              -o LogLevel=ERROR -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+              "deploy@$DEPLOY_HOST" "$command" > "$RUNNER_TEMP/server.log" 2>&1
+            code="${PIPESTATUS[1]}"
+            if [ "$code" != 3 ] || [ "$attempt" = "$attempts" ]; then break; fi
+            echo "Une autre opération est en cours sur le serveur : nouvel essai dans 30 s."
+            sleep 30
+          done
           set -e
           rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"
           # RESULT de fildeau, ou motif de refus de deploy-entry (messages fixes, sans valeur).
@@ -279,6 +291,12 @@ jobs:
             {
               echo "- **$message** Refaire la migration en deux temps, ou, avec l'accord de JP et hors des heures de travail, lancer le bouton avec l'action \`deploy-maintenance\` (runbook, « Déployer », point 5)."
             } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::$message"
+            exit 1
+          fi
+          if [ "$code" = 3 ]; then
+            message="Une autre opération est en cours sur le serveur (code 3) : rien n'a été fait. Attendre sa fin, vérifier la version en service, puis relancer."
+            echo "- **$message**" >> "$GITHUB_STEP_SUMMARY"
             echo "::error::$message"
             exit 1
           fi
@@ -313,11 +331,17 @@ jobs:
           set +e
           # Rien sur l'entrée standard : check ne lit rien. Journal public : la ligne RESULT
           # check (rôle, étape, code) ou le motif de refus de deploy-entry, jamais le détail.
-          ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
-            -o LogLevel=ERROR -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
-            "deploy@$DEPLOY_HOST" check < /dev/null > "$RUNNER_TEMP/check.log" 2>&1
-          code=$?
+          # Code 3 : verrou du serveur pris ; même attente que pour le déploiement (D-874).
+          for attempt in $(seq 1 20); do
+            ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+              -o LogLevel=ERROR -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+              "deploy@$DEPLOY_HOST" check < /dev/null > "$RUNNER_TEMP/check.log" 2>&1
+            code=$?
+            if [ "$code" != 3 ] || [ "$attempt" = 20 ]; then break; fi
+            echo "Une autre opération est en cours sur le serveur : nouvel essai dans 30 s."
+            sleep 30
+          done
           set -e
           rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"
           result="$(grep -E '^(RESULT check |refusé : )' "$RUNNER_TEMP/check.log" | tail -n 1 || true)"
@@ -361,13 +385,12 @@ jobs:
       && github.event.workflow_run.head_branch == 'main'
       && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: dev-partage
-    # Un seul déploiement à la fois, bouton et automatique ; celui en cours n'est jamais
-    # annulé. Au niveau du job : un run écarté (CI planifiée ou en échec) n'y entre pas.
-    concurrency:
-      group: deploy-dev-partage
-      cancel-in-progress: false
+    # Aucun groupe de concurrence (D-874) : un job qui attend l'accord de JP garderait le tour et
+    # bloquerait la version suivante ou un retour arrière. Le verrou du serveur empêche deux
+    # opérations à la fois (code 3) ; un run automatique accepté trop tard s'arrête de lui-même,
+    # « main a avancé », contrôle fait après l'accord (scripts/deploy_plan.sh).
     permissions:
       contents: read
       checks: read
@@ -479,12 +502,22 @@ jobs:
           # Journal public : seule la ligne RESULT (étape, durées, digest) ou le motif de refus
           # de deploy-entry y figure, jamais le détail du serveur (chemins de fichiers,
           # adresses) : sudo journalctl -t fildeau -t deploy-entry.
-          printf '%s\n%s\n' "$GITHUB_ACTOR" "$REGISTRY_TOKEN" | ssh -T \
-            -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
-            -o LogLevel=ERROR -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
-            "deploy@$DEPLOY_HOST" "$command" > "$RUNNER_TEMP/server.log" 2>&1
-          code="${PIPESTATUS[1]}"
+          # Code 3 : une autre opération tient le verrou du serveur, rien n'est fait (D-874). Nouvel
+          # essai toutes les 30 s, 10 minutes au plus ; jamais pour un retour arrière : après
+          # l'attente, « la version précédente » pourrait en être une autre.
+          attempts=20
+          if [ "$ACTION" = rollback ]; then attempts=1; fi
+          for attempt in $(seq 1 "$attempts"); do
+            printf '%s\n%s\n' "$GITHUB_ACTOR" "$REGISTRY_TOKEN" | ssh -T \
+              -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+              -o LogLevel=ERROR -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+              "deploy@$DEPLOY_HOST" "$command" > "$RUNNER_TEMP/server.log" 2>&1
+            code="${PIPESTATUS[1]}"
+            if [ "$code" != 3 ] || [ "$attempt" = "$attempts" ]; then break; fi
+            echo "Une autre opération est en cours sur le serveur : nouvel essai dans 30 s."
+            sleep 30
+          done
           set -e
           rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"
           # RESULT de fildeau, ou motif de refus de deploy-entry (messages fixes, sans valeur).
@@ -502,6 +535,12 @@ jobs:
             {
               echo "- **$message** Refaire la migration en deux temps, ou, avec l'accord de JP et hors des heures de travail, lancer le bouton avec l'action \`deploy-maintenance\` (runbook, « Déployer », point 5)."
             } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::$message"
+            exit 1
+          fi
+          if [ "$code" = 3 ]; then
+            message="Une autre opération est en cours sur le serveur (code 3) : rien n'a été fait. Attendre sa fin, vérifier la version en service, puis relancer."
+            echo "- **$message**" >> "$GITHUB_STEP_SUMMARY"
             echo "::error::$message"
             exit 1
           fi

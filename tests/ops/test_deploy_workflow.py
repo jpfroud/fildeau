@@ -61,8 +61,18 @@ with open(os.path.join(folder, "ssh-calls"), "a", encoding="utf-8") as calls:
     calls.write(sys.argv[-1] + "\\n")
 with open(os.path.join(folder, "ssh-stdin"), "w", encoding="utf-8") as stdin:
     stdin.write(sys.stdin.read() + ("clé présente" if os.path.exists(key) else "clé absente"))
+# Verrou du serveur pris pendant les FAKE_SSH_LOCKED premiers appels (code 3).
+with open(os.path.join(folder, "ssh-calls"), encoding="utf-8") as calls:
+    if len(calls.readlines()) <= int(os.environ.get("FAKE_SSH_LOCKED", "0")):
+        print("RESULT deploy failed step=deploy durations=")
+        sys.exit(3)
 sys.stdout.write(os.environ.get("FAKE_SSH_OUTPUT", ""))
 sys.exit(int(os.environ.get("FAKE_SSH_CODE", "0")))
+"""
+
+# Faux sleep : note l'attente demandée, sans attendre.
+FAKE_SLEEP = """#!/bin/sh
+echo "$1" >> "$FAKE_DIR/sleeps"
 """
 
 
@@ -80,7 +90,7 @@ class Result:
 def step(tmp_path):
     fakes = tmp_path / "bin"
     fakes.mkdir()
-    for name, script in (("gh", FAKE_GH), ("ssh", FAKE_SSH)):
+    for name, script in (("gh", FAKE_GH), ("ssh", FAKE_SSH), ("sleep", FAKE_SLEEP)):
         (fakes / name).write_text(script, encoding="utf-8")
         (fakes / name).chmod(0o755)
     (tmp_path / "runner").mkdir()
@@ -405,6 +415,40 @@ def test_other_failures_stop_the_run(step, code, output, line):
     assert "digest" not in result.outputs
 
 
+def waits(tmp_path) -> list[str]:
+    path = tmp_path / "sleeps"
+    return path.read_text(encoding="utf-8").split() if path.exists() else []
+
+
+@pytest.mark.parametrize("job", ["preprod", "deploy"])
+def test_a_deploy_waits_for_the_lock_of_the_server(step, tmp_path, job):
+    """D-874 : verrou pris, rien n'est fait ; nouvel essai toutes les 30 s."""
+    result = step("server", {**server_env("deploy"), "FAKE_SSH_LOCKED": "3"}, job=job)
+    assert result.code == 0, result.log
+    assert result.ssh_calls == [f"deploy {DIGEST}"] * 4
+    assert waits(tmp_path) == ["30"] * 3
+    assert result.outputs == {"digest": DIGEST}
+    assert not (tmp_path / "runner" / "ssh" / "key").exists()
+
+
+def test_a_deploy_stops_waiting_after_ten_minutes(step, tmp_path):
+    result = step("server", {**server_env("deploy"), "FAKE_SSH_LOCKED": "99"})
+    assert result.code == 1
+    assert len(result.ssh_calls) == 20
+    assert sum(map(int, waits(tmp_path))) <= 600
+    assert "(code 3) : rien n'a été fait" in result.summary
+    assert "digest" not in result.outputs
+
+
+def test_a_rollback_never_waits_for_the_lock(step, tmp_path):
+    """Après l'attente, « la version précédente » pourrait en être une autre."""
+    result = step("server", {**server_env("rollback", digest=""), "FAKE_SSH_LOCKED": "1"})
+    assert result.code == 1
+    assert result.ssh_calls == ["rollback"]
+    assert waits(tmp_path) == []
+    assert "(code 3) : rien n'a été fait" in result.summary
+
+
 # --- Que faire, avant la préproduction (spec 013, revue R3 et R7) -----------------------------
 
 
@@ -654,6 +698,14 @@ def test_preprod_fails_when_its_journeys_fail(step, code, output, line):
     assert line in result.summary
     assert f"::error::Parcours essentiels en échec (code {code})" in result.log
     assert "passed" not in result.outputs
+
+
+def test_journeys_wait_for_the_lock_of_the_server(step, tmp_path):
+    result = step("check", {**check_env(), "FAKE_SSH_LOCKED": "2"}, job="preprod")
+    assert result.code == 0, result.log
+    assert result.ssh_calls == ["check"] * 3
+    assert waits(tmp_path) == ["30"] * 2
+    assert result.outputs == {"passed": "true"}
 
 
 def test_no_journeys_after_a_rollback(step):

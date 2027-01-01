@@ -102,14 +102,17 @@ jobs:
             -e FILDEAU_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory \
             "$caddy" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
+  # Trois parties en parallèle (D-873), chacune avec sa base : tests/parts.py range chaque fichier
+  # d'essais dans une seule partie. Le résultat du job n'est « success » que si les trois le sont.
   unit-integration:
-    name: unit-integration
+    name: unit-integration (${{ matrix.part }}/3)
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-24.04
-    # 25 min depuis le 19.12.2026 (15 avant) : après F7 et F12, la suite dépasse 15 min ; les PR 57
-    # et 58 ont été annulées par le délai à 15 min 15 s (runs 50518652529 et 50518653823).
-    # 45 min depuis le 22.12.2026 : 9 244 essais en 21 min avant les chantiers à la demi-journée ; la
-    # PR 86 a été arrêtée à 25 min 15 s, à 86 % des essais, tous réussis.
-    timeout-minutes: 45
+    # Environ 10 à 15 min par partie ; 35 min pour la suite entière avant la répartition.
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
@@ -143,22 +146,68 @@ jobs:
             sudo apt-get install --yes --no-install-recommends postgresql-client-16
           fi
           psql --version
+      # Le seuil de couverture porte sur le total (job coverage), pas sur une partie.
       - name: Tests unitaires et d'intégration (PostgreSQL 18 éphémère, couverture)
-        run: uv run pytest -m "not e2e" --cov --cov-report=term --cov-report=xml
+        env:
+          PART: ${{ matrix.part }}
+          COVERAGE_FILE: couverture-partie
+        run: >-
+          uv run pytest -m "not e2e" --part "$PART/3" --durations=25
+          --cov --cov-report= --cov-fail-under=0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        with:
+          name: couverture-${{ matrix.part }}
+          path: couverture-partie
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
+
+  # Couverture des trois parties réunies : même périmètre et même seuil (pyproject.toml, 85 %)
+  # qu'avant la répartition. Une partie manquante fait échouer le job.
+  coverage:
+    name: coverage
+    needs: unit-integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: couverture-*
+          path: couverture
+      - name: Couverture réunie (seuil sur le total)
+        run: |
+          uv run coverage combine couverture/couverture-1/couverture-partie \
+            couverture/couverture-2/couverture-partie couverture/couverture-3/couverture-partie
+          uv run coverage xml --fail-under=0
+          uv run coverage report
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: couverture
           path: coverage.xml
           retention-days: 14
           if-no-files-found: ignore
+          overwrite: true
 
+  # Trois parties en parallèle (D-873), chacune avec sa base, ses données et son application.
   e2e:
-    name: e2e
+    name: e2e (${{ matrix.part }}/3)
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-24.04
-    # 45 min depuis le 23.12.2026 (30 avant), comme les essais unitaires : 400 parcours en 25 min
-    # environ, et chaque échec attend ses 30 s ; coupé à 30 min, le job ne nommait aucun échec.
-    timeout-minutes: 45
+    # Environ 15 min par partie ; chaque échec attend ses 30 s.
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
@@ -186,8 +235,35 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
       - run: uv sync --locked
+      # Chromium, ses bibliothèques et ses polices : près de 3 min, presque tout dans les paquets
+      # Ubuntu. Gardés d'un run à l'autre pour la même image de runner et la même version de
+      # Playwright ; au moindre écart, installation complète.
+      - name: Versions du runner et de Playwright
+        id: browser
+        run: |
+          playwright="$(uv run python -c 'from importlib.metadata import version; print(version("playwright"))')"
+          echo "key=chromium-$ImageOS-$ImageVersion-$playwright" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: browser-cache
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/chromium-paquets
+          key: ${{ steps.browser.outputs.key }}
       - name: Navigateur Chromium (Playwright)
-        run: uv run playwright install --with-deps chromium
+        env:
+          CACHED: ${{ steps.browser-cache.outputs.cache-hit }}
+        run: |
+          packages="$HOME/chromium-paquets"
+          if [ "$CACHED" = true ] && sudo dpkg --install "$packages"/*.deb > /dev/null; then
+            uv run playwright install chromium
+            exit 0
+          fi
+          sudo apt-get clean
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99garder > /dev/null
+          uv run playwright install --with-deps chromium
+          mkdir -p "$packages"
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t "$packages" {} +
       - name: Démarrer l'application comme en production (gunicorn, statiques collectés)
         run: |
           demo_password="Demo-$(python3 -c 'import secrets; print(secrets.token_urlsafe(12))')"
@@ -237,7 +313,10 @@ jobs:
           E2E_REQUIRED: "1"
           E2E_BEXIO_URL: http://localhost:8001
           E2E_BEXIO_FAKE_URL: http://127.0.0.1:8810
-        run: uv run pytest tests/e2e -m e2e --tracing retain-on-failure --output test-results
+          PART: ${{ matrix.part }}
+        run: >-
+          uv run pytest tests/e2e -m e2e --part "$PART/3" --durations=25
+          --tracing retain-on-failure --output test-results
       - name: Journal du serveur
         if: failure()
         run: |
@@ -246,7 +325,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: traces-e2e
+          name: traces-e2e-${{ matrix.part }}
           path: test-results/
           retention-days: 14
           if-no-files-found: ignore
@@ -501,7 +580,7 @@ jobs:
   ci-success:
     name: CI Success
     if: ${{ always() }}
-    needs: [quality, unit-integration, e2e, security, build, codeql]
+    needs: [quality, unit-integration, coverage, e2e, security, build, codeql]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -513,4 +592,4 @@ jobs:
       - name: Tous les contrôles du produit sont requis
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-        run: python3 scripts/check_ci_gate.py --required quality unit-integration e2e security build codeql
+        run: python3 scripts/check_ci_gate.py --required quality unit-integration coverage e2e security build codeql

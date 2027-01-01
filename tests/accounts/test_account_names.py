@@ -10,7 +10,12 @@ Données fictives seulement.
 
 import pytest
 
-from apps.accounts.forms import NAME_IS_USERNAME, AccountCreateForm, AccountUpdateForm
+from apps.accounts.forms import (
+    NAME_IS_USERNAME,
+    AccountCreateForm,
+    AccountUpdateForm,
+    propose_username,
+)
 from apps.accounts.models import Role, User
 from apps.subcontractors.forms import SubcontractorCreateForm, SubcontractorForm
 from tests.conftest import PASSWORD
@@ -133,3 +138,16 @@ def test_a_subcontractor_edited_with_the_username_as_family_name_is_refused():
     fixed = SubcontractorForm(data={"prenom": "Luc", "nom": "Martin"}, username="lmartin")
     fixed.is_valid()
     assert "nom" not in fixed.errors
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "expected"),
+    [
+        ("Lætitia", "Exemple", "laetitia.exemple"),
+        ("Cœur", "Modèle", "coeur.modele"),
+        ("Søren", "Exemple", "soren.exemple"),
+    ],
+)
+def test_the_proposed_username_reads_ligatures(first, last, expected):
+    """D-901 : « l-titia » pour « Lætitia »."""
+    assert propose_username(first, last) == expected

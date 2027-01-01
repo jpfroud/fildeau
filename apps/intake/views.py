@@ -310,6 +310,13 @@ def _already_done(request, pk, number: str = ""):
     return render(request, "intake/already_done.html", context, status=409)
 
 
+def _deleted(request):
+    """Bon supprimé pendant que la personne écrivait (D-902) : ce qu'elle a écrit est montré, pour
+    le recopier dans une nouvelle intervention."""
+    context = {"written": second.not_kept(request.POST, None), "files": bool(request.FILES)}
+    return render(request, "intake/already_done.html", context, status=409)
+
+
 def created_message(number: str, others: int, with_bon: bool = True) -> str:
     """Message de réussite ; ``others`` : documents ajoutés en plus du bon (R6)."""
     plural = "s" if others > 1 else ""
@@ -396,8 +403,11 @@ def named_by(order: ReceivedOrder) -> str:
 def create_request(request, pk):
     """« Créer la demande » : formulaire de la V1 prérempli (FR-016, SC-001) ; d'un bon avec
     fichier, ou d'après le texte de l'e-mail (D-746)."""
-    if request.method == "POST" and services.is_processed(pk):
-        return _already_done(request, pk)
+    if request.method == "POST":
+        if services.is_processed(pk):
+            return _already_done(request, pk)
+        if not ReceivedOrder.objects.filter(pk=pk).exists():
+            return _deleted(request)
     order, refused = _open_order(request, pk, need_file=False)
     if refused:
         return refused
@@ -531,13 +541,14 @@ def attach(request, pk):
         if intervention is None:
             form.add_error("demande", "Choisissez une intervention de la liste.")
         else:
+            agreed = form.closed_agreed(intervention)
             question = _contact_question(order, intervention) if contact else None
             if contact and _already_later(contact, intervention):
                 contact = None
-            if question and (answer := form.contact_answer(intervention.number)):
+            if agreed and question and (answer := form.contact_answer(intervention.number)):
                 contact = contact if answer == REPLACE else None
                 question = None
-            if question is None:
+            if agreed and question is None:
                 try:
                     services.attach(
                         order,

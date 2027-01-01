@@ -79,8 +79,9 @@ def _choose(page: Page, box: str, name: str) -> None:
 
 
 def _fields_back(page: Page, box: str) -> None:
-    """Les champs d'un sélecteur sont revenus, et HTMX les écoute : il s'y branche un instant après
-    les avoir posés (20 ms), et une frappe plus rapide qu'une personne s'y perdait."""
+    """Les champs et les propositions d'un sélecteur sont là, et HTMX les écoute : il s'y branche un
+    instant après les avoir posés (20 ms), et une frappe ou un clic plus rapide qu'une personne s'y
+    perdait."""
     expect(page.locator(f"#picker-{box}:not(.chosen):not(.htmx-added)")).to_be_visible()
 
 
@@ -143,6 +144,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     expect(page.get_by_label(_label("Étage"))).to_have_value("2e")
     page.get_by_label(_label("Rue")).fill(f"rue {token[:5]}")
     _choose(page, "building", street)
+    _fields_back(page, "location")
     _choose(page, "location", "App. 21, étage 2")
     # Logement choisi : son occupant est proposé comme contact.
     expect(page.locator("#picker-contact")).to_contain_text(occupant)

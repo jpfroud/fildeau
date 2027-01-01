@@ -10,7 +10,7 @@
     network: "Pas de réseau, ou réseau trop faible : l'enregistrement n'est pas confirmé." + KEPT,
     timeout: "Le réseau est trop lent : l'enregistrement n'est pas confirmé." + KEPT,
     tooLarge: "Envoi trop lourd : choisissez moins de photos à la fois.",
-    gone: "Vous n'avez plus accès à cette intervention : revenez à « Mon planning ».",
+    gone: "Cette intervention a été annulée ou confiée à quelqu'un d'autre : revenez à « Mon planning ».",
     server: "Le serveur n'a pas pu enregistrer pour l'instant." + KEPT
   };
 

@@ -4,6 +4,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from apps.core.confirm import confirmed
 from apps.core.seen import SeenMixin
 from apps.core.uploads import check_file
 from apps.interventions.attachments import MAX_FILES
@@ -13,7 +14,7 @@ from apps.interventions.forms import (
     MultipleFileField,
     MultipleFileInput,
 )
-from apps.interventions.models import MAX_ATTACHMENT_SIZE
+from apps.interventions.models import MAX_ATTACHMENT_SIZE, Status
 
 # Une ligne, même au téléphone (R-63, D-409) ; le nombre et les types sont dits au refus.
 UPLOAD_HINT = "PDF ou photos, 20 Mo au plus par fichier."
@@ -88,6 +89,19 @@ class AttachForm(forms.Form):
         required=False, choices=[(KEEP, "Garder"), (REPLACE, "Remplacer")]
     )
     contact_for = forms.CharField(required=False, max_length=20)
+
+    def closed_agreed(self, intervention) -> bool:
+        """Une intervention annulée ou facturée ne reçoit un bon qu'après confirmation (D-901)."""
+        if intervention.status not in (Status.ANNULEE, Status.FACTUREE):
+            return True
+        state = intervention.get_status_display().lower()
+        return confirmed(
+            self,
+            "closed",
+            why=f"L'intervention {intervention.number} est {state}.",
+            label=f"Rattacher le bon quand même à {intervention.number}, {state}",
+            subject=intervention.number,
+        )
 
     def contact_answer(self, number: str) -> str:
         """Réponse donnée pour cette intervention ; vide : la question reste à poser."""

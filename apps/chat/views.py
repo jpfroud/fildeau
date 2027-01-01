@@ -17,6 +17,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.policies import access_policy
 from apps.core.seen import locked
+from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.interventions.colors import short_name
 
 from . import display, links, services, unread
@@ -107,11 +108,18 @@ def create(request):
     form = GroupForm(request.POST or None, author=request.user)
     if request.method == "POST" and form.is_valid():
         try:
-            group = services.create_group(
-                actor=request.user,
-                name=form.cleaned_data["name"],
-                members=form.cleaned_data["members"],
-            )
+            with recorded_once(request, form):
+                group = services.create_group(
+                    actor=request.user,
+                    name=form.cleaned_data["name"],
+                    members=form.cleaned_data["members"],
+                )
+        except AlreadyRecordedError:
+            messages.info(request, ALREADY)
+            sent = Group.objects.filter(created_by=request.user, name=form.cleaned_data["name"])
+            if group := sent.first():
+                return redirect("chat:conversation", group.pk)
+            return redirect("chat:groups")
         except ValidationError as error:
             form.add_error("name" if services.NAME_TAKEN in error.messages else None, error)
         else:

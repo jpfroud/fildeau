@@ -6,6 +6,7 @@ ordre : l'intervention, puis l'envoi (revue technique, R4). L'alerte et les ferm
 tâche de la minute ne verrouillent que l'envoi, sans attendre (``skip_locked``).
 """
 
+import logging
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
@@ -36,6 +37,8 @@ from .models import (
     State,
     UrgentDispatch,
 )
+
+logger = logging.getLogger(__name__)
 
 # FR-014 : désigné pour « À planifier », « À poursuivre » ou « Planifiée » ; l'équipe, sans
 # « Planifiée » ; jamais « En cours » ni après.
@@ -297,6 +300,17 @@ def propose_to_team(intervention, *, duration: int, message: str, version: int, 
     return dispatch
 
 
+NO_LONGER_HERE = (
+    "{name} n'intervient plus : personne n'a été prévenu. Choisissez quelqu'un d'autre avec "
+    "« Nouvel envoi »."
+)
+
+
+def can_answer(dispatch) -> bool:
+    """Faux pour une urgence envoyée à une personne qui n'intervient plus (D-901)."""
+    return dispatch.mode != Mode.DESIGNATED or dispatch.worker.allows("field")
+
+
 @transaction.atomic
 def resend(dispatch_id: int, *, actor) -> UrgentDispatch:
     """Renvoi (FR-020) : mêmes destinataires, ou pour l'équipe les disponibles du moment ; le
@@ -307,6 +321,8 @@ def resend(dispatch_id: int, *, actor) -> UrgentDispatch:
         raise ValidationError(NOT_WAITING)
     now = timezone.now()
     if dispatch.mode == Mode.DESIGNATED:
+        if not can_answer(dispatch):
+            raise ValidationError(NO_LONGER_HERE.format(name=dispatch.worker.display_name))
         targets, kind = [dispatch.worker], Kind.URGENT
     else:
         targets, kind = available_workers(now, exclude=actor), Kind.URGENT_OFFER
@@ -533,36 +549,48 @@ def fire_alerts(dispatch_ids, now: datetime | None = None) -> int:
     notifications : deux passes en même temps ne doublent rien (SC-003). Seule façon d'alerter,
     pour la tâche de la minute comme pour la désactivation d'un compte (R19)."""
     now = now or timezone.now()
-    count = 0
+    count, failure = 0, None
     for pk in dispatch_ids:
-        with transaction.atomic():
-            dispatch = (
-                UrgentDispatch.objects.select_for_update(skip_locked=True)
-                .filter(pk=pk, state__in=WAITING_STATES, alerted_at__isnull=True)
-                .first()
-            )
-            if dispatch is None:
-                continue
-            intervention = Intervention.objects.get(pk=dispatch.intervention_id)
-            inactive = dispatch.mode == Mode.DESIGNATED and not dispatch.worker.still_here(
-                timezone.localdate(now)
-            )
-            if intervention.status not in ALERT_STATUSES:
-                continue
-            if not (dispatch.alert_due_at <= now or inactive):
-                continue
-            dispatch.alerted_at = now
-            dispatch.save(update_fields=["alerted_at"])
-            services.notify(
-                services.office_accounts(),
-                Kind.URGENT_UNANSWERED,
-                actor=None,
-                intervention=intervention,
-                dispatch=dispatch,
-            )
-            _journal("urgence.alert", dispatch, None, "le bureau est alerté")
-            count += 1
+        try:
+            count += _fire_alert(pk, now)
+        except Exception as error:
+            # Une alerte en échec n'empêche pas les suivantes ; l'échec se voit ensuite (D-903).
+            logger.error("alerte d'une urgence en échec (%s)", type(error).__name__)
+            failure = error
+    if failure is not None:
+        raise failure
     return count
+
+
+@transaction.atomic
+def _fire_alert(pk: int, now: datetime) -> bool:
+    """Vrai si le bureau vient d'être alerté de cet envoi."""
+    dispatch = (
+        UrgentDispatch.objects.select_for_update(skip_locked=True)
+        .filter(pk=pk, state__in=WAITING_STATES, alerted_at__isnull=True)
+        .first()
+    )
+    if dispatch is None:
+        return False
+    intervention = Intervention.objects.get(pk=dispatch.intervention_id)
+    inactive = dispatch.mode == Mode.DESIGNATED and not dispatch.worker.still_here(
+        timezone.localdate(now)
+    )
+    if intervention.status not in ALERT_STATUSES:
+        return False
+    if not (dispatch.alert_due_at <= now or inactive):
+        return False
+    dispatch.alerted_at = now
+    dispatch.save(update_fields=["alerted_at"])
+    services.notify(
+        services.office_accounts(),
+        Kind.URGENT_UNANSWERED,
+        actor=None,
+        intervention=intervention,
+        dispatch=dispatch,
+    )
+    _journal("urgence.alert", dispatch, None, "le bureau est alerté")
+    return True
 
 
 @transaction.atomic

@@ -24,7 +24,7 @@ from apps.core.policies import access_policy
 from apps.interventions import photos
 from apps.interventions.colors import short_name
 
-from . import display, services
+from . import display, files, services
 from .access import can_manage, membership_or_403
 from .forms import MessageForm
 from .models import JPEG, Membership, Message, MessageFile
@@ -186,7 +186,7 @@ def send(request, pk):
         errors += [text for name, found in form.errors.items() if name != "token" for text in found]
     else:
         try:
-            services.post(
+            posted = services.post(
                 group,
                 author=request.user,
                 text=form.cleaned_data["text"],
@@ -211,10 +211,15 @@ def send(request, pk):
         return _page(request, membership, reading, text=text, errors=errors, status=status)
     if not _wants_json(request):
         return redirect("chat:conversation", group.pk)
-    reading = services.seen(membership, after_id=form.cleaned_data.get("apres") or 0)
+    try:
+        reading = services.seen(membership, after_id=form.cleaned_data.get("apres") or 0)
+        html = _html(request, group, reading)
+    except Exception:
+        files.delete(posted.names)  # le message est annulé avec la requête : ses fichiers aussi
+        raise
     return _json(
         {
-            "html": _html(request, group, reading),
+            "html": html,
             "last": reading.last,
             "more": reading.newer,
             "token": str(uuid.uuid4()),

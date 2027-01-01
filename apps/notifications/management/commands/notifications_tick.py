@@ -37,10 +37,15 @@ class Command(BaseCommand):
     )
 
     def handle(self, *args, **options):
-        with push.deferred() as held:
-            urgent.close_finished()
-            alerts = urgent.fire_due_alerts()
-        report = push.deliver(held) if held else push.Report()
+        report = push.Report()
+        try:
+            with push.deferred() as held:
+                urgent.close_finished()
+                alerts = urgent.fire_due_alerts()
+        finally:
+            # Une alerte en échec ne retient pas celles déjà enregistrées (D-903).
+            if held:
+                report = push.deliver(held)
         self.stdout.write(
             f"RESULT notifications alerts={alerts} pushed={report.sent} failed={report.failed}"
         )

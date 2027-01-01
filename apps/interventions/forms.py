@@ -478,7 +478,7 @@ class RequestUpdateForm(RequestForm):
 
 # Pièces jointes ----------------------------------------------------------------------------
 
-ACCEPTED_FILES = "application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
+ACCEPTED_FILES = "application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.jfif,.png,.webp"
 # Un fichier trop lourd est refusé dès le choix (D-845). La photo d'un bon est allégée avant
 # l'envoi, comme sur le terrain ; pas les autres documents, où un plan doit rester net.
 FILE_ATTRS = {"accept": ACCEPTED_FILES, **size_attrs(MAX_ATTACHMENT_SIZE)}

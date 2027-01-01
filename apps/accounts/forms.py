@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.formats import time_format
 
 from apps.core.audit import record
+from apps.core.normalize import _LIGATURES
 from apps.core.seen import SeenMixin
 
 from . import limits, two_factor, waiting
@@ -202,10 +203,10 @@ def is_username(last_name, username) -> bool:
 
 
 def _plain(name: str) -> str:
-    """« Élodie Müller » en lettres d'identifiant : « elodie-muller »."""
+    """« Élodie Müller » en lettres d'identifiant : « elodie-muller » ; « œ » devient « oe »."""
     letters = (
         letter
-        for letter in unicodedata.normalize("NFD", name).lower()
+        for letter in unicodedata.normalize("NFD", name.translate(_LIGATURES)).lower()
         if not unicodedata.combining(letter)
     )
     return re.sub(r"[^a-z0-9]+", "-", "".join(letters)).strip("-")

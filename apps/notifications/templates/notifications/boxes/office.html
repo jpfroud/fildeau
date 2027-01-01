@@ -11,7 +11,7 @@
       {% if dispatch.message %}<p class="urg-message"><span class="visually-hidden">Message : </span>{{ dispatch.message }}</p>{% endif %}
       {% if dispatch.state == "declined" and dispatch.answer_reason %}<p>Raison donnée : {{ dispatch.answer_reason }}</p>{% endif %}
       <div class="actions">
-        {% if dispatch.state == "sent" or dispatch.state == "proposed" %}
+        {% if box.context.can_resend and dispatch.state == "sent" or dispatch.state == "proposed" %}
           <form method="post" action="{% url 'notifications:resend' dispatch.pk %}">
             {% csrf_token %}
             <button type="submit" class="button secondary">Renvoyer</button>

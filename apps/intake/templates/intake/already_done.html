@@ -1,21 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Bon déjà traité{% endblock %}
+{% block title %}{% if order %}Bon déjà traité{% else %}Bon supprimé{% endif %}{% endblock %}
 {% block content %}
   {# Deux personnes sur le même bon (recette du 22.12.2026, R07-1, D-748) : la seconde retrouve ce qu'elle a écrit, à recopier. #}
   <div class="page-head">
     <a class="back" href="{% url 'intake:inbox' %}"><span class="visually-hidden">Retour aux bons reçus</span></a>
-    <h1 class="page-title i-file">Bon déjà traité</h1>
+    <h1 class="page-title i-file">{% if order %}Bon déjà traité{% else %}Bon supprimé{% endif %}</h1>
   </div>
   <div class="notice" role="alert">
-    <p><strong>Ce bon a déjà été traité par {{ who.display_name }} : {% if intervention %}intervention {{ intervention.number }}{% else %}{{ order.get_status_display|lower }}{% endif %}.</strong></p>
+    {# Supprimé entre-temps (D-902) : la saisie se recopie dans une nouvelle intervention. #}
+    {% if order %}<p><strong>Ce bon a déjà été traité par {{ who.display_name }} : {% if intervention %}intervention {{ intervention.number }}{% else %}{{ order.get_status_display|lower }}{% endif %}.</strong></p>{% else %}<p><strong>Ce bon a été supprimé pendant que vous écriviez.</strong></p>{% endif %}
     <p>Rien n'est enregistré de cette page.{% if written %} Ce que vous aviez écrit est ci-dessous.{% endif %}{% if files %} Les documents choisis ne sont pas ajoutés.{% endif %}</p>
   </div>
   <div class="actions intake-actions">
     {% if intervention %}
       <a class="button" href="{% url 'interventions:detail' intervention.number %}">Voir l'intervention {{ intervention.number }}</a>
       {% if written %}<a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier l'intervention</a>{% endif %}
-    {% else %}
+    {% elif order %}
       <a class="button" href="{% url 'intake:detail' order.pk %}">Voir le bon</a>
+    {% else %}
+      <a class="button" href="{% url 'interventions:create' %}">Nouvelle intervention</a>
     {% endif %}
   </div>
   {% if written %}

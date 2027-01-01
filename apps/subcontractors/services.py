@@ -87,15 +87,19 @@ def create_subcontractor(
 @transaction.atomic
 def update_subcontractor(person, *, actor, company: CompanyChoice, **values) -> list[str]:
     """Noms, coordonnées, entreprise et fin d'accès ; une fin d'accès nouvelle rétablit
-    l'accès. Ligne verrouillée ; la page prévient qui remplacerait une valeur changée entre-temps
-    (``core.seen``, D-661). Rend les champs changés."""
+    l'accès, sans les sessions d'avant s'il était terminé (D-881). Ligne verrouillée ; la page
+    prévient qui remplacerait une valeur changée entre-temps (``core.seen``, D-661). Rend les
+    champs changés."""
     current = _locked(person)
     values["company"] = company.resolve(actor)
     before = {name: getattr(current, name) for name in EDITABLE}
+    was_open = current.access_open()
     changed = [name for name in EDITABLE if name in values and values[name] != before[name]]
     for name in changed:
         setattr(current, name, values[name])
-    if changed:
+    if "access_ends_on" in changed and not was_open:
+        current.close_sessions(*changed)
+    elif changed:
         current.save(update_fields=changed)
     # Même sans changement, la fiche enregistrée remet le groupe de l'entreprise d'aplomb ; un
     # changement d'entreprise touche l'ancienne et la nouvelle (lot L7, FR-032, revue Q3).

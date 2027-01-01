@@ -155,6 +155,8 @@ MIDDLEWARE = [
     "apps.core.middleware.WrongGestureMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
+    # Trop de mots de passe à vérifier à la fois : une page qui dit de réessayer (D-880).
+    "apps.accounts.middleware.BusyMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -217,7 +219,8 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 PASSWORD_HASHERS = [
-    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    # Argon2 de Django, un calcul à la fois par processus (D-880).
+    "apps.accounts.hashers.OneAtATimeArgon2PasswordHasher",
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Un instant{% endblock %}
+{% block content %}
+  <h1>Un instant</h1>
+  {# Trop de mots de passe à vérifier en même temps (D-880) : rien n'est enregistré ni compté comme un essai. #}
+  <p role="alert">Beaucoup de connexions arrivent en même temps. Votre demande n'a pas été traitée et ne compte pas comme un essai&nbsp;: réessayez dans une minute.</p>
+  <p><a class="button cta" href="{{ request.path }}">Réessayer</a></p>
+{% endblock %}
